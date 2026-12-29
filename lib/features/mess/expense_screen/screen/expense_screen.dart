@@ -17,6 +17,8 @@ class ExpenseScreen extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageExpenses;
+      final isLoading = controller.isLoadingExpenses;
+      final syncError = controller.expensesError;
       final List<Expense> list = controller.monthExpenses
         ..sort((a, b) => b.date.compareTo(a.date));
       final double total = controller.totalExpenses;
@@ -33,6 +35,36 @@ class ExpenseScreen extends StatelessWidget {
             : null,
         body: Column(
           children: [
+            if (isLoading) const LinearProgressIndicator(minHeight: 2),
+            if (syncError != null)
+              Container(
+                width: double.infinity,
+                color: Colors.red.withValues(alpha: 0.10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 18,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        syncError,
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: controller.retrySync,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               color: AppColors.primary.withOpacity(0.08),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

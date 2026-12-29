@@ -8,6 +8,8 @@ import 'package:printing/printing.dart';
 
 import '../../../data/local/hive/hive_constants.dart';
 import '../../../data/models/mess_models.dart';
+import '../../../data/repositories/deposit_repository.dart';
+import '../../../data/repositories/expense_repository.dart';
 import '../../../data/repositories/meal_repository.dart';
 import '../../../data/repositories/mess_repository.dart';
 import '../../auth/view_models/auth_view_model.dart';
@@ -17,11 +19,17 @@ class MessViewModel extends GetxController {
   MessViewModel({
     MessRepository? repository,
     MealRepository? mealRepository,
+    DepositRepository? depositRepository,
+    ExpenseRepository? expenseRepository,
   }) : _repository = repository ?? MessRepository(),
-       _mealRepository = mealRepository ?? MealRepository();
+       _mealRepository = mealRepository ?? MealRepository(),
+       _depositRepository = depositRepository ?? DepositRepository(),
+       _expenseRepository = expenseRepository ?? ExpenseRepository();
 
   final MessRepository _repository;
   final MealRepository _mealRepository;
+  final DepositRepository _depositRepository;
+  final ExpenseRepository _expenseRepository;
 
   final members = <Member>[].obs;
   final mealEntries = <MealEntry>[].obs;
@@ -36,10 +44,18 @@ class MessViewModel extends GetxController {
 
   final isMealsLoading = false.obs;
   final mealsError = RxnString();
+  final isDepositsLoading = false.obs;
+  final depositsError = RxnString();
+  final isExpensesLoading = false.obs;
+  final expensesError = RxnString();
 
   StreamSubscription<List<MealEntry>>? _mealsSubscription;
+  StreamSubscription<List<Payment>>? _depositsSubscription;
+  StreamSubscription<List<Expense>>? _expensesSubscription;
   Worker? _activeGroupWorker;
   String? _boundMealsGroupId;
+  String? _boundDepositsGroupId;
+  String? _boundExpensesGroupId;
 
   bool get isUsingFirestoreMeals =>
       _boundMealsGroupId != null && _mealRepository.isAvailable;
@@ -47,20 +63,38 @@ class MessViewModel extends GetxController {
   String get activeMealsSource =>
       isUsingFirestoreMeals ? 'Firestore' : 'Hive backup';
 
+  bool get isUsingFirestoreDeposits =>
+      _boundDepositsGroupId != null && _depositRepository.isAvailable;
+
+  String get activeDepositsSource =>
+      isUsingFirestoreDeposits ? 'Firestore' : 'Hive backup';
+
+  bool get isUsingFirestoreExpenses =>
+      _boundExpensesGroupId != null && _expenseRepository.isAvailable;
+
+  String get activeExpensesSource =>
+      isUsingFirestoreExpenses ? 'Firestore' : 'Hive backup';
+
   @override
   void onInit() {
     super.onInit();
     _load();
-    _attachGroupMealStream();
+    _attachGroupStreams();
   }
 
-  void _attachGroupMealStream() {
+  void _attachGroupStreams() {
     if (!Get.isRegistered<AuthViewModel>()) return;
     final authVm = Get.find<AuthViewModel>();
-    bindMealsToGroup(authVm.activeGroup.value?.id);
+    _bindAllGroupStreams(authVm.activeGroup.value?.id);
     _activeGroupWorker = ever(authVm.activeGroup, (group) {
-      bindMealsToGroup(group?.id);
+      _bindAllGroupStreams(group?.id);
     });
+  }
+
+  void _bindAllGroupStreams(String? groupId) {
+    bindMealsToGroup(groupId);
+    bindDepositsToGroup(groupId);
+    bindExpensesToGroup(groupId);
   }
 
   void bindMealsToGroup(String? groupId) {
@@ -68,12 +102,15 @@ class MessViewModel extends GetxController {
     if (normalized == null ||
         normalized.isEmpty ||
         !_mealRepository.isAvailable) {
+      final wasBound = _boundMealsGroupId != null;
       _mealsSubscription?.cancel();
       _mealsSubscription = null;
       _boundMealsGroupId = null;
       isMealsLoading.value = false;
       mealsError.value = null;
-      mealEntries.assignAll(_repository.mealEntries);
+      if (wasBound) {
+        mealEntries.assignAll(_repository.mealEntries);
+      }
       return;
     }
 
@@ -101,6 +138,88 @@ class MessViewModel extends GetxController {
         );
   }
 
+  void bindDepositsToGroup(String? groupId) {
+    final normalized = groupId?.trim();
+    if (normalized == null ||
+        normalized.isEmpty ||
+        !_depositRepository.isAvailable) {
+      final wasBound = _boundDepositsGroupId != null;
+      _depositsSubscription?.cancel();
+      _depositsSubscription = null;
+      _boundDepositsGroupId = null;
+      isDepositsLoading.value = false;
+      depositsError.value = null;
+      if (wasBound) {
+        payments.assignAll(_repository.payments);
+      }
+      return;
+    }
+
+    if (_boundDepositsGroupId == normalized && _depositsSubscription != null) {
+      return;
+    }
+
+    _depositsSubscription?.cancel();
+    _boundDepositsGroupId = normalized;
+    isDepositsLoading.value = true;
+    depositsError.value = null;
+
+    _depositsSubscription = _depositRepository
+        .watchGroupDeposits(groupId: normalized)
+        .listen(
+          (items) {
+            payments.assignAll(items);
+            isDepositsLoading.value = false;
+            depositsError.value = null;
+          },
+          onError: (Object error) {
+            isDepositsLoading.value = false;
+            depositsError.value = 'Unable to sync deposits from Firestore.';
+          },
+        );
+  }
+
+  void bindExpensesToGroup(String? groupId) {
+    final normalized = groupId?.trim();
+    if (normalized == null ||
+        normalized.isEmpty ||
+        !_expenseRepository.isAvailable) {
+      final wasBound = _boundExpensesGroupId != null;
+      _expensesSubscription?.cancel();
+      _expensesSubscription = null;
+      _boundExpensesGroupId = null;
+      isExpensesLoading.value = false;
+      expensesError.value = null;
+      if (wasBound) {
+        expenses.assignAll(_repository.expenses);
+      }
+      return;
+    }
+
+    if (_boundExpensesGroupId == normalized && _expensesSubscription != null) {
+      return;
+    }
+
+    _expensesSubscription?.cancel();
+    _boundExpensesGroupId = normalized;
+    isExpensesLoading.value = true;
+    expensesError.value = null;
+
+    _expensesSubscription = _expenseRepository
+        .watchGroupExpenses(groupId: normalized)
+        .listen(
+          (items) {
+            expenses.assignAll(items);
+            isExpensesLoading.value = false;
+            expensesError.value = null;
+          },
+          onError: (Object error) {
+            isExpensesLoading.value = false;
+            expensesError.value = 'Unable to sync expenses from Firestore.';
+          },
+        );
+  }
+
   void retryMealSync() {
     final groupId = _boundMealsGroupId;
     if (groupId == null) return;
@@ -110,6 +229,24 @@ class MessViewModel extends GetxController {
     bindMealsToGroup(groupId);
   }
 
+  void retryDepositsSync() {
+    final groupId = _boundDepositsGroupId;
+    if (groupId == null) return;
+    _depositsSubscription?.cancel();
+    _depositsSubscription = null;
+    _boundDepositsGroupId = null;
+    bindDepositsToGroup(groupId);
+  }
+
+  void retryExpensesSync() {
+    final groupId = _boundExpensesGroupId;
+    if (groupId == null) return;
+    _expensesSubscription?.cancel();
+    _expensesSubscription = null;
+    _boundExpensesGroupId = null;
+    bindExpensesToGroup(groupId);
+  }
+
   void reload() => _load();
 
   void _load() {
@@ -117,8 +254,12 @@ class MessViewModel extends GetxController {
     if (!isUsingFirestoreMeals) {
       mealEntries.value = _repository.mealEntries;
     }
-    expenses.value = _repository.expenses;
-    payments.value = _repository.payments;
+    if (!isUsingFirestoreExpenses) {
+      expenses.value = _repository.expenses;
+    }
+    if (!isUsingFirestoreDeposits) {
+      payments.value = _repository.payments;
+    }
     categories.value = _repository.categories;
     bazaarSchedule.value = _repository.bazaarSchedule;
     shoppingList.value = _repository.shoppingList;
@@ -195,9 +336,11 @@ class MessViewModel extends GetxController {
 
   void deleteMember(String id) {
     members.removeWhere((m) => m.id == id);
-    payments.removeWhere((p) => p.memberId == id);
     _repository.members = members.toList();
-    _repository.payments = payments.toList();
+    if (!isUsingFirestoreDeposits) {
+      payments.removeWhere((p) => p.memberId == id);
+      _repository.payments = payments.toList();
+    }
     if (!isUsingFirestoreMeals) {
       mealEntries.removeWhere((e) => e.memberId == id);
       _repository.mealEntries = mealEntries.toList();
@@ -307,6 +450,8 @@ class MessViewModel extends GetxController {
   @override
   void onClose() {
     _mealsSubscription?.cancel();
+    _depositsSubscription?.cancel();
+    _expensesSubscription?.cancel();
     _activeGroupWorker?.dispose();
     super.onClose();
   }
@@ -329,36 +474,174 @@ class MessViewModel extends GetxController {
     return map;
   }
 
-  void addExpense(Expense expense) {
-    expenses.add(expense);
+  Future<void> addExpenseAsync(Expense expense) async {
+    if (isUsingFirestoreExpenses) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _expenseRepository.addExpense(
+        groupId: _boundExpensesGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        expense: expense,
+      );
+      return;
+    }
+
+    final normalized = expense.copyWith(
+      amount: ExpenseRepository.normalizeAmount(expense.amount),
+    );
+    expenses.add(normalized);
     _repository.expenses = expenses.toList();
   }
 
-  void updateExpense(Expense updated) {
+  void addExpense(Expense expense) {
+    unawaited(addExpenseAsync(expense));
+  }
+
+  Future<void> updateExpenseAsync(Expense updated) async {
+    if (isUsingFirestoreExpenses) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      final existing = expenses.firstWhereOrNull((e) => e.id == updated.id);
+      await _expenseRepository.updateExpense(
+        groupId: _boundExpensesGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        updated: updated,
+        existing: existing,
+      );
+      return;
+    }
+
     final int index = expenses.indexWhere((e) => e.id == updated.id);
     if (index == -1) return;
-    expenses[index] = updated;
+    expenses[index] = updated.copyWith(
+      amount: ExpenseRepository.normalizeAmount(updated.amount),
+    );
     expenses.refresh();
     _repository.expenses = expenses.toList();
   }
 
-  void deleteExpense(String id) {
+  void updateExpense(Expense updated) {
+    unawaited(updateExpenseAsync(updated));
+  }
+
+  Future<void> deleteExpenseAsync(String id) async {
+    if (isUsingFirestoreExpenses) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _expenseRepository.deleteExpense(
+        groupId: _boundExpensesGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        expenseId: id,
+      );
+      return;
+    }
+
     expenses.removeWhere((e) => e.id == id);
     _repository.expenses = expenses.toList();
   }
 
-  void addPayment(Payment payment) {
-    payments.add(payment);
+  void deleteExpense(String id) {
+    unawaited(deleteExpenseAsync(id));
+  }
+
+  Future<void> addPaymentAsync(Payment payment) async {
+    if (isUsingFirestoreDeposits) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _depositRepository.addDeposit(
+        groupId: _boundDepositsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        payment: payment,
+      );
+      return;
+    }
+
+    final normalized = payment.copyWith(
+      amount: DepositRepository.normalizeAmount(payment.amount),
+    );
+    payments.add(normalized);
     _repository.payments = payments.toList();
   }
 
-  void deletePayment(String id) {
+  void addPayment(Payment payment) {
+    unawaited(addPaymentAsync(payment));
+  }
+
+  Future<void> updatePaymentAsync(Payment updated) async {
+    if (isUsingFirestoreDeposits) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      final existing = payments.firstWhereOrNull((p) => p.id == updated.id);
+      await _depositRepository.updateDeposit(
+        groupId: _boundDepositsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        updated: updated,
+        existing: existing,
+      );
+      return;
+    }
+
+    final int index = payments.indexWhere((p) => p.id == updated.id);
+    if (index == -1) return;
+    payments[index] = updated.copyWith(
+      amount: DepositRepository.normalizeAmount(updated.amount),
+    );
+    payments.refresh();
+    _repository.payments = payments.toList();
+  }
+
+  void updatePayment(Payment updated) {
+    unawaited(updatePaymentAsync(updated));
+  }
+
+  Future<void> deletePaymentAsync(String id) async {
+    if (isUsingFirestoreDeposits) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _depositRepository.deleteDeposit(
+        groupId: _boundDepositsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        depositId: id,
+      );
+      return;
+    }
+
     payments.removeWhere((p) => p.id == id);
     _repository.payments = payments.toList();
   }
 
+  void deletePayment(String id) {
+    unawaited(deletePaymentAsync(id));
+  }
+
   List<Payment> memberMonthPayments(String memberId) =>
       monthPayments.where((p) => p.memberId == memberId).toList();
+
+  List<Payment> paymentsForDate(String dateKey) =>
+      payments.where((p) => p.dateKey == dateKey).toList();
+
+  List<Payment> memberDepositHistory(String memberId, {String? monthKey}) {
+    return payments
+        .where(
+          (p) =>
+              p.memberId == memberId &&
+              (monthKey == null || p.month == monthKey),
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
 
   void addCategory(String name) {
     categories.add(name.trim());

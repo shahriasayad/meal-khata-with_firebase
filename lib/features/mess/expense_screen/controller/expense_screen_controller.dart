@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
@@ -15,6 +19,7 @@ class ExpenseScreenController extends GetxController {
 
   final MessViewModel _viewModel;
   final AuthViewModel _authViewModel;
+  final isSaving = false.obs;
 
   static ExpenseScreenController get instance =>
       Get.isRegistered<ExpenseScreenController>()
@@ -24,11 +29,16 @@ class ExpenseScreenController extends GetxController {
   bool get canManageExpenses =>
       _authViewModel.hasPermission(AppPermission.manageExpenses);
 
+  bool get isLoadingExpenses => _viewModel.isExpensesLoading.value;
+  String? get expensesError => _viewModel.expensesError.value;
+
   List<Expense> get monthExpenses => _viewModel.monthExpenses;
   double get totalExpenses => _viewModel.totalExpenses;
   String get monthLabel => _viewModel.monthLabel;
   List<String> get categories => _viewModel.categories.toList();
   List<Member> get members => _viewModel.members.toList();
+
+  void retrySync() => _viewModel.retryExpensesSync();
 
   String getMemberName(String id) {
     try {
@@ -38,9 +48,76 @@ class ExpenseScreenController extends GetxController {
     }
   }
 
-  void deleteExpense(String id) {
+  Future<bool> saveExpense(
+    Expense expense, {
+    required bool isUpdate,
+  }) async {
+    if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) {
+      return false;
+    }
+    if (isSaving.value) return false;
+
+    isSaving.value = true;
+    if (_viewModel.isUsingFirestoreExpenses) {
+      unawaited(
+        AppEasyLoading.showLoading(
+          isUpdate ? 'Updating expense...' : 'Saving expense...',
+        ),
+      );
+    }
+    try {
+      if (isUpdate) {
+        await _viewModel.updateExpenseAsync(expense);
+        unawaited(AppEasyLoading.showSuccess('Expense updated.'));
+      } else {
+        await _viewModel.addExpenseAsync(expense);
+        unawaited(AppEasyLoading.showSuccess('Expense added.'));
+      }
+      return true;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to save expense. Check your connection and try again.',
+        ),
+      );
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  Future<void> deleteExpense(String id) async {
     if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) return;
-    _viewModel.deleteExpense(id);
+    if (isSaving.value) return;
+
+    isSaving.value = true;
+    if (_viewModel.isUsingFirestoreExpenses) {
+      unawaited(AppEasyLoading.showLoading('Deleting expense...'));
+    }
+    try {
+      await _viewModel.deleteExpenseAsync(id);
+      if (_viewModel.isUsingFirestoreExpenses) {
+        unawaited(AppEasyLoading.showSuccess('Expense deleted.'));
+      }
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to delete expense. Check your connection and try again.',
+        ),
+      );
+    } finally {
+      isSaving.value = false;
+    }
   }
 
   Future<void> showExpenseDialog(
@@ -140,7 +217,7 @@ class ExpenseScreenController extends GetxController {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final double? amount = double.tryParse(
                   amountController.text.trim(),
                 );
@@ -170,15 +247,16 @@ class ExpenseScreenController extends GetxController {
                   amount: amount,
                   category: category,
                   memberId: memberId,
+                  note: existing?.note ?? '',
+                  createdAt: existing?.createdAt,
                 );
-                if (existing == null) {
-                  _viewModel.addExpense(expense);
-                  AppEasyLoading.showSuccess('Expense added.');
-                } else {
-                  _viewModel.updateExpense(expense);
-                  AppEasyLoading.showSuccess('Expense updated.');
+                final saved = await saveExpense(
+                  expense,
+                  isUpdate: existing != null,
+                );
+                if (saved && ctx.mounted) {
+                  Navigator.pop(ctx);
                 }
-                Navigator.pop(ctx);
               },
               child: const Text('Save'),
             ),

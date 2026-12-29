@@ -362,8 +362,26 @@ service cloud.firestore {
       match /deposits/{depositId} {
         allow read: if isActiveGroupMember(groupId);
 
-        allow create, update: if isGroupManager(groupId)
+        allow create: if isGroupManager(groupId)
+          && request.resource.data.id == depositId
           && request.resource.data.groupId == groupId
+          && request.resource.data.userId is string
+          && request.resource.data.userId.size() > 0
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+
+        allow update: if isGroupManager(groupId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.groupId == resource.data.groupId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.userId is string
+          && request.resource.data.userId.size() > 0
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && request.resource.data.recordedBy == request.auth.uid
           && request.resource.data.amount is number
           && request.resource.data.amount > 0;
 
@@ -377,8 +395,30 @@ service cloud.firestore {
       match /expenses/{expenseId} {
         allow read: if isActiveGroupMember(groupId);
 
-        allow create, update: if isGroupManager(groupId)
+        allow create: if isGroupManager(groupId)
+          && request.resource.data.id == expenseId
           && request.resource.data.groupId == groupId
+          && request.resource.data.date is string
+          && request.resource.data.date.size() == 10
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.recordedBy == request.auth.uid
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+
+        allow update: if isGroupManager(groupId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.groupId == resource.data.groupId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.date is string
+          && request.resource.data.date.size() == 10
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && request.resource.data.category is string
+          && request.resource.data.category.size() > 0
+          && request.resource.data.recordedBy == request.auth.uid
           && request.resource.data.amount is number
           && request.resource.data.amount > 0;
 

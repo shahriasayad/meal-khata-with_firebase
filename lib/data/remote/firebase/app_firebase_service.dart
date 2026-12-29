@@ -185,6 +185,22 @@ class AppFirebaseService {
     String depositId,
   ) => groupDepositsCollection(groupId).doc(depositId);
 
+  CollectionReference<Payment> typedGroupDepositsCollection(
+    String groupId,
+  ) => groupDepositsCollection(groupId).withConverter<Payment>(
+    fromFirestore: (snapshot, _) => Payment.fromFirestore(snapshot),
+    toFirestore: (payment, _) => payment.toFirestore(
+      groupId: payment.groupId ?? groupId,
+      recordedBy: payment.recordedBy ?? '',
+      useServerTimestamps: true,
+    ),
+  );
+
+  DocumentReference<Payment> typedGroupDepositDoc(
+    String groupId,
+    String depositId,
+  ) => typedGroupDepositsCollection(groupId).doc(depositId);
+
   CollectionReference<Map<String, dynamic>> groupExpensesCollection(
     String groupId,
   ) => groupDoc(groupId).collection(FirebaseConstants.expensesSubcollection);
@@ -193,6 +209,22 @@ class AppFirebaseService {
     String groupId,
     String expenseId,
   ) => groupExpensesCollection(groupId).doc(expenseId);
+
+  CollectionReference<Expense> typedGroupExpensesCollection(
+    String groupId,
+  ) => groupExpensesCollection(groupId).withConverter<Expense>(
+    fromFirestore: (snapshot, _) => Expense.fromFirestore(snapshot),
+    toFirestore: (expense, _) => expense.toFirestore(
+      groupId: expense.groupId ?? groupId,
+      recordedBy: expense.recordedBy ?? '',
+      useServerTimestamps: true,
+    ),
+  );
+
+  DocumentReference<Expense> typedGroupExpenseDoc(
+    String groupId,
+    String expenseId,
+  ) => typedGroupExpensesCollection(groupId).doc(expenseId);
 
   CollectionReference<Map<String, dynamic>> groupNotesCollection(
     String groupId,

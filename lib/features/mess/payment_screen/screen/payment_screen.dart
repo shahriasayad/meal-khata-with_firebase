@@ -18,6 +18,8 @@ class PaymentScreen extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageDeposits;
+      final isLoading = controller.isLoadingDeposits;
+      final syncError = controller.depositsError;
       final memberList = controller.members;
       final double totalPaid = controller.totalPaid;
       final double totalExpenses = controller.totalExpenses;
@@ -30,12 +32,42 @@ class PaymentScreen extends StatelessWidget {
             : FloatingActionButton.extended(
                 heroTag: 'pay_fab',
                 onPressed: () =>
-                    _showAddPaymentDialog(context, controller, memberList),
+                    _showPaymentDialog(context, controller, memberList),
                 icon: const Icon(Icons.add),
                 label: const Text('Add Payment'),
               ),
         body: Column(
           children: [
+            if (isLoading) const LinearProgressIndicator(minHeight: 2),
+            if (syncError != null)
+              Container(
+                width: double.infinity,
+                color: Colors.red.withValues(alpha: 0.10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 18,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        syncError,
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: controller.retrySync,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               color: AppColors.primary.withOpacity(0.08),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -84,6 +116,14 @@ class PaymentScreen extends StatelessWidget {
                           paid: paid,
                           balance: balance,
                           payments: memberPayments,
+                          onEdit: canManage
+                              ? (payment) => _showPaymentDialog(
+                                  context,
+                                  controller,
+                                  memberList,
+                                  existing: payment,
+                                )
+                              : null,
                           onDelete: canManage ? controller.deletePayment : null,
                         );
                       },
@@ -95,20 +135,28 @@ class PaymentScreen extends StatelessWidget {
     });
   }
 
-  Future<void> _showAddPaymentDialog(
+  Future<void> _showPaymentDialog(
     BuildContext context,
     PaymentScreenController controller,
-    List<Member> members,
-  ) async {
-    String selectedMemberId = members.first.id;
-    final TextEditingController amountController = TextEditingController();
-    final TextEditingController noteController = TextEditingController();
+    List<Member> members, {
+    Payment? existing,
+  }) async {
+    String selectedMemberId =
+        existing != null && members.any((m) => m.id == existing.memberId)
+        ? existing.memberId
+        : members.first.id;
+    final TextEditingController amountController = TextEditingController(
+      text: existing != null ? existing.amount.toString() : '',
+    );
+    final TextEditingController noteController = TextEditingController(
+      text: existing?.note ?? '',
+    );
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Record Payment'),
+          title: Text(existing == null ? 'Record Payment' : 'Edit Payment'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -128,20 +176,21 @@ class PaymentScreen extends StatelessWidget {
                   decoration: const InputDecoration(labelText: 'Member'),
                 ),
                 const SizedBox(height: 12),
-                Obx(() {
-                  final double balance = controller.balance(selectedMemberId);
-                  if (balance <= 0) return const SizedBox.shrink();
-                  return Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        amountController.text = balance.toStringAsFixed(2);
-                      },
-                      icon: const Icon(Icons.auto_fix_high, size: 16),
-                      label: Text('Fill due: ৳${balance.toStringAsFixed(2)}'),
-                    ),
-                  );
-                }),
+                if (existing == null)
+                  Obx(() {
+                    final double balance = controller.balance(selectedMemberId);
+                    if (balance <= 0) return const SizedBox.shrink();
+                    return Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          amountController.text = balance.toStringAsFixed(2);
+                        },
+                        icon: const Icon(Icons.auto_fix_high, size: 16),
+                        label: Text('Fill due: ৳${balance.toStringAsFixed(2)}'),
+                      ),
+                    );
+                  }),
                 TextField(
                   controller: amountController,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -168,7 +217,7 @@ class PaymentScreen extends StatelessWidget {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final double? amount = double.tryParse(
                   amountController.text.trim(),
                 );
@@ -180,17 +229,23 @@ class PaymentScreen extends StatelessWidget {
                   AppEasyLoading.showError('Enter a valid amount.');
                   return;
                 }
-                controller.addPayment(
-                  Payment(
-                    id: DateTime.now().millisecondsSinceEpoch.toString(),
-                    memberId: selectedMemberId,
-                    month: controller.selectedMonth,
-                    amount: amount,
-                    note: noteController.text.trim(),
-                  ),
+                final payment = Payment(
+                  id:
+                      existing?.id ??
+                      DateTime.now().millisecondsSinceEpoch.toString(),
+                  memberId: selectedMemberId,
+                  month: existing?.month ?? controller.selectedMonth,
+                  amount: amount,
+                  note: noteController.text.trim(),
+                  depositDate: existing?.depositDate ?? DateTime.now(),
+                  createdAt: existing?.createdAt,
                 );
-                Navigator.pop(ctx);
-                AppEasyLoading.showSuccess('Payment recorded.');
+                final saved = existing == null
+                    ? await controller.addPayment(payment)
+                    : await controller.updatePayment(payment);
+                if (saved && ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
               },
               child: const Text('Save'),
             ),

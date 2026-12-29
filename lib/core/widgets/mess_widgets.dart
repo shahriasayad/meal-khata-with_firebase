@@ -363,6 +363,7 @@ class MemberPaymentTile extends StatelessWidget {
   final double paid;
   final double balance;
   final List<Payment> payments;
+  final void Function(Payment)? onEdit;
   final void Function(String)? onDelete;
 
   const MemberPaymentTile({
@@ -372,6 +373,7 @@ class MemberPaymentTile extends StatelessWidget {
     required this.paid,
     required this.balance,
     required this.payments,
+    this.onEdit,
     this.onDelete,
   });
 
@@ -446,16 +448,31 @@ class MemberPaymentTile extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: payment.note.isNotEmpty ? Text(payment.note) : null,
-                trailing: onDelete == null
+                trailing: (onEdit == null && onDelete == null)
                     ? null
-                    : IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
-                          size: 20,
-                        ),
-                        onPressed: () => onDelete!(payment.id),
-                        visualDensity: VisualDensity.compact,
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onEdit != null)
+                            IconButton(
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 20,
+                              ),
+                              onPressed: () => onEdit!(payment),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          if (onDelete != null)
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              onPressed: () => onDelete!(payment.id),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
                       ),
               ),
             ),
