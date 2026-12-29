@@ -10,9 +10,13 @@ class FirebaseConstants {
   static const String mealsSubcollection = 'meals';
   static const String depositsSubcollection = 'deposits';
   static const String expensesSubcollection = 'expenses';
+  static const String notesSubcollection = 'notes';
+  static const String bazaarScheduleSubcollection = 'bazaarSchedule';
+  static const String shoppingListSubcollection = 'shoppingList';
 
   // Well-known document IDs
   static const String generalSettingsDocId = 'general';
+  static const String migrationStatusDocId = 'migration';
 
   // Common Firestore field keys
   static const String fieldUid = 'uid';

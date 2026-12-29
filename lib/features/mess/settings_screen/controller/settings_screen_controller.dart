@@ -10,6 +10,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/local/hive/hive_backup_service.dart';
+import '../../../../data/migration/hive_migration_models.dart';
+import '../../../../data/migration/hive_to_firestore_migration_service.dart';
 import '../../../../data/models/group_model.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../data/repositories/role_repository.dart';
@@ -21,17 +23,22 @@ import '../../invitations_screen/controller/invitations_screen_controller.dart';
 import '../../invitations_screen/screen/invitations_screen.dart';
 
 class SettingsScreenController extends GetxController {
-  SettingsScreenController()
-    : _viewModel = Get.find<MessViewModel>(),
-      _authViewModel = Get.find<AuthViewModel>(),
-      _backupService = HiveBackupService.instance;
+  SettingsScreenController({
+    HiveToFirestoreMigrationService? migrationService,
+  }) : _viewModel = Get.find<MessViewModel>(),
+       _authViewModel = Get.find<AuthViewModel>(),
+       _backupService = HiveBackupService.instance,
+       _migrationService =
+           migrationService ?? HiveToFirestoreMigrationService();
 
   final MessViewModel _viewModel;
   final AuthViewModel _authViewModel;
   final HiveBackupService _backupService;
+  final HiveToFirestoreMigrationService _migrationService;
 
   final isBusy = false.obs;
   final editingGroupStatus = GroupStatus.active.obs;
+  final lastMigrationStatus = Rxn<MigrationStatusModel>();
 
   static SettingsScreenController get instance =>
       Get.isRegistered<SettingsScreenController>()
@@ -196,6 +203,59 @@ class SettingsScreenController extends GetxController {
       unawaited(
         AppEasyLoading.showError('Unable to switch group. Please try again.'),
       );
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
+  Future<MigrationRunResult?> migrateLocalHiveToFirestore() async {
+    if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
+      return null;
+    }
+    final group = activeGroup;
+    final uid = _authViewModel.currentUser.value?.uid;
+    if (group == null || uid == null) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Create or select a Mess Group before migrating.',
+        ),
+      );
+      return null;
+    }
+    if (isBusy.value) return null;
+
+    isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Backing up & migrating data...'));
+    try {
+      final result = await _migrationService.migrateToGroup(
+        groupId: group.id,
+        managerUid: uid,
+        isAuthorizedManager: isManager,
+      );
+      lastMigrationStatus.value = result.status;
+      if (result.isSuccess) {
+        final message = result.skippedBecauseAlreadyCompleted
+            ? 'Already migrated & verified in Firestore.'
+            : 'Migration completed and verified.';
+        unawaited(AppEasyLoading.showSuccess(message));
+      } else {
+        unawaited(
+          AppEasyLoading.showError(
+            result.status.lastError ?? 'Migration verification failed.',
+          ),
+        );
+      }
+      return result;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return null;
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Migration interrupted. Local Hive data is untouched; you can safely retry.',
+        ),
+      );
+      return null;
     } finally {
       isBusy.value = false;
     }

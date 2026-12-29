@@ -376,6 +376,38 @@ service cloud.firestore {
 
         allow delete: if isGroupManager(groupId);
       }
+
+      // -----------------------------------------------------------------------
+      // Migrated Group Notes, Bazaar Schedule & Shopping List
+      // -----------------------------------------------------------------------
+
+      match /notes/{noteId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId;
+
+        allow delete: if isGroupManager(groupId);
+      }
+
+      match /bazaarSchedule/{scheduleDate} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId
+          && request.resource.data.date == scheduleDate;
+
+        allow delete: if isGroupManager(groupId);
+      }
+
+      match /shoppingList/{itemId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId;
+
+        allow delete: if isGroupManager(groupId);
+      }
     }
 
     // -------------------------------------------------------------------------

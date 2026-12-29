@@ -145,6 +145,12 @@ class AppFirebaseService {
     FirebaseConstants.generalSettingsDocId,
   );
 
+  DocumentReference<Map<String, dynamic>> groupMigrationStatusDoc(
+    String groupId,
+  ) => groupSettingsCollection(groupId).doc(
+    FirebaseConstants.migrationStatusDocId,
+  );
+
   CollectionReference<Map<String, dynamic>> groupMealsCollection(
     String groupId,
   ) => groupDoc(groupId).collection(FirebaseConstants.mealsSubcollection);
@@ -171,6 +177,37 @@ class AppFirebaseService {
     String groupId,
     String expenseId,
   ) => groupExpensesCollection(groupId).doc(expenseId);
+
+  CollectionReference<Map<String, dynamic>> groupNotesCollection(
+    String groupId,
+  ) => groupDoc(groupId).collection(FirebaseConstants.notesSubcollection);
+
+  DocumentReference<Map<String, dynamic>> groupNoteDoc(
+    String groupId,
+    String noteId,
+  ) => groupNotesCollection(groupId).doc(noteId);
+
+  CollectionReference<Map<String, dynamic>> groupBazaarScheduleCollection(
+    String groupId,
+  ) => groupDoc(groupId).collection(
+    FirebaseConstants.bazaarScheduleSubcollection,
+  );
+
+  DocumentReference<Map<String, dynamic>> groupBazaarScheduleDoc(
+    String groupId,
+    String dateStr,
+  ) => groupBazaarScheduleCollection(groupId).doc(dateStr);
+
+  CollectionReference<Map<String, dynamic>> groupShoppingListCollection(
+    String groupId,
+  ) => groupDoc(groupId).collection(
+    FirebaseConstants.shoppingListSubcollection,
+  );
+
+  DocumentReference<Map<String, dynamic>> groupShoppingItemDoc(
+    String groupId,
+    String itemId,
+  ) => groupShoppingListCollection(groupId).doc(itemId);
 
   // Batch & transaction helpers
 

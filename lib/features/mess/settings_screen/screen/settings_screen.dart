@@ -240,6 +240,19 @@ class SettingsScreen extends StatelessWidget {
                               label: const Text('Invitations & Approvals'),
                             ),
                           ],
+                          if (canManageData) ...[
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: busy
+                                  ? null
+                                  : () => _showMigrationConfirm(
+                                      context,
+                                      controller,
+                                    ),
+                              icon: const Icon(Icons.cloud_upload_outlined),
+                              label: const Text('Migrate Local Data to Cloud'),
+                            ),
+                          ],
                         ],
                       ],
                     ),
@@ -456,6 +469,34 @@ class SettingsScreen extends StatelessWidget {
               }
             },
             child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMigrationConfirm(
+    BuildContext context,
+    SettingsScreenController controller,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Migrate Local Data to Firestore?'),
+        content: const Text(
+          'A verified backup of your Hive data will be created first, then records will be uploaded to your active Mess Group and verified. Original local Hive data will not be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              controller.migrateLocalHiveToFirestore();
+            },
+            child: const Text('Start Migration'),
           ),
         ],
       ),
