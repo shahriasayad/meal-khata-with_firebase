@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../data/local/hive/hive_backup_service.dart';
+import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 import '../../../notes/controller/notes_controller.dart';
 import '../../../notes/screen/notes_screen.dart';
@@ -14,9 +16,11 @@ import '../../../notes/screen/notes_screen.dart';
 class SettingsScreenController extends GetxController {
   SettingsScreenController()
     : _viewModel = Get.find<MessViewModel>(),
+      _authViewModel = Get.find<AuthViewModel>(),
       _backupService = HiveBackupService.instance;
 
   final MessViewModel _viewModel;
+  final AuthViewModel _authViewModel;
   final HiveBackupService _backupService;
 
   final isBusy = false.obs;
@@ -25,6 +29,35 @@ class SettingsScreenController extends GetxController {
       Get.isRegistered<SettingsScreenController>()
       ? Get.find<SettingsScreenController>()
       : Get.put(SettingsScreenController());
+
+  String get userDisplayName => _authViewModel.displayName;
+
+  String get userEmail => _authViewModel.email;
+
+  Future<void> signOut() async {
+    if (isBusy.value) return;
+    isBusy.value = true;
+    try {
+      await _authViewModel.signOut();
+      if (Get.key.currentState?.canPop() ?? false) {
+        Get.until((route) => route.isFirst);
+      }
+    } on AppAuthException catch (error) {
+      Get.snackbar(
+        'Sign Out Failed',
+        error.message,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (_) {
+      Get.snackbar(
+        'Sign Out Failed',
+        'Unable to sign out right now. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isBusy.value = false;
+    }
+  }
 
   void openNotes() {
     Get.to(() => const NotesScreen());

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:meal_khata/app.dart';
@@ -17,12 +18,20 @@ void main() {
     await HiveService.instance.init();
   });
 
-  testWidgets('App launches with dashboard shell', (WidgetTester tester) async {
+  tearDown(() {
+    Get.reset();
+  });
+
+  testWidgets('Unauthenticated launch shows sign-in screen and blocks dashboard', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MessApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsWidgets);
-    expect(find.text('Meals'), findsWidgets);
-    expect(find.text('Expenses'), findsWidgets);
+    expect(find.text('Welcome to Meal Khata'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Dashboard'), findsNothing);
+    expect(find.text('Meals'), findsNothing);
+    expect(find.text('Expenses'), findsNothing);
   });
 }

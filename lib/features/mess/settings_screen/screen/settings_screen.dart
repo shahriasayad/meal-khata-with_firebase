@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/constants/app_colors.dart';
 import '../controller/settings_screen_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -14,10 +15,74 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: Obx(() {
         final busy = controller.isBusy.value;
+        final displayName = controller.userDisplayName;
+        final email = controller.userEmail;
+        final initial = displayName.isNotEmpty
+            ? displayName[0].toUpperCase()
+            : '?';
 
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            _SectionCard(
+              title: 'Account',
+              subtitle: 'Signed in with Firebase Authentication.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
+                        child: Text(
+                          initial,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (email.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                email,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => _showSignOutConfirm(context, controller),
+                    icon: const Icon(Icons.logout_outlined),
+                    label: const Text('Sign Out'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             _SectionCard(
               title: 'Backup & Restore',
               subtitle: 'Keep an offline copy of every saved record.',
@@ -97,6 +162,34 @@ class SettingsScreen extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+
+  void _showSignOutConfirm(
+    BuildContext context,
+    SettingsScreenController controller,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sign Out?'),
+        content: const Text(
+          'You will be returned to the sign-in screen. Local data stored on this device will remain intact.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              controller.signOut();
+            },
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
     );
   }
 

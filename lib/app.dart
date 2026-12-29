@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/auth/auth_gate/screen/auth_gate_screen.dart';
+import 'features/auth/view_models/auth_view_model.dart';
 import 'features/mess/view_models/mess_view_model.dart';
-import 'features/mess/home_screen/screen/home_screen.dart';
 
 class MessApp extends StatelessWidget {
   const MessApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Get.put(MessViewModel());
+    if (!Get.isRegistered<AuthViewModel>()) {
+      Get.put(AuthViewModel(), permanent: true);
+    }
+    if (!Get.isRegistered<MessViewModel>()) {
+      Get.put(MessViewModel(), permanent: true);
+    }
 
     return GetMaterialApp(
       title: 'Mess Manager',
@@ -18,7 +24,7 @@ class MessApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
-      home: const HomeScreen(),
+      home: const AuthGateScreen(),
     );
   }
 }
