@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "443787477345",
+    "project_id": "meal-khata-fb510",
+    "storage_bucket": "meal-khata-fb510.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:443787477345:android:01bbfa866d4ec00adc4520",
+        "android_client_info": {
+          "package_name": "com.example.meal_khata"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_EYilTdQBCtpXHvltDT6K8zHGnhUrw0g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
