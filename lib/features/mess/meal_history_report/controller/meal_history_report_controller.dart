@@ -32,6 +32,17 @@ class MealHistoryReportController extends GetxController {
 
   bool get hasRows => reportData.value?.rows.isNotEmpty ?? false;
 
+  bool get isSyncLoading =>
+      _viewModel.isMealsLoading.value || _viewModel.isExpensesLoading.value;
+
+  String? get syncError =>
+      _viewModel.mealsError.value ?? _viewModel.expensesError.value;
+
+  void retrySync() {
+    if (_viewModel.mealsError.value != null) _viewModel.retryMealSync();
+    if (_viewModel.expensesError.value != null) _viewModel.retryExpensesSync();
+  }
+
   List<Member> get members => _viewModel.members.toList();
 
   void prevMonth() {

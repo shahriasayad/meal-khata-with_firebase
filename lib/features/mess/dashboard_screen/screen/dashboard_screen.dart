@@ -23,6 +23,9 @@ class DashboardScreen extends StatelessWidget {
       final totalExpenses = controller.totalExpenses;
       final rate = controller.mealRate;
       final totalPaid = controller.totalPaid;
+      final remainingBalance = controller.remainingBalance;
+      final isSyncLoading = controller.isSyncLoading;
+      final syncError = controller.syncError;
 
       return Scaffold(
         key: controller.scaffoldKey,
@@ -89,6 +92,46 @@ class DashboardScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  if (isSyncLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  if (syncError != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_outlined,
+                            size: 18,
+                            color: Colors.red,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              syncError,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: controller.retrySync,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
                   SizedBox(
                     height: 100,
                     child: ListView(
@@ -142,7 +185,7 @@ class DashboardScreen extends StatelessWidget {
                           width: 160,
                           child: MiniStatCard(
                             label: 'Remaining Balance',
-                            value: '৳${(totalPaid - totalExpenses).toStringAsFixed(0)}',
+                            value: '৳${remainingBalance.toStringAsFixed(0)}',
                             icon: Icons.account_balance,
                             color: Colors.blue,
                             isDark: isDark,

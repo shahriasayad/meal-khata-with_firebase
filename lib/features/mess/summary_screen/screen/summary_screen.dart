@@ -20,6 +20,8 @@ class SummaryScreen extends StatelessWidget {
       final totalExpenses = controller.totalExpenses;
       final rate = controller.mealRate;
       final byCategory = controller.categoryBreakdown();
+      final isSyncLoading = controller.isSyncLoading;
+      final syncError = controller.syncError;
 
       return Scaffold(
         appBar: AppBar(
@@ -32,9 +34,42 @@ class SummaryScreen extends StatelessWidget {
             ),
           ],
         ),
-        body: memberList.isEmpty
-            ? const AppEmptyHint(message: 'No data yet.')
-            : ListView(
+        body: Column(
+          children: [
+            if (isSyncLoading) const LinearProgressIndicator(minHeight: 2),
+            if (syncError != null)
+              Container(
+                width: double.infinity,
+                color: Colors.red.withValues(alpha: 0.10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 18,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        syncError,
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: controller.retrySync,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: memberList.isEmpty
+                  ? const AppEmptyHint(message: 'No data yet.')
+                  : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   Container(
@@ -125,6 +160,9 @@ class SummaryScreen extends StatelessWidget {
                   ],
                 ],
               ),
+            ),
+          ],
+        ),
       );
     });
   }

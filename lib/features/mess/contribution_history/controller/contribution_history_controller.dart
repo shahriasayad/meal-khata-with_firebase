@@ -20,6 +20,10 @@ class ContributionHistoryController extends GetxController {
       : Get.put(ContributionHistoryController());
 
   List<Member> get members => _viewModel.members.toList();
+
+  bool get isLoadingDeposits => _viewModel.isDepositsLoading.value;
+  String? get depositsError => _viewModel.depositsError.value;
+  void retrySync() => _viewModel.retryDepositsSync();
   
   List<String> get availableYears {
     final years = _viewModel.payments.map((p) => p.date.year.toString()).toSet().toList();

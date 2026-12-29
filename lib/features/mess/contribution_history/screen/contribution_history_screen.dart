@@ -26,6 +26,8 @@ class ContributionHistoryScreen extends StatelessWidget {
       body: Obx(() {
         final list = controller.filteredContributions;
         final total = controller.totalContribution;
+        final isLoading = controller.isLoadingDeposits;
+        final syncError = controller.depositsError;
         final bool hasActiveFilters = controller.selectedMemberId.value != null ||
             controller.selectedMonth.value != null ||
             controller.selectedYear.value != null ||
@@ -33,6 +35,36 @@ class ContributionHistoryScreen extends StatelessWidget {
 
         return Column(
           children: [
+            if (isLoading) const LinearProgressIndicator(minHeight: 2),
+            if (syncError != null)
+              Container(
+                width: double.infinity,
+                color: Colors.red.withValues(alpha: 0.10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 18,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        syncError,
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: controller.retrySync,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               color: AppColors.primary.withOpacity(0.08),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

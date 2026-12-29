@@ -20,23 +20,22 @@ class SummaryScreenController extends GetxController {
   String get monthLabel => _viewModel.monthLabel;
   List<Expense> get monthExpenses => _viewModel.monthExpenses;
 
+  bool get isSyncLoading => _viewModel.isFinancialSyncLoading;
+  String? get syncError => _viewModel.financialSyncError;
+
+  void retrySync() => _viewModel.retryAllFinancialSync();
+
   double memberMeals(String memberId) => _viewModel.memberMeals(memberId);
   double memberGrossCost(String memberId) =>
       _viewModel.memberGrossCost(memberId);
   double memberPaid(String memberId) => _viewModel.memberPaid(memberId);
   double memberBalance(String memberId) => _viewModel.memberBalance(memberId);
-  
-  double memberShoppingExpenses(String memberId) => monthExpenses
-      .where((e) => e.memberId == memberId)
-      .fold(0.0, (sum, e) => sum + e.amount);
 
-  Map<String, double> categoryBreakdown() {
-    final map = <String, double>{};
-    for (final expense in monthExpenses) {
-      map[expense.category] = (map[expense.category] ?? 0) + expense.amount;
-    }
-    return map;
-  }
+  double memberShoppingExpenses(String memberId) =>
+      _viewModel.memberShoppingExpenses(memberId);
+
+  Map<String, double> categoryBreakdown() =>
+      _viewModel.monthExpenseCategoryBreakdown;
 
   void exportPdf() => _viewModel.generatePdf();
 }

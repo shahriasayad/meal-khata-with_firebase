@@ -26,7 +26,13 @@ class DashboardScreenController extends GetxController {
   double get totalExpenses => _viewModel.totalExpenses;
   double get mealRate => _viewModel.mealRate;
   double get totalPaid => _viewModel.totalPaid;
+  double get remainingBalance => _viewModel.remainingBalance;
   String get monthLabel => _viewModel.monthLabel;
+
+  bool get isSyncLoading => _viewModel.isFinancialSyncLoading;
+  String? get syncError => _viewModel.financialSyncError;
+
+  void retrySync() => _viewModel.retryAllFinancialSync();
 
   double memberMeals(String memberId) => _viewModel.memberMeals(memberId);
   double memberGrossCost(String memberId) =>

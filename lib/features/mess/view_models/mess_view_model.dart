@@ -75,6 +75,20 @@ class MessViewModel extends GetxController {
   String get activeExpensesSource =>
       isUsingFirestoreExpenses ? 'Firestore' : 'Hive backup';
 
+  bool get isFinancialSyncLoading =>
+      isMealsLoading.value ||
+      isDepositsLoading.value ||
+      isExpensesLoading.value;
+
+  String? get financialSyncError =>
+      mealsError.value ?? depositsError.value ?? expensesError.value;
+
+  void retryAllFinancialSync() {
+    if (mealsError.value != null) retryMealSync();
+    if (depositsError.value != null) retryDepositsSync();
+    if (expensesError.value != null) retryExpensesSync();
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -279,12 +293,11 @@ class MessViewModel extends GetxController {
       expenses.where((expense) => expense.date.startsWith(monthKey)).toList();
 
   List<Payment> paymentsForMonth(String monthKey) =>
-      payments.where((payment) => payment.month == monthKey).toList();
+      payments.where((payment) => payment.month.trim() == monthKey).toList();
 
-  double get totalMeals => monthMeals.fold(0.0, (sum, e) => sum + e.meals);
+  double get totalMeals => totalMealsForMonth(selectedMonth.value);
 
-  double get totalExpenses =>
-      monthExpenses.fold(0.0, (sum, e) => sum + e.amount);
+  double get totalExpenses => totalExpensesForMonth(selectedMonth.value);
 
   double totalMealsForMonth(String monthKey) =>
       mealsForMonth(monthKey).fold(0.0, (sum, entry) => sum + entry.meals);
@@ -293,6 +306,9 @@ class MessViewModel extends GetxController {
     monthKey,
   ).fold(0.0, (sum, expense) => sum + expense.amount);
 
+  double totalPaidForMonth(String monthKey) =>
+      paymentsForMonth(monthKey).fold(0.0, (sum, p) => sum + p.amount);
+
   double mealRateForMonth(String monthKey) {
     final totalMealsValue = totalMealsForMonth(monthKey);
     return totalMealsValue > 0
@@ -300,22 +316,59 @@ class MessViewModel extends GetxController {
         : 0.0;
   }
 
-  double get mealRate => totalMeals > 0 ? totalExpenses / totalMeals : 0.0;
+  double get mealRate => mealRateForMonth(selectedMonth.value);
 
-  double memberMeals(String memberId) => monthMeals
-      .where((e) => e.memberId == memberId)
-      .fold(0.0, (sum, e) => sum + e.meals);
+  double memberMealsForMonth(String memberId, String monthKey) =>
+      mealsForMonth(monthKey)
+          .where((e) => e.memberId == memberId)
+          .fold(0.0, (sum, e) => sum + e.meals);
 
-  double memberGrossCost(String memberId) => memberMeals(memberId) * mealRate;
+  double memberGrossCostForMonth(String memberId, String monthKey) =>
+      memberMealsForMonth(memberId, monthKey) * mealRateForMonth(monthKey);
 
-  double memberPaid(String memberId) => monthPayments
-      .where((p) => p.memberId == memberId)
-      .fold(0.0, (sum, p) => sum + p.amount);
+  double memberPaidForMonth(String memberId, String monthKey) =>
+      paymentsForMonth(monthKey)
+          .where((p) => p.memberId == memberId)
+          .fold(0.0, (sum, p) => sum + p.amount);
+
+  double memberBalanceForMonth(String memberId, String monthKey) =>
+      memberGrossCostForMonth(memberId, monthKey) -
+      memberPaidForMonth(memberId, monthKey);
+
+  double memberShoppingExpensesForMonth(String memberId, String monthKey) =>
+      expensesForMonth(monthKey)
+          .where((e) => e.memberId == memberId)
+          .fold(0.0, (sum, e) => sum + e.amount);
+
+  Map<String, double> expenseCategoryBreakdownForMonth(String monthKey) {
+    final map = <String, double>{};
+    for (final expense in expensesForMonth(monthKey)) {
+      map[expense.category] = (map[expense.category] ?? 0) + expense.amount;
+    }
+    return map;
+  }
+
+  double memberMeals(String memberId) =>
+      memberMealsForMonth(memberId, selectedMonth.value);
+
+  double memberGrossCost(String memberId) =>
+      memberGrossCostForMonth(memberId, selectedMonth.value);
+
+  double memberPaid(String memberId) =>
+      memberPaidForMonth(memberId, selectedMonth.value);
 
   double memberBalance(String memberId) =>
-      memberGrossCost(memberId) - memberPaid(memberId);
+      memberBalanceForMonth(memberId, selectedMonth.value);
 
-  double get totalPaid => monthPayments.fold(0.0, (sum, p) => sum + p.amount);
+  double memberShoppingExpenses(String memberId) =>
+      memberShoppingExpensesForMonth(memberId, selectedMonth.value);
+
+  Map<String, double> get monthExpenseCategoryBreakdown =>
+      expenseCategoryBreakdownForMonth(selectedMonth.value);
+
+  double get totalPaid => totalPaidForMonth(selectedMonth.value);
+
+  double get remainingBalance => totalPaid - totalExpenses;
 
   void addMember(String name) {
     final member = Member(
@@ -774,13 +827,12 @@ class MessViewModel extends GetxController {
   }
 
   Future<void> generatePdf() async {
+    final monthKey = selectedMonth.value;
     final memberList = members.toList();
-    final monthMealsList = monthMeals;
-    final monthExpensesList = monthExpenses;
-    final monthPaymentsList = monthPayments;
-    final rate = mealRate;
-    final totalMealsValue = totalMeals;
-    final totalExpensesValue = totalExpenses;
+    final monthExpensesList = expensesForMonth(monthKey);
+    final rate = mealRateForMonth(monthKey);
+    final totalMealsValue = totalMealsForMonth(monthKey);
+    final totalExpensesValue = totalExpensesForMonth(monthKey);
 
     final pdf = pw.Document();
     pdf.addPage(
@@ -828,14 +880,10 @@ class MessViewModel extends GetxController {
           pw.TableHelper.fromTextArray(
             headers: ['Member', 'Meals', 'Gross Cost', 'Paid', 'Balance'],
             data: memberList.map((member) {
-              final meals = monthMealsList
-                  .where((entry) => entry.memberId == member.id)
-                  .fold(0.0, (sum, entry) => sum + entry.meals);
-              final gross = meals * rate;
-              final paid = monthPaymentsList
-                  .where((payment) => payment.memberId == member.id)
-                  .fold(0.0, (sum, payment) => sum + payment.amount);
-              final balance = gross - paid;
+              final meals = memberMealsForMonth(member.id, monthKey);
+              final gross = memberGrossCostForMonth(member.id, monthKey);
+              final paid = memberPaidForMonth(member.id, monthKey);
+              final balance = memberBalanceForMonth(member.id, monthKey);
               return [
                 member.name,
                 meals.toStringAsFixed(2),
