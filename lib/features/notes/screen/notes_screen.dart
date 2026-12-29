@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_easy_loading.dart';
 import '../../../core/widgets/mess_widgets.dart';
 import '../../../data/models/note_model.dart';
 import '../controller/notes_controller.dart';
@@ -96,18 +97,23 @@ class NotesScreen extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () {
+                if (titleController.text.trim().isEmpty &&
+                    contentController.text.trim().isEmpty) {
+                  AppEasyLoading.showError(
+                    'Please enter a title or note content.',
+                  );
+                  return;
+                }
                 controller.saveNote(
                   id: note?.id,
                   title: titleController.text,
                   content: contentController.text,
                 );
                 Navigator.pop(context);
-                Get.snackbar(
-                  'Saved',
+                AppEasyLoading.showSuccess(
                   note == null
                       ? 'Note added successfully.'
                       : 'Note updated successfully.',
-                  snackPosition: SnackPosition.BOTTOM,
                 );
               },
               icon: const Icon(Icons.save_outlined),
@@ -145,11 +151,7 @@ class NotesScreen extends StatelessWidget {
             onPressed: () {
               Navigator.pop(context);
               controller.deleteNote(note.id);
-              Get.snackbar(
-                'Deleted',
-                'Note removed.',
-                snackPosition: SnackPosition.BOTTOM,
-              );
+              AppEasyLoading.showSuccess('Note removed.');
             },
             child: const Text('Delete'),
           ),

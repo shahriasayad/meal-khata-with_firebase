@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/mess_widgets.dart';
 import '../../../../data/models/mess_models.dart';
 import '../controller/payment_screen_controller.dart';
@@ -170,12 +171,12 @@ class PaymentScreen extends StatelessWidget {
                 final double? amount = double.tryParse(
                   amountController.text.trim(),
                 );
+                if (selectedMemberId.isEmpty) {
+                  AppEasyLoading.showError('Select a member.');
+                  return;
+                }
                 if (amount == null || amount <= 0) {
-                  Get.snackbar(
-                    'Error',
-                    'Enter a valid amount.',
-                    snackPosition: SnackPosition.BOTTOM,
-                  );
+                  AppEasyLoading.showError('Enter a valid amount.');
                   return;
                 }
                 controller.addPayment(
@@ -188,6 +189,7 @@ class PaymentScreen extends StatelessWidget {
                   ),
                 );
                 Navigator.pop(ctx);
+                AppEasyLoading.showSuccess('Payment recorded.');
               },
               child: const Text('Save'),
             ),

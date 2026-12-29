@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/mess_widgets.dart';
 import '../controller/categories_screen_controller.dart';
 
@@ -69,10 +70,13 @@ class CategoriesScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () {
-              if (textController.text.trim().isNotEmpty) {
-                Navigator.pop(context);
-                controller.addCategory(textController.text.trim());
+              if (textController.text.trim().isEmpty) {
+                AppEasyLoading.showError('Please enter a category name.');
+                return;
               }
+              Navigator.pop(context);
+              controller.addCategory(textController.text.trim());
+              AppEasyLoading.showSuccess('Category added.');
             },
             child: const Text('Add'),
           ),

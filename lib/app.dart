@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/utils/app_easy_loading.dart';
 import 'features/auth/auth_gate/screen/auth_gate_screen.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/mess/view_models/mess_view_model.dart';
@@ -24,6 +25,7 @@ class MessApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      builder: AppEasyLoading.init(),
       home: const AuthGateScreen(),
     );
   }

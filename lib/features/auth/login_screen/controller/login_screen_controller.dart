@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../forgot_password_screen/controller/forgot_password_screen_controller.dart';
 import '../../forgot_password_screen/screen/forgot_password_screen.dart';
@@ -25,21 +28,13 @@ class LoginScreenController extends GetxController {
 
   final isLoading = false.obs;
   final isPasswordHidden = true.obs;
-  final errorMessage = RxnString();
 
   void togglePasswordVisibility() {
     isPasswordHidden.value = !isPasswordHidden.value;
   }
 
-  void clearError() {
-    if (errorMessage.value != null) {
-      errorMessage.value = null;
-    }
-  }
-
   void resetForm() {
     passwordController.clear();
-    errorMessage.value = null;
     isPasswordHidden.value = true;
     isLoading.value = false;
   }
@@ -51,29 +46,44 @@ class LoginScreenController extends GetxController {
 
   Future<void> submitLogin() async {
     if (isLoading.value) return;
-    errorMessage.value = null;
 
     final isValid = formKey.currentState?.validate() ?? false;
-    if (!isValid) return;
+    final emailError = validateEmail(emailController.text);
+    if (emailError != null) {
+      unawaited(AppEasyLoading.showError(emailError));
+      return;
+    }
+    final passwordError = validatePassword(passwordController.text);
+    if (passwordError != null || !isValid) {
+      unawaited(
+        AppEasyLoading.showError(
+          passwordError ?? 'Please check your sign-in details.',
+        ),
+      );
+      return;
+    }
 
     isLoading.value = true;
+    unawaited(AppEasyLoading.showLoading('Signing in...'));
     try {
       await _authViewModel.signIn(
         email: emailController.text,
         password: passwordController.text,
       );
       passwordController.clear();
+      unawaited(AppEasyLoading.showSuccess('Signed in successfully.'));
     } on AppAuthException catch (error) {
-      errorMessage.value = error.message;
+      unawaited(AppEasyLoading.showError(error.message));
     } catch (_) {
-      errorMessage.value = 'Authentication failed. Please try again.';
+      unawaited(
+        AppEasyLoading.showError('Authentication failed. Please try again.'),
+      );
     } finally {
       isLoading.value = false;
     }
   }
 
   void openRegister() {
-    errorMessage.value = null;
     Get.to(
       () => const RegisterScreen(),
       binding: BindingsBuilder(() {
@@ -83,7 +93,6 @@ class LoginScreenController extends GetxController {
   }
 
   void openForgotPassword() {
-    errorMessage.value = null;
     final prefilledEmail = emailController.text.trim();
     Get.to(
       () => const ForgotPasswordScreen(),

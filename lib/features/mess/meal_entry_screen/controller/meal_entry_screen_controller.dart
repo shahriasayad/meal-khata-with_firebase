@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
@@ -84,6 +85,7 @@ class MealEntryScreenController extends GetxController {
         .where((entry) => entry.date == previousDayStr)
         .toList();
     if (found.isEmpty) {
+      AppEasyLoading.showInfo('No meal records found for previous day.');
       return;
     }
     for (final MealEntry entry in found) {
@@ -91,6 +93,7 @@ class MealEntryScreenController extends GetxController {
         textControllers[entry.memberId]!.text = formatValue(entry.meals);
       }
     }
+    AppEasyLoading.showSuccess('Copied meals from previous day.');
   }
 
   void saveMeals() {
@@ -99,6 +102,7 @@ class MealEntryScreenController extends GetxController {
       map[member.id] = valueFor(member.id);
     }
     _viewModel.saveDayMeals(dateStr, map);
+    AppEasyLoading.showSuccess('Meals saved for ${savedDateLabel()}.');
   }
 
   String formattedDateLabel() =>

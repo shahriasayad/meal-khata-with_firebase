@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/local/hive/hive_backup_service.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
@@ -37,22 +39,20 @@ class SettingsScreenController extends GetxController {
   Future<void> signOut() async {
     if (isBusy.value) return;
     isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Signing out...'));
     try {
       await _authViewModel.signOut();
       if (Get.key.currentState?.canPop() ?? false) {
         Get.until((route) => route.isFirst);
       }
+      unawaited(AppEasyLoading.showSuccess('Signed out successfully.'));
     } on AppAuthException catch (error) {
-      Get.snackbar(
-        'Sign Out Failed',
-        error.message,
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      unawaited(AppEasyLoading.showError(error.message));
     } catch (_) {
-      Get.snackbar(
-        'Sign Out Failed',
-        'Unable to sign out right now. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to sign out right now. Please try again.',
+        ),
       );
     } finally {
       isBusy.value = false;
@@ -65,11 +65,13 @@ class SettingsScreenController extends GetxController {
 
   Future<void> exportBackup() async {
     await _runBusyAction(() async {
+      unawaited(AppEasyLoading.showLoading('Preparing backup...'));
       final fileName =
           'meal_khata_backup_${DateTime.now().millisecondsSinceEpoch}.json';
       final bytes = Uint8List.fromList(
         utf8.encode(_backupService.encodeBackup()),
       );
+      unawaited(AppEasyLoading.dismiss(animation: false));
       final filePath = await FilePicker.saveFile(
         dialogTitle: 'Save backup file',
         fileName: fileName,
@@ -82,17 +84,15 @@ class SettingsScreenController extends GetxController {
         return;
       }
 
-      Get.snackbar(
-        'Backup Saved',
-        'Backup exported to $filePath',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      unawaited(AppEasyLoading.showSuccess('Backup exported to $filePath'));
     });
   }
 
   Future<void> shareBackup() async {
     await _runBusyAction(() async {
+      unawaited(AppEasyLoading.showLoading('Preparing backup...'));
       final file = await _backupService.createTempBackupFile();
+      unawaited(AppEasyLoading.dismiss(animation: false));
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
@@ -115,14 +115,14 @@ class SettingsScreenController extends GetxController {
         return;
       }
 
+      unawaited(AppEasyLoading.showLoading('Restoring backup...'));
       final file = File(path);
       final backup = _backupService.decodeBackup(await file.readAsString());
       if (!_backupService.isValidBackup(backup)) {
-        Get.snackbar(
-          'Invalid Backup',
-          'The selected file is not a valid Meal Khata backup.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Get.theme.colorScheme.errorContainer,
+        unawaited(
+          AppEasyLoading.showError(
+            'The selected file is not a valid Meal Khata backup.',
+          ),
         );
         return;
       }
@@ -130,17 +130,14 @@ class SettingsScreenController extends GetxController {
       _backupService.restoreBackup(backup);
       _viewModel.reload();
       NotesController.reloadIfRegistered();
-      Get.snackbar(
-        'Restore Complete',
-        'Backup restored successfully.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      unawaited(AppEasyLoading.showSuccess('Backup restored successfully.'));
     });
   }
 
   void wipeAllData() {
     _viewModel.wipeAllData();
     NotesController.reloadIfRegistered();
+    unawaited(AppEasyLoading.showSuccess('All data has been wiped.'));
   }
 
   Future<void> _runBusyAction(Future<void> Function() action) async {
@@ -149,10 +146,10 @@ class SettingsScreenController extends GetxController {
     try {
       await action();
     } catch (_) {
-      Get.snackbar(
-        'Action failed',
-        'Please try again with a valid file.',
-        snackPosition: SnackPosition.BOTTOM,
+      unawaited(
+        AppEasyLoading.showError(
+          'Action failed. Please try again with a valid file.',
+        ),
       );
     } finally {
       isBusy.value = false;

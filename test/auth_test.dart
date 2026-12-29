@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -218,7 +219,8 @@ void main() {
     await HiveService.instance.init();
   });
 
-  tearDown(() {
+  tearDown(() async {
+    await EasyLoading.dismiss(animation: false);
     Get.reset();
   });
 
@@ -397,7 +399,7 @@ void main() {
       expect(find.text('Welcome to Meal Khata'), findsOneWidget);
       expect(find.text('Dashboard'), findsNothing);
 
-      // Wrong password shows mapped error and keeps user on LoginScreen
+      // Wrong password shows mapped EasyLoading error and keeps user on LoginScreen
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email'),
         'shahria@example.com',
@@ -407,13 +409,16 @@ void main() {
         'wrongPassword',
       );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(
         find.text('Incorrect email or password. Please try again.'),
         findsOneWidget,
       );
       expect(find.text('Dashboard'), findsNothing);
+      await EasyLoading.dismiss(animation: false);
+      await tester.pumpAndSettle();
 
       // Correct password logs in and grants access to HomeScreen
       await tester.enterText(
@@ -421,6 +426,10 @@ void main() {
         'secretPassword',
       );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Signed in successfully.'), findsOneWidget);
+      await EasyLoading.dismiss(animation: false);
       await tester.pumpAndSettle();
 
       expect(find.text('Dashboard'), findsWidgets);
@@ -443,6 +452,10 @@ void main() {
       expect(find.text('Sign Out?'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign Out'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Signed out successfully.'), findsOneWidget);
+      await EasyLoading.dismiss(animation: false);
       await tester.pumpAndSettle();
 
       // Returned to LoginScreen and blocked from Dashboard
@@ -484,6 +497,10 @@ void main() {
       );
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Create Account'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Account created successfully.'), findsOneWidget);
+      await EasyLoading.dismiss(animation: false);
       await tester.pumpAndSettle();
 
       expect(find.text('Dashboard'), findsWidgets);
@@ -518,7 +535,8 @@ void main() {
         'arif@example.com',
       );
       await tester.tap(find.widgetWithText(ElevatedButton, 'Send Reset Link'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(repo.passwordResetEmailsSent, contains('arif@example.com'));
       expect(
@@ -527,6 +545,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      await EasyLoading.dismiss(animation: false);
+      await tester.pumpAndSettle();
     });
   });
 }

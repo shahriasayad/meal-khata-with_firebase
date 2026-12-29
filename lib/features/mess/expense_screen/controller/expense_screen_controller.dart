@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
@@ -132,35 +133,21 @@ class ExpenseScreenController extends GetxController {
                   amountController.text.trim(),
                 );
                 if (amount == null || amount <= 0) {
-                  Get.snackbar(
-                    'Error',
-                    'Enter a valid amount.',
-                    snackPosition: SnackPosition.BOTTOM,
-                  );
+                  AppEasyLoading.showError('Enter a valid amount.');
                   return;
                 }
                 if (category.isEmpty) {
-                  Get.snackbar(
-                    'Error',
-                    'Select a category.',
-                    snackPosition: SnackPosition.BOTTOM,
-                  );
+                  AppEasyLoading.showError('Select a category.');
                   return;
                 }
                 if (members.isEmpty) {
-                  Get.snackbar(
-                    'Error',
+                  AppEasyLoading.showError(
                     'Please add members in Settings first.',
-                    snackPosition: SnackPosition.BOTTOM,
                   );
                   return;
                 }
                 if (memberId.isEmpty) {
-                  Get.snackbar(
-                    'Error',
-                    'Select a member.',
-                    snackPosition: SnackPosition.BOTTOM,
-                  );
+                  AppEasyLoading.showError('Select a member.');
                   return;
                 }
                 final expense = Expense(
@@ -174,8 +161,10 @@ class ExpenseScreenController extends GetxController {
                 );
                 if (existing == null) {
                   _viewModel.addExpense(expense);
+                  AppEasyLoading.showSuccess('Expense added.');
                 } else {
                   _viewModel.updateExpense(expense);
+                  AppEasyLoading.showSuccess('Expense updated.');
                 }
                 Navigator.pop(ctx);
               },

@@ -28,22 +28,11 @@ class LoginScreen extends StatelessWidget {
                       subtitle: 'Sign in to manage your mess meals & expenses',
                     ),
                     const SizedBox(height: 28),
-                    Obx(() {
-                      final error = controller.errorMessage.value;
-                      if (error == null || error.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: AuthFeedbackBanner(message: error),
-                      );
-                    }),
                     TextFormField(
                       controller: controller.emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
-                      onChanged: (_) => controller.clearError(),
                       validator: controller.validateEmail,
                       decoration: const InputDecoration(
                         labelText: 'Email',
@@ -56,7 +45,6 @@ class LoginScreen extends StatelessWidget {
                         controller: controller.passwordController,
                         obscureText: controller.isPasswordHidden.value,
                         textInputAction: TextInputAction.done,
-                        onChanged: (_) => controller.clearError(),
                         onFieldSubmitted: (_) => controller.submitLogin(),
                         validator: controller.validatePassword,
                         decoration: InputDecoration(
@@ -90,21 +78,13 @@ class LoginScreen extends StatelessWidget {
                         height: 48,
                         child: ElevatedButton(
                           onPressed: loading ? null : controller.submitLogin,
-                          child: loading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Sign In',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                          child: const Text(
+                            'Sign In',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       );
                     }),

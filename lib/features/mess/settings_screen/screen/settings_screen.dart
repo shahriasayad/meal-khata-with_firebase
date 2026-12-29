@@ -217,11 +217,6 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () {
               Navigator.pop(context);
               controller.wipeAllData();
-              Get.snackbar(
-                'Success',
-                'All data has been wiped.',
-                snackPosition: SnackPosition.BOTTOM,
-              );
             },
             child: const Text('Wipe'),
           ),

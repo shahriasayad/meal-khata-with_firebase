@@ -31,32 +31,11 @@ class ForgotPasswordScreen extends StatelessWidget {
                       icon: Icons.mark_email_read_outlined,
                     ),
                     const SizedBox(height: 24),
-                    Obx(() {
-                      final error = controller.errorMessage.value;
-                      if (error != null && error.isNotEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: AuthFeedbackBanner(message: error),
-                        );
-                      }
-                      final success = controller.successMessage.value;
-                      if (success != null && success.isNotEmpty) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: AuthFeedbackBanner(
-                            message: success,
-                            isError: false,
-                          ),
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    }),
                     TextFormField(
                       controller: controller.emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
                       autocorrect: false,
-                      onChanged: (_) => controller.clearMessages(),
                       onFieldSubmitted: (_) => controller.submitResetRequest(),
                       validator: controller.validateEmail,
                       decoration: const InputDecoration(
@@ -73,21 +52,13 @@ class ForgotPasswordScreen extends StatelessWidget {
                           onPressed: loading
                               ? null
                               : controller.submitResetRequest,
-                          child: loading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Send Reset Link',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                          child: const Text(
+                            'Send Reset Link',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       );
                     }),

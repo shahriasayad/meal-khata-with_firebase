@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../view_models/mess_view_model.dart';
 
@@ -34,8 +35,12 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
   List<ShoppingItem> get shoppingList => _viewModel.shoppingList;
 
   void addShoppingItem(String name, String quantity) {
-    if (name.trim().isEmpty) return;
+    if (name.trim().isEmpty) {
+      AppEasyLoading.showError('Please enter an item name.');
+      return;
+    }
     _viewModel.addShoppingItem(name, quantity);
+    AppEasyLoading.showSuccess('Item added to shopping list.');
   }
 
   void toggleShoppingItem(String id) {
@@ -56,7 +61,7 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
 
   void generateSchedule() {
     if (selectedStartDate.value == null || selectedEndDate.value == null || selectedMembersForRotation.isEmpty) {
-      Get.snackbar('Error', 'Please select dates and at least one member.');
+      AppEasyLoading.showError('Please select dates and at least one member.');
       return;
     }
     
@@ -67,7 +72,7 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
     );
     
     Get.back(); // close bottom sheet
-    Get.snackbar('Success', 'Bazaar schedule generated successfully.');
+    AppEasyLoading.showSuccess('Bazaar schedule generated successfully.');
   }
 
   void updateScheduleDate(String dateStr, String memberId) {

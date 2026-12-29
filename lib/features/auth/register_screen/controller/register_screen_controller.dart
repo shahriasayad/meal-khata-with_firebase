@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../utils/auth_validators.dart';
 import '../../view_models/auth_view_model.dart';
@@ -24,7 +27,6 @@ class RegisterScreenController extends GetxController {
   final isLoading = false.obs;
   final isPasswordHidden = true.obs;
   final isConfirmPasswordHidden = true.obs;
-  final errorMessage = RxnString();
 
   void togglePasswordVisibility() {
     isPasswordHidden.value = !isPasswordHidden.value;
@@ -32,12 +34,6 @@ class RegisterScreenController extends GetxController {
 
   void toggleConfirmPasswordVisibility() {
     isConfirmPasswordHidden.value = !isConfirmPasswordHidden.value;
-  }
-
-  void clearError() {
-    if (errorMessage.value != null) {
-      errorMessage.value = null;
-    }
   }
 
   String? validateName(String? value) => AuthValidators.validateName(value);
@@ -52,12 +48,25 @@ class RegisterScreenController extends GetxController {
 
   Future<void> submitRegistration() async {
     if (isLoading.value) return;
-    errorMessage.value = null;
 
     final isValid = formKey.currentState?.validate() ?? false;
-    if (!isValid) return;
+    final validationError =
+        validateName(nameController.text) ??
+        validateEmail(emailController.text) ??
+        validatePassword(passwordController.text) ??
+        validateConfirmPassword(confirmPasswordController.text);
+
+    if (validationError != null || !isValid) {
+      unawaited(
+        AppEasyLoading.showError(
+          validationError ?? 'Please complete all required fields.',
+        ),
+      );
+      return;
+    }
 
     isLoading.value = true;
+    unawaited(AppEasyLoading.showLoading('Creating account...'));
     try {
       await _authViewModel.register(
         name: nameController.text,
@@ -67,10 +76,15 @@ class RegisterScreenController extends GetxController {
       if (Get.key.currentState?.canPop() ?? false) {
         Get.until((route) => route.isFirst);
       }
+      unawaited(AppEasyLoading.showSuccess('Account created successfully.'));
     } on AppAuthException catch (error) {
-      errorMessage.value = error.message;
+      unawaited(AppEasyLoading.showError(error.message));
     } catch (_) {
-      errorMessage.value = 'Unable to create account. Please try again.';
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to create account. Please try again.',
+        ),
+      );
     } finally {
       isLoading.value = false;
     }

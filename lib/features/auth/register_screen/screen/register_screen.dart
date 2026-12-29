@@ -30,21 +30,10 @@ class RegisterScreen extends StatelessWidget {
                       icon: Icons.person_add_alt_1,
                     ),
                     const SizedBox(height: 24),
-                    Obx(() {
-                      final error = controller.errorMessage.value;
-                      if (error == null || error.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: AuthFeedbackBanner(message: error),
-                      );
-                    }),
                     TextFormField(
                       controller: controller.nameController,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
-                      onChanged: (_) => controller.clearError(),
                       validator: controller.validateName,
                       decoration: const InputDecoration(
                         labelText: 'Full Name',
@@ -57,7 +46,6 @@ class RegisterScreen extends StatelessWidget {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
-                      onChanged: (_) => controller.clearError(),
                       validator: controller.validateEmail,
                       decoration: const InputDecoration(
                         labelText: 'Email',
@@ -70,7 +58,6 @@ class RegisterScreen extends StatelessWidget {
                         controller: controller.passwordController,
                         obscureText: controller.isPasswordHidden.value,
                         textInputAction: TextInputAction.next,
-                        onChanged: (_) => controller.clearError(),
                         validator: controller.validatePassword,
                         decoration: InputDecoration(
                           labelText: 'Password',
@@ -95,7 +82,6 @@ class RegisterScreen extends StatelessWidget {
                         controller: controller.confirmPasswordController,
                         obscureText: controller.isConfirmPasswordHidden.value,
                         textInputAction: TextInputAction.done,
-                        onChanged: (_) => controller.clearError(),
                         onFieldSubmitted: (_) =>
                             controller.submitRegistration(),
                         validator: controller.validateConfirmPassword,
@@ -126,21 +112,13 @@ class RegisterScreen extends StatelessWidget {
                           onPressed: loading
                               ? null
                               : controller.submitRegistration,
-                          child: loading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                  ),
-                                )
-                              : const Text(
-                                  'Create Account',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                          child: const Text(
+                            'Create Account',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       );
                     }),

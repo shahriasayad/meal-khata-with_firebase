@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/mess_widgets.dart';
 import '../../../../data/models/mess_models.dart';
 import '../controller/members_screen_controller.dart';
@@ -91,10 +92,13 @@ class MembersScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () {
-              if (textController.text.trim().isNotEmpty) {
-                Navigator.pop(context);
-                controller.addMember(textController.text.trim());
+              if (textController.text.trim().isEmpty) {
+                AppEasyLoading.showError('Please enter a member name.');
+                return;
               }
+              Navigator.pop(context);
+              controller.addMember(textController.text.trim());
+              AppEasyLoading.showSuccess('Member added.');
             },
             child: const Text('Add'),
           ),
@@ -129,10 +133,13 @@ class MembersScreen extends StatelessWidget {
           ),
           ElevatedButton(
             onPressed: () {
-              if (textController.text.trim().isNotEmpty) {
-                Navigator.pop(context);
-                controller.updateMember(member.id, textController.text.trim());
+              if (textController.text.trim().isEmpty) {
+                AppEasyLoading.showError('Please enter a member name.');
+                return;
               }
+              Navigator.pop(context);
+              controller.updateMember(member.id, textController.text.trim());
+              AppEasyLoading.showSuccess('Member updated.');
             },
             child: const Text('Save'),
           ),
