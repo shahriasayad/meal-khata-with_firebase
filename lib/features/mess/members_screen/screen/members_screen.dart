@@ -16,9 +16,21 @@ class MembersScreen extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageMembers;
+      final canOpenInvitations = controller.canOpenInvitations;
       final memberList = controller.members;
       return Scaffold(
-        appBar: AppBar(title: const Text('Members')),
+        appBar: AppBar(
+          title: const Text('Members'),
+          actions: canOpenInvitations
+              ? [
+                  IconButton(
+                    icon: const Icon(Icons.vpn_key_outlined),
+                    tooltip: 'Invitations & Approvals',
+                    onPressed: controller.openInvitations,
+                  ),
+                ]
+              : null,
+        ),
         floatingActionButton: canManage
             ? FloatingActionButton(
                 onPressed: () => _showAddDialog(context, controller),

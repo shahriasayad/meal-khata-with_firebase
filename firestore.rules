@@ -64,30 +64,35 @@ service cloud.firestore {
       return status in ['pending', 'active', 'inactive', 'removed'];
     }
 
-    function isTargetedInvitee(invData) {
-      return isSignedIn() && (
-        (invData.inviteeUserId != null && invData.inviteeUserId == request.auth.uid)
+    function matchesOptionalInviteeEmail(invData) {
+      return invData.inviteeEmail == null
+        || invData.inviteeEmail == ''
         || (
           request.auth.token.email != null
-          && invData.inviteeEmail != null
           && invData.inviteeEmail == request.auth.token.email
-        )
-      );
+        );
     }
 
-    function isValidInvitationAcceptance(groupId, memberUid) {
+    function isValidInvitationRedemption(groupId, memberUid) {
       let invId = request.resource.data.invitationId;
       return invId is string
-        && invId.size() > 0
+        && invId.size() == 64
         && exists(invitationDocPath(invId))
-        && get(invitationDocPath(invId)).data.status == 'pending'
         && get(invitationDocPath(invId)).data.groupId == groupId
-        && isTargetedInvitee(get(invitationDocPath(invId)).data)
-        && getAfter(invitationDocPath(invId)).data.status == 'accepted'
+        && get(invitationDocPath(invId)).data.status == 'active'
+        && get(invitationDocPath(invId)).data.redeemedByUid == null
+        && request.time < get(invitationDocPath(invId)).data.expiresAt
+        && matchesOptionalInviteeEmail(get(invitationDocPath(invId)).data)
+        && getAfter(invitationDocPath(invId)).data.status == 'redeemed'
+        && getAfter(invitationDocPath(invId)).data.redeemedByUid == request.auth.uid
         && request.resource.data.userId == memberUid
         && request.resource.data.groupId == groupId
-        && request.resource.data.role == get(invitationDocPath(invId)).data.role
-        && request.resource.data.status == 'active';
+        && request.resource.data.role == 'member'
+        && request.resource.data.status == (
+          get(invitationDocPath(invId)).data.requiresApproval
+            ? 'pending'
+            : 'active'
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -120,44 +125,80 @@ service cloud.firestore {
         && request.resource.data.role == resource.data.role
         && request.resource.data.createdAt == resource.data.createdAt;
 
-      allow delete: if false;
+      // Allow cleanup only by the owning user (e.g. rollback on invalid invite).
+      allow delete: if isOwner(uid)
+        && resource.data.role == 'member'
+        && resource.data.groupIds.size() == 0;
     }
 
     // -------------------------------------------------------------------------
-    // Invitations Collection: invitations/{invitationId}
+    // Invitations Collection: invitations/{codeHash}
+    // Document ID is the 64-char SHA-256 hex digest of a 60-bit random code.
+    // Plaintext invitation codes are never stored in Firestore.
     // -------------------------------------------------------------------------
 
     match /invitations/{invitationId} {
-      allow read: if isSignedIn() && (
-        isGroupManager(resource.data.groupId)
-        || isTargetedInvitee(resource.data)
-      );
+      // Only active Group Managers can list/query their group's invitations.
+      allow list: if isSignedIn() && isGroupManager(resource.data.groupId);
+
+      // Direct single-doc lookup by exact SHA-256 codeHash (for redemption).
+      allow get: if isSignedIn();
 
       allow create: if isSignedIn()
+        && invitationId.size() == 64
         && isGroupManager(request.resource.data.groupId)
-        && request.resource.data.invitedBy == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && isValidRole(request.resource.data.role);
+        && request.resource.data.id == invitationId
+        && request.resource.data.codeHash == invitationId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.redeemedByUid == null
+        && request.resource.data.requiresApproval is bool
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time;
 
       allow update: if isSignedIn() && (
+        // 1. Group Manager revoking an unused active invitation
         (
           isGroupManager(resource.data.groupId)
+          && resource.data.status == 'active'
+          && resource.data.redeemedByUid == null
+          && request.resource.data.status == 'revoked'
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.codeHash == resource.data.codeHash
           && request.resource.data.groupId == resource.data.groupId
-          && request.resource.data.role == resource.data.role
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.expiresAt == resource.data.expiresAt
+          && request.resource.data.requiresApproval == resource.data.requiresApproval
+          && request.resource.data.redeemedByUid == null
         )
         ||
+        // 2. Atomic one-time redemption by an invited user creating their own
+        //    Member record in the same Firestore transaction.
         (
-          resource.data.status == 'pending'
-          && isTargetedInvitee(resource.data)
-          && request.resource.data.status in ['accepted', 'declined']
+          resource.data.status == 'active'
+          && resource.data.redeemedByUid == null
+          && request.time < resource.data.expiresAt
+          && matchesOptionalInviteeEmail(resource.data)
+          && request.resource.data.status == 'redeemed'
+          && request.resource.data.redeemedByUid == request.auth.uid
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.codeHash == resource.data.codeHash
           && request.resource.data.groupId == resource.data.groupId
-          && request.resource.data.role == resource.data.role
-          && request.resource.data.invitedBy == resource.data.invitedBy
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.expiresAt == resource.data.expiresAt
+          && request.resource.data.requiresApproval == resource.data.requiresApproval
           && request.resource.data.inviteeEmail == resource.data.inviteeEmail
+          && !exists(memberDocPath(resource.data.groupId, request.auth.uid))
+          && existsAfter(memberDocPath(resource.data.groupId, request.auth.uid))
+          && getAfter(memberDocPath(resource.data.groupId, request.auth.uid)).data.invitationId == invitationId
+          && getAfter(memberDocPath(resource.data.groupId, request.auth.uid)).data.role == 'member'
         )
       );
 
-      allow delete: if isSignedIn() && isGroupManager(resource.data.groupId);
+      // Preserve invitation redemption/revocation audit trail.
+      allow delete: if false;
     }
 
     // -------------------------------------------------------------------------
@@ -257,21 +298,12 @@ service cloud.firestore {
             && isValidMembershipStatus(request.resource.data.status)
           )
           ||
-          // 3. Authenticated user submitting a pending Member join request
+          // 3. Invited user redeeming a valid active one-time invitation code
+          //    (cannot choose role or bypass requiresApproval)
           (
             isOwner(memberUid)
-            && exists(groupDocPath(groupId))
             && !exists(memberDocPath(groupId, memberUid))
-            && request.resource.data.userId == memberUid
-            && request.resource.data.groupId == groupId
-            && request.resource.data.role == 'member'
-            && request.resource.data.status == 'pending'
-          )
-          ||
-          // 4. Targeted invitee accepting a valid pending invitation
-          (
-            isOwner(memberUid)
-            && isValidInvitationAcceptance(groupId, memberUid)
+            && isValidInvitationRedemption(groupId, memberUid)
           )
         );
 

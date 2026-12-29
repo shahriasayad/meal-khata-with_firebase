@@ -230,6 +230,16 @@ class SettingsScreen extends StatelessWidget {
                             icon: const Icon(Icons.edit_outlined),
                             label: const Text('Edit Group Settings'),
                           ),
+                          if (controller.canManageInvitations) ...[
+                            const SizedBox(height: 10),
+                            FilledButton.tonalIcon(
+                              onPressed: busy
+                                  ? null
+                                  : controller.openInvitationsScreen,
+                              icon: const Icon(Icons.vpn_key_outlined),
+                              label: const Text('Invitations & Approvals'),
+                            ),
+                          ],
                         ],
                       ],
                     ),

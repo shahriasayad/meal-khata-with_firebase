@@ -17,6 +17,8 @@ import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 import '../../../notes/controller/notes_controller.dart';
 import '../../../notes/screen/notes_screen.dart';
+import '../../invitations_screen/controller/invitations_screen_controller.dart';
+import '../../invitations_screen/screen/invitations_screen.dart';
 
 class SettingsScreenController extends GetxController {
   SettingsScreenController()
@@ -55,6 +57,23 @@ class SettingsScreenController extends GetxController {
 
   bool get canManageGroups =>
       _authViewModel.hasPermission(AppPermission.manageGroups);
+
+  bool get canManageInvitations =>
+      _authViewModel.hasPermission(AppPermission.manageInvitations);
+
+  void openInvitationsScreen() {
+    if (!_authViewModel.guardPermission(AppPermission.manageInvitations)) {
+      return;
+    }
+    Get.to(
+      () => const InvitationsScreen(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut<InvitationsScreenController>(
+          () => InvitationsScreenController(),
+        );
+      }),
+    );
+  }
 
   bool get canExportBackup =>
       _authViewModel.hasPermission(AppPermission.exportBackup);

@@ -30,16 +30,12 @@ class InMemoryGroupBackend implements GroupDataSource, RoleDataSource {
   final Map<String, Set<String>> userGroupIdsByUid = <String, Set<String>>{};
 
   int _groupCounter = 1;
-  int _invCounter = 1;
 
   @override
   bool get isAvailable => true;
 
   @override
   String generateGroupId() => 'grp_auto_${_groupCounter++}';
-
-  @override
-  String generateInvitationId() => 'inv_${_invCounter++}';
 
   @override
   Future<GroupModel?> fetchGroup(String groupId) async => groupsById[groupId];
@@ -71,7 +67,7 @@ class InMemoryGroupBackend implements GroupDataSource, RoleDataSource {
   }
 
   @override
-  Future<MembershipModel?> fetchFirstActiveMembershipForUser(
+  Future<MembershipModel?> fetchFirstMembershipForUser(
     String userId,
   ) async {
     final list = await fetchActiveMembershipsForUser(userId);
@@ -162,21 +158,57 @@ class InMemoryGroupBackend implements GroupDataSource, RoleDataSource {
       invitationsById[invitationId];
 
   @override
+  Future<List<InvitationModel>> fetchGroupInvitations(String groupId) async =>
+      invitationsById.values.where((i) => i.groupId == groupId).toList();
+
+  @override
   Future<void> saveInvitation(InvitationModel invitation) async {
     invitationsById[invitation.id] = invitation;
   }
 
   @override
-  Future<void> commitAcceptedInvitation({
-    required InvitationModel acceptedInvitation,
-    required MembershipModel membership,
+  Future<MembershipModel> redeemInvitationAtomically({
+    required String codeHash,
+    required UserModel redeemingUser,
+    required DateTime now,
   }) async {
-    invitationsById[acceptedInvitation.id] = acceptedInvitation;
-    await commitAddMember(membership: membership, incrementMemberCount: true);
-    await updateUserActiveGroup(
-      uid: membership.userId,
-      groupId: membership.groupId,
+    final invitation = invitationsById[codeHash];
+    RoleRepository.validateInvitationForRedemption(
+      invitation: invitation,
+      redeemingUser: redeemingUser,
+      now: now,
     );
+    final valid = invitation!;
+    invitationsById[codeHash] = valid.copyWith(
+      status: InvitationStatus.redeemed,
+      redeemedByUid: redeemingUser.uid,
+      redeemedByName: redeemingUser.displayName,
+      redeemedAt: now,
+    );
+    final membership = MembershipModel(
+      id: redeemingUser.uid,
+      groupId: valid.groupId,
+      userId: redeemingUser.uid,
+      displayName: redeemingUser.displayName,
+      email: redeemingUser.email,
+      role: MemberRole.member,
+      status: valid.requiresApproval
+          ? MembershipStatus.pending
+          : MembershipStatus.active,
+      invitedBy: valid.createdBy,
+      invitationId: valid.id,
+      joinedAt: now,
+      updatedAt: now,
+    );
+    await commitAddMember(
+      membership: membership,
+      incrementMemberCount: !valid.requiresApproval,
+    );
+    await updateUserActiveGroup(
+      uid: redeemingUser.uid,
+      groupId: valid.groupId,
+    );
+    return membership;
   }
 }
 

@@ -4,6 +4,8 @@ import '../../../../core/permissions/role_permissions.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
+import '../../invitations_screen/controller/invitations_screen_controller.dart';
+import '../../invitations_screen/screen/invitations_screen.dart';
 
 class MembersScreenController extends GetxController {
   MembersScreenController()
@@ -20,6 +22,24 @@ class MembersScreenController extends GetxController {
 
   bool get canManageMembers =>
       _authViewModel.hasPermission(AppPermission.manageMembers);
+
+  bool get canOpenInvitations =>
+      _authViewModel.hasPermission(AppPermission.manageInvitations) &&
+      _authViewModel.hasActiveGroup;
+
+  void openInvitations() {
+    if (!_authViewModel.guardPermission(AppPermission.manageInvitations)) {
+      return;
+    }
+    Get.to(
+      () => const InvitationsScreen(),
+      binding: BindingsBuilder(() {
+        Get.lazyPut<InvitationsScreenController>(
+          () => InvitationsScreenController(),
+        );
+      }),
+    );
+  }
 
   List<Member> get members => _viewModel.members.toList();
 

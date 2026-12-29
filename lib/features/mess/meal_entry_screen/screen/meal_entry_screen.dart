@@ -57,15 +57,18 @@ class MealEntryScreen extends StatelessWidget {
                               size: 20,
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              controller.formattedDateLabel(),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                            Expanded(
+                              child: Text(
+                                controller.formattedDateLabel(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             const Icon(
                               Icons.arrow_drop_down,
                               color: AppColors.primary,

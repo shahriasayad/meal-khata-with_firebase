@@ -10,9 +10,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:meal_khata/app.dart';
 import 'package:meal_khata/data/local/hive/hive_service.dart';
+import 'package:meal_khata/data/models/invitation_model.dart';
+import 'package:meal_khata/data/models/membership_model.dart';
 import 'package:meal_khata/data/models/user_model.dart';
 import 'package:meal_khata/data/remote/firebase/firebase_auth_error_mapper.dart';
 import 'package:meal_khata/data/repositories/auth_repository.dart';
+import 'package:meal_khata/data/repositories/role_repository.dart';
 import 'package:meal_khata/features/auth/view_models/auth_view_model.dart';
 import 'package:meal_khata/features/mess/view_models/mess_view_model.dart';
 
@@ -41,6 +44,7 @@ class FakeAuthRepository extends AuthRepository {
     required String name,
     required String email,
     required String password,
+    MemberRole role = MemberRole.member,
     bool createProfile = true,
   }) {
     final normalized = email.trim().toLowerCase();
@@ -52,6 +56,7 @@ class FakeAuthRepository extends AuthRepository {
         uid: uid,
         displayName: name,
         email: normalized,
+        role: role,
         createdAt: now,
         updatedAt: now,
       );
@@ -178,6 +183,18 @@ class FakeAuthRepository extends AuthRepository {
   @override
   Future<void> signOut() async {
     _throwIfConfigured();
+    _currentUser = null;
+    _controller.add(null);
+  }
+
+  @override
+  Future<void> rollbackNewlyCreatedUser() async {
+    final current = _currentUser;
+    if (current != null) {
+      profilesByUid.remove(current.uid);
+      _passwordsByEmail.remove(current.email);
+      _uidByEmail.remove(current.email);
+    }
     _currentUser = null;
     _controller.add(null);
   }
@@ -389,6 +406,7 @@ void main() {
         name: 'Shahria',
         email: 'shahria@example.com',
         password: 'secretPassword',
+        role: MemberRole.manager,
       );
       addTearDown(repo.dispose);
 
@@ -465,13 +483,45 @@ void main() {
       expect(find.text('Dashboard'), findsNothing);
     });
 
-    testWidgets('registration screen creates account and enters application', (
+    testWidgets('registration screen creates account with valid invite and enters application', (
       WidgetTester tester,
     ) async {
       final repo = FakeAuthRepository();
       addTearDown(repo.dispose);
 
-      Get.put(AuthViewModel(repository: repo), permanent: true);
+      final inviteStore = _InMemoryAuthTestRoleStore();
+      final now = DateTime.now();
+      inviteStore.membershipsByGroup['grp_1'] = <String, MembershipModel>{
+        'mgr_1': MembershipModel(
+          id: 'mgr_1',
+          groupId: 'grp_1',
+          userId: 'mgr_1',
+          displayName: 'Manager',
+          role: MemberRole.manager,
+          status: MembershipStatus.active,
+          joinedAt: now,
+          updatedAt: now,
+        ),
+      };
+      final roleRepo = RoleRepository(dataSource: inviteStore);
+      final generated = await roleRepo.generateInvitationCode(
+        groupId: 'grp_1',
+        groupName: 'Test Mess',
+        manager: UserModel(
+          uid: 'mgr_1',
+          displayName: 'Manager',
+          email: 'mgr@example.com',
+          role: MemberRole.manager,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        requiresApproval: false,
+      );
+
+      Get.put(
+        AuthViewModel(repository: repo, roleRepository: roleRepo),
+        permanent: true,
+      );
 
       await tester.pumpWidget(_buildTestableMessApp());
       await tester.pumpAndSettle();
@@ -496,6 +546,10 @@ void main() {
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Confirm Password'),
         'secure123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Invitation Code'),
+        generated.plainTextCode,
       );
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Create Account'));
@@ -551,4 +605,94 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+}
+
+class _InMemoryAuthTestRoleStore implements RoleDataSource {
+  final Map<String, Map<String, MembershipModel>> membershipsByGroup =
+      <String, Map<String, MembershipModel>>{};
+  final Map<String, InvitationModel> invitationsById =
+      <String, InvitationModel>{};
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<MembershipModel?> fetchMembership(
+    String groupId,
+    String userId,
+  ) async => membershipsByGroup[groupId]?[userId];
+
+  @override
+  Future<MembershipModel?> fetchFirstMembershipForUser(String userId) async {
+    for (final map in membershipsByGroup.values) {
+      if (map.containsKey(userId)) return map[userId];
+    }
+    return null;
+  }
+
+  @override
+  Future<List<MembershipModel>> fetchGroupMembers(String groupId) async =>
+      membershipsByGroup[groupId]?.values.toList() ?? <MembershipModel>[];
+
+  @override
+  Future<void> saveMembership(
+    MembershipModel membership, {
+    int memberCountDelta = 0,
+  }) async {
+    membershipsByGroup.putIfAbsent(
+      membership.groupId,
+      () => <String, MembershipModel>{},
+    )[membership.userId] = membership;
+  }
+
+  @override
+  Future<InvitationModel?> fetchInvitation(String invitationId) async =>
+      invitationsById[invitationId];
+
+  @override
+  Future<List<InvitationModel>> fetchGroupInvitations(String groupId) async =>
+      invitationsById.values.where((i) => i.groupId == groupId).toList();
+
+  @override
+  Future<void> saveInvitation(InvitationModel invitation) async {
+    invitationsById[invitation.id] = invitation;
+  }
+
+  @override
+  Future<MembershipModel> redeemInvitationAtomically({
+    required String codeHash,
+    required UserModel redeemingUser,
+    required DateTime now,
+  }) async {
+    final invitation = invitationsById[codeHash];
+    RoleRepository.validateInvitationForRedemption(
+      invitation: invitation,
+      redeemingUser: redeemingUser,
+      now: now,
+    );
+    final valid = invitation!;
+    invitationsById[codeHash] = valid.copyWith(
+      status: InvitationStatus.redeemed,
+      redeemedByUid: redeemingUser.uid,
+      redeemedByName: redeemingUser.displayName,
+      redeemedAt: now,
+    );
+    final membership = MembershipModel(
+      id: redeemingUser.uid,
+      groupId: valid.groupId,
+      userId: redeemingUser.uid,
+      displayName: redeemingUser.displayName,
+      email: redeemingUser.email,
+      role: MemberRole.member,
+      status: valid.requiresApproval
+          ? MembershipStatus.pending
+          : MembershipStatus.active,
+      invitedBy: valid.createdBy,
+      invitationId: valid.id,
+      joinedAt: now,
+      updatedAt: now,
+    );
+    await saveMembership(membership);
+    return membership;
+  }
 }

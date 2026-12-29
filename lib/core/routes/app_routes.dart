@@ -7,6 +7,7 @@ class AppRoutes {
   static const String meals = '/meals';
   static const String expenses = '/expenses';
   static const String members = '/members';
+  static const String invitations = '/invitations';
   static const String categories = '/categories';
   static const String payments = '/payments';
   static const String summary = '/summary';

@@ -32,13 +32,9 @@ class InMemoryRoleDataSource implements RoleDataSource {
   final Map<String, InvitationModel> invitationsById =
       <String, InvitationModel>{};
   final Map<String, int> groupMemberCounts = <String, int>{};
-  int _invCounter = 1;
 
   @override
   bool get isAvailable => true;
-
-  @override
-  String generateInvitationId() => 'inv_${_invCounter++}';
 
   void seedMembership(MembershipModel membership) {
     final groupMap = membershipsByGroup.putIfAbsent(
@@ -57,12 +53,18 @@ class InMemoryRoleDataSource implements RoleDataSource {
   }
 
   @override
-  Future<MembershipModel?> fetchFirstActiveMembershipForUser(
+  Future<MembershipModel?> fetchFirstMembershipForUser(
     String userId,
   ) async {
     for (final groupMembers in membershipsByGroup.values) {
       final candidate = groupMembers[userId];
       if (candidate != null && candidate.isActive) {
+        return candidate;
+      }
+    }
+    for (final groupMembers in membershipsByGroup.values) {
+      final candidate = groupMembers[userId];
+      if (candidate != null) {
         return candidate;
       }
     }
@@ -92,17 +94,60 @@ class InMemoryRoleDataSource implements RoleDataSource {
   }
 
   @override
+  Future<List<InvitationModel>> fetchGroupInvitations(String groupId) async {
+    return invitationsById.values
+        .where((invitation) => invitation.groupId == groupId)
+        .toList();
+  }
+
+  @override
   Future<void> saveInvitation(InvitationModel invitation) async {
     invitationsById[invitation.id] = invitation;
   }
 
   @override
-  Future<void> commitAcceptedInvitation({
-    required InvitationModel acceptedInvitation,
-    required MembershipModel membership,
+  Future<MembershipModel> redeemInvitationAtomically({
+    required String codeHash,
+    required UserModel redeemingUser,
+    required DateTime now,
   }) async {
-    invitationsById[acceptedInvitation.id] = acceptedInvitation;
+    final invitation = invitationsById[codeHash];
+    RoleRepository.validateInvitationForRedemption(
+      invitation: invitation,
+      redeemingUser: redeemingUser,
+      now: now,
+    );
+    final valid = invitation!;
+    final existing = membershipsByGroup[valid.groupId]?[redeemingUser.uid];
+    if (existing != null && (existing.isActive || existing.isPending)) {
+      throw const RoleAuthorizationException(
+        code: 'already-member',
+        message: 'You already have a membership record in this group.',
+      );
+    }
+    invitationsById[codeHash] = valid.copyWith(
+      status: InvitationStatus.redeemed,
+      redeemedByUid: redeemingUser.uid,
+      redeemedByName: redeemingUser.displayName,
+      redeemedAt: now,
+    );
+    final membership = MembershipModel(
+      id: redeemingUser.uid,
+      groupId: valid.groupId,
+      userId: redeemingUser.uid,
+      displayName: redeemingUser.displayName,
+      email: redeemingUser.email,
+      role: MemberRole.member,
+      status: valid.requiresApproval
+          ? MembershipStatus.pending
+          : MembershipStatus.active,
+      invitedBy: valid.createdBy,
+      invitationId: valid.id,
+      joinedAt: now,
+      updatedAt: now,
+    );
     seedMembership(membership);
+    return membership;
   }
 }
 
@@ -355,10 +400,16 @@ void main() {
         ),
       );
 
-      // Applicant requests membership -> created only as pending Member
-      final pending = await roleRepo.requestGroupMembership(
+      // Seed pending request via invitation redemption
+      final inviteForApplicant = await roleRepo.generateInvitationCode(
         groupId: 'group_1',
-        requester: outsider,
+        groupName: 'Mess One',
+        manager: manager,
+        requiresApproval: true,
+      );
+      final pending = await roleRepo.redeemInvitationCode(
+        rawCode: inviteForApplicant.plainTextCode,
+        redeemingUser: outsider,
       );
       expect(pending.role, MemberRole.member);
       expect(pending.status, MembershipStatus.pending);
@@ -404,13 +455,12 @@ void main() {
         throwsA(isA<RoleAuthorizationException>()),
       );
 
-      // Member cannot create invitations
+      // Member cannot generate invitations
       await expectLater(
-        () => roleRepo.createInvitation(
+        () => roleRepo.generateInvitationCode(
           groupId: 'group_1',
           groupName: 'Mess One',
           manager: member,
-          inviteeEmail: 'friend@example.com',
         ),
         throwsA(isA<RoleAuthorizationException>()),
       );
@@ -514,36 +564,37 @@ void main() {
         throwsA(isA<RoleAuthorizationException>()),
       );
 
-      // Manager B creates invitation for invited@example.com
-      final invitation = await roleRepo.createInvitation(
+      // Manager B generates email-restricted invitation for invited@example.com
+      final generated = await roleRepo.generateInvitationCode(
         groupId: 'group_b',
         groupName: 'Group B Mess',
         manager: managerB,
         inviteeEmail: 'invited@example.com',
+        requiresApproval: false,
       );
 
       // Manager A cannot revoke Group B invitation
       await expectLater(
         () => roleRepo.revokeInvitation(
-          invitationId: invitation.id,
+          invitationId: generated.invitation.id,
           managerUid: managerA.uid,
         ),
         throwsA(isA<RoleAuthorizationException>()),
       );
 
-      // Wrong user cannot accept invitation targeted to invited@example.com
+      // Wrong user cannot redeem invitation restricted to invited@example.com
       await expectLater(
-        () => roleRepo.acceptInvitation(
-          invitationId: invitation.id,
-          acceptingUser: wrongUser,
+        () => roleRepo.redeemInvitationCode(
+          rawCode: generated.plainTextCode,
+          redeemingUser: wrongUser,
         ),
         throwsA(isA<RoleAuthorizationException>()),
       );
 
       // Targeted user succeeds and joins Group B as active Member
-      final joined = await roleRepo.acceptInvitation(
-        invitationId: invitation.id,
-        acceptingUser: invitedUser,
+      final joined = await roleRepo.redeemInvitationCode(
+        rawCode: generated.plainTextCode,
+        redeemingUser: invitedUser,
       );
       expect(joined.groupId, 'group_b');
       expect(joined.role, MemberRole.member);
@@ -657,12 +708,23 @@ void main() {
       messVm.wipeAllData();
       messVm.addMember('Sakib');
 
-      // 1. Launch as Member
+      // 1. Launch as approved active Member
+      final roleStore = InMemoryRoleDataSource();
+      roleStore.seedMembership(
+        _makeMembership(
+          groupId: 'group_1',
+          userId: 'uid_mem_ui',
+          name: 'Sakib Member',
+          role: MemberRole.member,
+          status: MembershipStatus.active,
+        ),
+      );
       final memberProfile = _makeUser(
         uid: 'uid_mem_ui',
         name: 'Sakib Member',
         email: 'sakib@example.com',
         role: MemberRole.member,
+        activeGroupId: 'group_1',
       );
       Get.put(
         AuthViewModel(
@@ -674,7 +736,7 @@ void main() {
             ),
             profile: memberProfile,
           ),
-          roleRepository: RoleRepository(dataSource: InMemoryRoleDataSource()),
+          roleRepository: RoleRepository(dataSource: roleStore),
         ),
         permanent: true,
       );
