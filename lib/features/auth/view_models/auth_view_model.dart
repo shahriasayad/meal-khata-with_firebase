@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 
 import '../../../core/permissions/role_permissions.dart';
 import '../../../core/utils/app_easy_loading.dart';
+import '../../../core/utils/invitation_code_security.dart';
 import '../../../data/models/group_model.dart';
+import '../../../data/models/invitation_model.dart';
 import '../../../data/models/membership_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -54,6 +56,18 @@ class AuthViewModel extends GetxController {
       hasPermission(AppPermission.manageMeals) && currentRole.isManager;
 
   bool get isMember => isAuthenticated && !isManager;
+
+  bool get isPendingApproval =>
+      isAuthenticated &&
+      !isManager &&
+      (activeMembership.value?.isPending ?? false);
+
+  bool get canEnterProtectedApp {
+    if (!isAuthenticated) return false;
+    if (isManager) return true;
+    final membership = activeMembership.value;
+    return membership != null && membership.isActive;
+  }
 
   String get roleLabel => isManager ? 'Manager' : 'Member';
 
@@ -126,8 +140,8 @@ class AuthViewModel extends GetxController {
           return;
         }
 
-        isInitializing.value = false;
         await _loadProfileRoleAndGroupSilently(sessionUser);
+        isInitializing.value = false;
       },
       onError: (_) {
         isInitializing.value = false;
@@ -302,6 +316,115 @@ class AuthViewModel extends GetxController {
     activeGroupSettings.value = settings;
   }
 
+  Future<GeneratedInvitationResult> generateInvitation({
+    required Duration validity,
+    required bool requiresApproval,
+    String? inviteeEmail,
+  }) async {
+    final group = activeGroup.value;
+    final profile = userProfile.value;
+    if (group == null || profile == null) {
+      throw const RoleAuthorizationException(
+        code: 'no-active-group',
+        message: 'Create a mess group before generating invitations.',
+      );
+    }
+
+    return _roleRepository.generateInvitationCode(
+      groupId: group.id,
+      groupName: group.name,
+      manager: profile,
+      validity: validity,
+      requiresApproval: requiresApproval,
+      inviteeEmail: inviteeEmail,
+    );
+  }
+
+  Future<List<InvitationModel>> fetchActiveGroupInvitations() async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) {
+      return <InvitationModel>[];
+    }
+    return _roleRepository.getGroupInvitations(
+      groupId: group.id,
+      managerUid: uid,
+    );
+  }
+
+  Future<void> revokeGroupInvitation(String invitationId) async {
+    final uid = currentUser.value?.uid;
+    if (uid == null) return;
+    await _roleRepository.revokeInvitation(
+      invitationId: invitationId,
+      managerUid: uid,
+    );
+  }
+
+  Future<List<MembershipModel>> fetchPendingMembershipRequests() async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) {
+      return <MembershipModel>[];
+    }
+    return _roleRepository.getPendingMembershipRequests(
+      groupId: group.id,
+      managerUid: uid,
+    );
+  }
+
+  Future<void> approveMembershipRequest(String targetUserId) async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) return;
+    await _roleRepository.approveMembershipRequest(
+      groupId: group.id,
+      managerUid: uid,
+      targetUserId: targetUserId,
+    );
+    activeGroup.value = group.copyWith(memberCount: group.memberCount + 1);
+  }
+
+  Future<void> rejectMembershipRequest(String targetUserId) async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) return;
+    await _roleRepository.rejectMembershipRequest(
+      groupId: group.id,
+      managerUid: uid,
+      targetUserId: targetUserId,
+    );
+  }
+
+  Future<MembershipModel> redeemInvitationForCurrentUser(
+    String invitationCode,
+  ) async {
+    final profile = userProfile.value;
+    if (!isAuthenticated || profile == null) {
+      throw const RoleAuthorizationException(
+        code: 'unauthenticated',
+        message: 'Please sign in first.',
+      );
+    }
+
+    final membership = await _roleRepository.redeemInvitationCode(
+      rawCode: invitationCode,
+      redeemingUser: profile,
+    );
+
+    final updatedProfile = profile.copyWith(
+      activeGroupId: membership.groupId,
+      groupIds: <String>{...profile.groupIds, membership.groupId}.toList(),
+    );
+    userProfile.value = updatedProfile;
+    activeMembership.value = membership;
+
+    if (membership.isActive) {
+      await _bindGroupContextForUser(updatedProfile);
+    }
+    return membership;
+  }
+
   UserModel _fallbackProfile(AuthSessionUser sessionUser) {
     final now = DateTime.now();
     return UserModel(
@@ -336,6 +459,64 @@ class AuthViewModel extends GetxController {
       );
       isInitializing.value = false;
       return profile;
+    } finally {
+      _isRegistering = false;
+    }
+  }
+
+  Future<MembershipModel> registerWithInvitation({
+    required String name,
+    required String email,
+    required String password,
+    required String invitationCode,
+  }) async {
+    if (!InvitationCodeSecurity.isValidFormat(invitationCode)) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-invitation',
+        message: 'Please enter a valid 12-character invitation code.',
+      );
+    }
+
+    _isRegistering = true;
+    try {
+      final profile = await _repository.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+
+      MembershipModel membership;
+      try {
+        membership = await _roleRepository.redeemInvitationCode(
+          rawCode: invitationCode,
+          redeemingUser: profile,
+        );
+      } catch (_) {
+        await _repository.rollbackNewlyCreatedUser();
+        _clearSessionState();
+        rethrow;
+      }
+
+      final updatedProfile = profile.copyWith(
+        activeGroupId: membership.groupId,
+        groupIds: <String>[membership.groupId],
+      );
+
+      _clearGroupState();
+      userProfile.value = updatedProfile;
+      activeMembership.value = membership;
+      currentUser.value = AuthSessionUser(
+        uid: updatedProfile.uid,
+        email: updatedProfile.email,
+        displayName: updatedProfile.displayName,
+      );
+
+      if (membership.isActive) {
+        await _bindGroupContextForUser(updatedProfile);
+      }
+
+      isInitializing.value = false;
+      return membership;
     } finally {
       _isRegistering = false;
     }

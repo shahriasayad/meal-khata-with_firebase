@@ -14,4 +14,5 @@ class AuthGateController extends GetxController {
 
   bool get isInitializing => _authViewModel.isInitializing.value;
   bool get isAuthenticated => _authViewModel.isAuthenticated;
+  bool get canEnterProtectedApp => _authViewModel.canEnterProtectedApp;
 }

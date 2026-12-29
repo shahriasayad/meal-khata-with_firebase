@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../data/repositories/role_repository.dart';
 import '../../utils/auth_validators.dart';
 import '../../view_models/auth_view_model.dart';
 
@@ -23,6 +24,7 @@ class RegisterScreenController extends GetxController {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
+  final invitationCodeController = TextEditingController();
 
   final isLoading = false.obs;
   final isPasswordHidden = true.obs;
@@ -46,6 +48,9 @@ class RegisterScreenController extends GetxController {
   String? validateConfirmPassword(String? value) =>
       AuthValidators.validateConfirmPassword(passwordController.text, value);
 
+  String? validateInvitationCode(String? value) =>
+      AuthValidators.validateInvitationCode(value);
+
   Future<void> submitRegistration() async {
     if (isLoading.value) return;
 
@@ -54,7 +59,8 @@ class RegisterScreenController extends GetxController {
         validateName(nameController.text) ??
         validateEmail(emailController.text) ??
         validatePassword(passwordController.text) ??
-        validateConfirmPassword(confirmPasswordController.text);
+        validateConfirmPassword(confirmPasswordController.text) ??
+        validateInvitationCode(invitationCodeController.text);
 
     if (validationError != null || !isValid) {
       unawaited(
@@ -68,15 +74,26 @@ class RegisterScreenController extends GetxController {
     isLoading.value = true;
     unawaited(AppEasyLoading.showLoading('Creating account...'));
     try {
-      await _authViewModel.register(
+      final membership = await _authViewModel.registerWithInvitation(
         name: nameController.text,
         email: emailController.text,
         password: passwordController.text,
+        invitationCode: invitationCodeController.text,
       );
       if (Get.key.currentState?.canPop() ?? false) {
         Get.until((route) => route.isFirst);
       }
-      unawaited(AppEasyLoading.showSuccess('Account created successfully.'));
+      if (membership.isPending) {
+        unawaited(
+          AppEasyLoading.showInfo(
+            'Account created. Waiting for Manager approval.',
+          ),
+        );
+      } else {
+        unawaited(AppEasyLoading.showSuccess('Account created successfully.'));
+      }
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
     } on AppAuthException catch (error) {
       unawaited(AppEasyLoading.showError(error.message));
     } catch (_) {
@@ -100,6 +117,7 @@ class RegisterScreenController extends GetxController {
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
+    invitationCodeController.dispose();
     super.onClose();
   }
 }

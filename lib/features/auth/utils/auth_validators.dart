@@ -1,3 +1,5 @@
+import '../../../core/utils/invitation_code_security.dart';
+
 class AuthValidators {
   static final RegExp _emailPattern = RegExp(
     r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
@@ -51,6 +53,17 @@ class AuthValidators {
     }
     if (password != confirmPassword) {
       return 'Passwords do not match.';
+    }
+    return null;
+  }
+
+  static String? validateInvitationCode(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Please enter a valid invitation code.';
+    }
+    if (!InvitationCodeSecurity.isValidFormat(trimmed)) {
+      return 'Enter a valid 12-character invitation code.';
     }
     return null;
   }

@@ -149,6 +149,25 @@ class AuthRepository {
     }
   }
 
+  Future<void> rollbackNewlyCreatedUser() async {
+    if (!_firebaseService.isInitialized) {
+      return;
+    }
+    final user = _firebaseService.auth.currentUser;
+    if (user != null) {
+      try {
+        await _firebaseService.userDoc(user.uid).delete();
+      } catch (_) {}
+      try {
+        await user.delete();
+        return;
+      } catch (_) {}
+    }
+    try {
+      await _firebaseService.auth.signOut();
+    } catch (_) {}
+  }
+
   Future<UserModel?> getUserProfile(String uid) async {
     if (!_firebaseService.isInitialized || uid.trim().isEmpty) {
       return null;

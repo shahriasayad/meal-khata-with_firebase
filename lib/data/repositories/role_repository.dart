@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/permissions/role_permissions.dart';
+import '../../core/utils/invitation_code_security.dart';
 import '../models/invitation_model.dart';
 import '../models/membership_model.dart';
 import '../models/user_model.dart';
@@ -24,11 +25,9 @@ class RoleAuthorizationException implements Exception {
 abstract class RoleDataSource {
   bool get isAvailable;
 
-  String generateInvitationId();
-
   Future<MembershipModel?> fetchMembership(String groupId, String userId);
 
-  Future<MembershipModel?> fetchFirstActiveMembershipForUser(String userId);
+  Future<MembershipModel?> fetchFirstMembershipForUser(String userId);
 
   Future<List<MembershipModel>> fetchGroupMembers(String groupId);
 
@@ -39,11 +38,14 @@ abstract class RoleDataSource {
 
   Future<InvitationModel?> fetchInvitation(String invitationId);
 
+  Future<List<InvitationModel>> fetchGroupInvitations(String groupId);
+
   Future<void> saveInvitation(InvitationModel invitation);
 
-  Future<void> commitAcceptedInvitation({
-    required InvitationModel acceptedInvitation,
-    required MembershipModel membership,
+  Future<MembershipModel> redeemInvitationAtomically({
+    required String codeHash,
+    required UserModel redeemingUser,
+    required DateTime now,
   });
 }
 
@@ -57,10 +59,6 @@ class FirestoreRoleDataSource implements RoleDataSource {
   bool get isAvailable => _firebaseService.isInitialized;
 
   @override
-  String generateInvitationId() =>
-      _firebaseService.typedInvitationsCollection.doc().id;
-
-  @override
   Future<MembershipModel?> fetchMembership(
     String groupId,
     String userId,
@@ -72,21 +70,24 @@ class FirestoreRoleDataSource implements RoleDataSource {
   }
 
   @override
-  Future<MembershipModel?> fetchFirstActiveMembershipForUser(
+  Future<MembershipModel?> fetchFirstMembershipForUser(
     String userId,
   ) async {
     final query = await _firebaseService.membershipsCollectionGroup
         .where(FirebaseConstants.fieldUserId, isEqualTo: userId)
-        .where(
-          FirebaseConstants.fieldStatus,
-          isEqualTo: MembershipStatus.active.value,
-        )
-        .limit(1)
+        .limit(5)
         .get();
     if (query.docs.isEmpty) {
       return null;
     }
-    return query.docs.first.data();
+    final memberships = query.docs.map((doc) => doc.data()).toList();
+    for (final membership in memberships) {
+      if (membership.isActive) return membership;
+    }
+    for (final membership in memberships) {
+      if (membership.isPending) return membership;
+    }
+    return memberships.first;
   }
 
   @override
@@ -136,33 +137,91 @@ class FirestoreRoleDataSource implements RoleDataSource {
   }
 
   @override
+  Future<List<InvitationModel>> fetchGroupInvitations(String groupId) async {
+    final query = await _firebaseService.typedInvitationsCollection
+        .where(FirebaseConstants.fieldGroupId, isEqualTo: groupId)
+        .get();
+    return query.docs.map((doc) => doc.data()).toList();
+  }
+
+  @override
   Future<void> saveInvitation(InvitationModel invitation) async {
     await _firebaseService.typedInvitationDoc(invitation.id).set(invitation);
   }
 
   @override
-  Future<void> commitAcceptedInvitation({
-    required InvitationModel acceptedInvitation,
-    required MembershipModel membership,
+  Future<MembershipModel> redeemInvitationAtomically({
+    required String codeHash,
+    required UserModel redeemingUser,
+    required DateTime now,
   }) async {
-    final batch = _firebaseService.batch();
-    batch.set(
-      _firebaseService.typedInvitationDoc(acceptedInvitation.id),
-      acceptedInvitation,
-    );
-    batch.set(
-      _firebaseService.typedGroupMemberDoc(
-        membership.groupId,
-        membership.userId,
-      ),
-      membership,
-    );
-    batch.update(_firebaseService.userDoc(membership.userId), <String, dynamic>{
-      'activeGroupId': membership.groupId,
-      'groupIds': FieldValue.arrayUnion(<String>[membership.groupId]),
-      FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
+    final invRef = _firebaseService.typedInvitationDoc(codeHash);
+
+    return _firebaseService.runTransaction<MembershipModel>((
+      transaction,
+    ) async {
+      final invSnapshot = await transaction.get(invRef);
+      final invitation = invSnapshot.data();
+
+      RoleRepository.validateInvitationForRedemption(
+        invitation: invitation,
+        redeemingUser: redeemingUser,
+        now: now,
+      );
+
+      final validInvitation = invitation!;
+      final memberRef = _firebaseService.typedGroupMemberDoc(
+        validInvitation.groupId,
+        redeemingUser.uid,
+      );
+      final existingMemberSnap = await transaction.get(memberRef);
+      final existingMember = existingMemberSnap.data();
+      if (existingMember != null &&
+          (existingMember.isActive || existingMember.isPending)) {
+        throw const RoleAuthorizationException(
+          code: 'already-member',
+          message: 'You already have a membership record in this group.',
+        );
+      }
+
+      final initialStatus = validInvitation.requiresApproval
+          ? MembershipStatus.pending
+          : MembershipStatus.active;
+
+      final redeemedInvitation = validInvitation.copyWith(
+        status: InvitationStatus.redeemed,
+        redeemedByUid: redeemingUser.uid,
+        redeemedByName: redeemingUser.displayName,
+        redeemedAt: now,
+      );
+
+      final membership = MembershipModel(
+        id: redeemingUser.uid,
+        groupId: validInvitation.groupId,
+        userId: redeemingUser.uid,
+        displayName: redeemingUser.displayName,
+        email: redeemingUser.email,
+        role: MemberRole.member,
+        status: initialStatus,
+        invitedBy: validInvitation.createdBy,
+        invitationId: validInvitation.id,
+        joinedAt: now,
+        updatedAt: now,
+      );
+
+      transaction.set(invRef, redeemedInvitation);
+      transaction.set(memberRef, membership);
+      transaction.update(
+        _firebaseService.userDoc(redeemingUser.uid),
+        <String, dynamic>{
+          'activeGroupId': validInvitation.groupId,
+          'groupIds': FieldValue.arrayUnion(<String>[validInvitation.groupId]),
+          FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
+        },
+      );
+
+      return membership;
     });
-    await batch.commit();
   }
 }
 
@@ -175,6 +234,57 @@ class RoleRepository {
            FirestoreRoleDataSource(firebaseService: firebaseService);
 
   final RoleDataSource _dataSource;
+
+  static void validateInvitationForRedemption({
+    required InvitationModel? invitation,
+    required UserModel redeemingUser,
+    required DateTime now,
+  }) {
+    if (invitation == null) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-invitation',
+        message: 'Invalid invitation code.',
+      );
+    }
+
+    if (invitation.status.isRevoked) {
+      throw const RoleAuthorizationException(
+        code: 'invitation-revoked',
+        message: 'This invitation has been revoked.',
+      );
+    }
+
+    if (invitation.status.isRedeemed || invitation.redeemedByUid != null) {
+      throw const RoleAuthorizationException(
+        code: 'invitation-already-used',
+        message: 'This invitation code has already been redeemed.',
+      );
+    }
+
+    if (invitation.status.isExpiredStatus || invitation.isExpiredAt(now)) {
+      throw const RoleAuthorizationException(
+        code: 'invitation-expired',
+        message: 'This invitation code has expired.',
+      );
+    }
+
+    if (!invitation.status.isActive) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-invitation',
+        message: 'This invitation is not active.',
+      );
+    }
+
+    final targetEmail = invitation.inviteeEmail?.trim().toLowerCase();
+    if (targetEmail != null &&
+        targetEmail.isNotEmpty &&
+        targetEmail != redeemingUser.email.trim().toLowerCase()) {
+      throw const RoleAuthorizationException(
+        code: 'permission-denied',
+        message: 'This invitation code was issued for a different email.',
+      );
+    }
+  }
 
   Future<MembershipModel?> getGroupMembership({
     required String groupId,
@@ -202,21 +312,25 @@ class RoleRepository {
 
     final preferredGroupId = user.activeGroupId?.trim();
     if (preferredGroupId != null && preferredGroupId.isNotEmpty) {
-      return getGroupMembership(
+      final preferred = await getGroupMembership(
         groupId: preferredGroupId,
         userId: user.uid,
       );
+      if (preferred != null) return preferred;
     }
 
     if (user.groupIds.isNotEmpty) {
-      return getGroupMembership(
-        groupId: user.groupIds.first,
-        userId: user.uid,
-      );
+      for (final groupId in user.groupIds) {
+        final candidate = await getGroupMembership(
+          groupId: groupId,
+          userId: user.uid,
+        );
+        if (candidate != null) return candidate;
+      }
     }
 
     try {
-      return await _dataSource.fetchFirstActiveMembershipForUser(user.uid);
+      return await _dataSource.fetchFirstMembershipForUser(user.uid);
     } catch (_) {
       return null;
     }
@@ -247,44 +361,16 @@ class RoleRepository {
     return members;
   }
 
-  Future<MembershipModel> requestGroupMembership({
+  Future<List<MembershipModel>> getPendingMembershipRequests({
     required String groupId,
-    required UserModel requester,
+    required String managerUid,
   }) async {
-    final trimmedGroupId = groupId.trim();
-    if (trimmedGroupId.isEmpty || requester.uid.trim().isEmpty) {
-      throw const RoleAuthorizationException(
-        code: 'invalid-argument',
-        message: 'Valid group and user are required.',
-      );
-    }
+    await _requireGroupManager(groupId: groupId, userId: managerUid);
 
-    final existing = await getGroupMembership(
-      groupId: trimmedGroupId,
-      userId: requester.uid,
-    );
-    if (existing != null && existing.isActive) {
-      throw const RoleAuthorizationException(
-        code: 'already-member',
-        message: 'You are already an active member of this group.',
-      );
-    }
-
-    final now = DateTime.now();
-    final pendingMembership = MembershipModel(
-      id: requester.uid,
-      groupId: trimmedGroupId,
-      userId: requester.uid,
-      displayName: requester.displayName,
-      email: requester.email,
-      role: MemberRole.member,
-      status: MembershipStatus.pending,
-      joinedAt: now,
-      updatedAt: now,
-    );
-
-    await _dataSource.saveMembership(pendingMembership);
-    return pendingMembership;
+    final members = await _dataSource.fetchGroupMembers(groupId);
+    final pending = members.where((member) => member.isPending).toList()
+      ..sort((a, b) => a.joinedAt.compareTo(b.joinedAt));
+    return pending;
   }
 
   Future<MembershipModel> approveMembershipRequest({
@@ -416,45 +502,66 @@ class RoleRepository {
     await _dataSource.saveMembership(removed, memberCountDelta: -1);
   }
 
-  Future<InvitationModel> createInvitation({
+  Future<GeneratedInvitationResult> generateInvitationCode({
     required String groupId,
     required String groupName,
     required UserModel manager,
-    required String inviteeEmail,
-    String? inviteeUserId,
-    MemberRole role = MemberRole.member,
     Duration validity = const Duration(days: 7),
+    bool requiresApproval = true,
+    String? inviteeEmail,
   }) async {
     await _requireGroupManager(groupId: groupId, userId: manager.uid);
 
-    final normalizedEmail = inviteeEmail.trim().toLowerCase();
-    if (normalizedEmail.isEmpty) {
+    if (validity.inMinutes <= 0) {
       throw const RoleAuthorizationException(
-        code: 'invalid-email',
-        message: 'Invitee email is required.',
+        code: 'invalid-expiration',
+        message: 'Invitation expiration must be in the future.',
       );
     }
 
+    final normalizedOptionalEmail = inviteeEmail?.trim().toLowerCase();
+    final plainTextCode = InvitationCodeSecurity.generateCode();
+    final codeHash = InvitationCodeSecurity.hashCodeValue(plainTextCode);
+    final codeHint = InvitationCodeSecurity.buildCodeHint(plainTextCode);
     final now = DateTime.now();
+
     final invitation = InvitationModel(
-      id: _dataSource.generateInvitationId(),
+      id: codeHash,
+      codeHash: codeHash,
+      codeHint: codeHint,
       groupId: groupId,
       groupName: groupName.trim(),
-      invitedBy: manager.uid,
-      invitedByName: manager.displayName,
-      inviteeEmail: normalizedEmail,
-      inviteeUserId: inviteeUserId,
-      role: role,
-      status: InvitationStatus.pending,
-      expiresAt: now.add(validity),
+      createdBy: manager.uid,
+      createdByName: manager.displayName,
+      inviteeEmail:
+          (normalizedOptionalEmail == null || normalizedOptionalEmail.isEmpty)
+          ? null
+          : normalizedOptionalEmail,
+      requiresApproval: requiresApproval,
       createdAt: now,
+      expiresAt: now.add(validity),
+      status: InvitationStatus.active,
     );
 
     await _dataSource.saveInvitation(invitation);
-    return invitation;
+    return GeneratedInvitationResult(
+      invitation: invitation,
+      plainTextCode: plainTextCode,
+    );
   }
 
-  Future<void> revokeInvitation({
+  Future<List<InvitationModel>> getGroupInvitations({
+    required String groupId,
+    required String managerUid,
+  }) async {
+    await _requireGroupManager(groupId: groupId, userId: managerUid);
+
+    final invitations = await _dataSource.fetchGroupInvitations(groupId);
+    invitations.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return invitations;
+  }
+
+  Future<InvitationModel> revokeInvitation({
     required String invitationId,
     required String managerUid,
   }) async {
@@ -471,71 +578,48 @@ class RoleRepository {
       userId: managerUid,
     );
 
-    final revoked = invitation.copyWith(
-      status: InvitationStatus.revoked,
-      respondedAt: DateTime.now(),
-    );
+    if (invitation.status.isRedeemed || invitation.redeemedByUid != null) {
+      throw const RoleAuthorizationException(
+        code: 'already-redeemed',
+        message: 'Redeemed invitations cannot be revoked.',
+      );
+    }
+
+    final revoked = invitation.copyWith(status: InvitationStatus.revoked);
     await _dataSource.saveInvitation(revoked);
+    return revoked;
   }
 
-  Future<MembershipModel> acceptInvitation({
-    required String invitationId,
-    required UserModel acceptingUser,
+  Future<MembershipModel> redeemInvitationCode({
+    required String rawCode,
+    required UserModel redeemingUser,
+    DateTime? referenceTime,
   }) async {
-    final invitation = await _dataSource.fetchInvitation(invitationId);
-    if (invitation == null || !invitation.status.isPending) {
+    if (redeemingUser.uid.trim().isEmpty) {
+      throw const RoleAuthorizationException(
+        code: 'unauthenticated',
+        message: 'You must be signed in to redeem an invitation code.',
+      );
+    }
+
+    if (!InvitationCodeSecurity.isValidFormat(rawCode)) {
       throw const RoleAuthorizationException(
         code: 'invalid-invitation',
-        message: 'This invitation is no longer valid.',
+        message: 'Please enter a valid 12-character invitation code.',
       );
     }
 
-    if (invitation.isExpired) {
-      throw const RoleAuthorizationException(
-        code: 'invitation-expired',
-        message: 'This invitation has expired.',
+    final codeHash = InvitationCodeSecurity.hashCodeValue(rawCode);
+    try {
+      return await _dataSource.redeemInvitationAtomically(
+        codeHash: codeHash,
+        redeemingUser: redeemingUser,
+        now: referenceTime ?? DateTime.now(),
       );
+    } catch (error) {
+      if (error is RoleAuthorizationException) rethrow;
+      throw FirebaseAuthErrorMapper.map(error);
     }
-
-    final emailMatches =
-        invitation.inviteeEmail != null &&
-        invitation.inviteeEmail == acceptingUser.email.trim().toLowerCase();
-    final uidMatches =
-        invitation.inviteeUserId != null &&
-        invitation.inviteeUserId == acceptingUser.uid;
-
-    if (!emailMatches && !uidMatches) {
-      throw const RoleAuthorizationException(
-        code: 'permission-denied',
-        message: 'This invitation belongs to a different account.',
-      );
-    }
-
-    final now = DateTime.now();
-    final acceptedInvitation = invitation.copyWith(
-      status: InvitationStatus.accepted,
-      inviteeUserId: acceptingUser.uid,
-      respondedAt: now,
-    );
-    final membership = MembershipModel(
-      id: acceptingUser.uid,
-      groupId: invitation.groupId,
-      userId: acceptingUser.uid,
-      displayName: acceptingUser.displayName,
-      email: acceptingUser.email,
-      role: invitation.role,
-      status: MembershipStatus.active,
-      invitedBy: invitation.invitedBy,
-      invitationId: invitation.id,
-      joinedAt: now,
-      updatedAt: now,
-    );
-
-    await _dataSource.commitAcceptedInvitation(
-      acceptedInvitation: acceptedInvitation,
-      membership: membership,
-    );
-    return membership;
   }
 
   Future<MembershipModel> _requireActiveGroupMember({

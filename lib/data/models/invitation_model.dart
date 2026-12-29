@@ -1,130 +1,200 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'membership_model.dart';
-
 enum InvitationStatus {
-  pending('pending'),
-  accepted('accepted'),
-  declined('declined'),
-  revoked('revoked'),
-  expired('expired');
+  active('active'),
+  redeemed('redeemed'),
+  expired('expired'),
+  revoked('revoked');
 
   const InvitationStatus(this.value);
 
   final String value;
 
-  bool get isPending => this == InvitationStatus.pending;
+  bool get isActive => this == InvitationStatus.active;
+  bool get isRedeemed => this == InvitationStatus.redeemed;
+  bool get isExpiredStatus => this == InvitationStatus.expired;
+  bool get isRevoked => this == InvitationStatus.revoked;
+
+  String get label {
+    switch (this) {
+      case InvitationStatus.active:
+        return 'Active';
+      case InvitationStatus.redeemed:
+        return 'Redeemed';
+      case InvitationStatus.expired:
+        return 'Expired';
+      case InvitationStatus.revoked:
+        return 'Revoked';
+    }
+  }
 
   static InvitationStatus fromValue(String? value) {
     final normalized = value?.trim().toLowerCase();
+    if (normalized == 'pending') return InvitationStatus.active;
+    if (normalized == 'accepted') return InvitationStatus.redeemed;
     for (final status in InvitationStatus.values) {
       if (status.value == normalized) {
         return status;
       }
     }
-    return InvitationStatus.pending;
+    return InvitationStatus.active;
   }
+}
+
+class GeneratedInvitationResult {
+  final InvitationModel invitation;
+  final String plainTextCode;
+
+  const GeneratedInvitationResult({
+    required this.invitation,
+    required this.plainTextCode,
+  });
 }
 
 class InvitationModel {
   final String id;
+  final String codeHash;
+  final String codeHint;
   final String groupId;
   final String groupName;
-  final String invitedBy;
-  final String invitedByName;
+  final String createdBy;
+  final String createdByName;
   final String? inviteeEmail;
-  final String? inviteeUserId;
-  final MemberRole role;
-  final InvitationStatus status;
-  final DateTime expiresAt;
+  final bool requiresApproval;
   final DateTime createdAt;
-  final DateTime? respondedAt;
+  final DateTime expiresAt;
+  final InvitationStatus status;
+  final String? redeemedByUid;
+  final String? redeemedByName;
+  final DateTime? redeemedAt;
 
   const InvitationModel({
     required this.id,
+    required this.codeHash,
+    this.codeHint = '••••-••••-••••',
     required this.groupId,
-    required this.groupName,
-    required this.invitedBy,
-    required this.invitedByName,
+    this.groupName = '',
+    required this.createdBy,
+    this.createdByName = '',
     this.inviteeEmail,
-    this.inviteeUserId,
-    this.role = MemberRole.member,
-    this.status = InvitationStatus.pending,
-    required this.expiresAt,
+    this.requiresApproval = true,
     required this.createdAt,
-    this.respondedAt,
+    required this.expiresAt,
+    this.status = InvitationStatus.active,
+    this.redeemedByUid,
+    this.redeemedByName,
+    this.redeemedAt,
   });
 
-  bool get isExpired => DateTime.now().isAfter(expiresAt);
+  bool isExpiredAt([DateTime? referenceTime]) =>
+      (referenceTime ?? DateTime.now()).isAfter(expiresAt);
+
+  InvitationStatus effectiveStatus([DateTime? referenceTime]) {
+    if (status == InvitationStatus.active && isExpiredAt(referenceTime)) {
+      return InvitationStatus.expired;
+    }
+    return status;
+  }
+
+  bool canBeRedeemed([DateTime? referenceTime]) {
+    return status == InvitationStatus.active &&
+        redeemedByUid == null &&
+        !isExpiredAt(referenceTime);
+  }
 
   InvitationModel copyWith({
     InvitationStatus? status,
-    String? inviteeUserId,
-    DateTime? respondedAt,
+    String? redeemedByUid,
+    String? redeemedByName,
+    DateTime? redeemedAt,
   }) {
     return InvitationModel(
       id: id,
+      codeHash: codeHash,
+      codeHint: codeHint,
       groupId: groupId,
       groupName: groupName,
-      invitedBy: invitedBy,
-      invitedByName: invitedByName,
+      createdBy: createdBy,
+      createdByName: createdByName,
       inviteeEmail: inviteeEmail,
-      inviteeUserId: inviteeUserId ?? this.inviteeUserId,
-      role: role,
-      status: status ?? this.status,
-      expiresAt: expiresAt,
+      requiresApproval: requiresApproval,
       createdAt: createdAt,
-      respondedAt: respondedAt ?? this.respondedAt,
+      expiresAt: expiresAt,
+      status: status ?? this.status,
+      redeemedByUid: redeemedByUid ?? this.redeemedByUid,
+      redeemedByName: redeemedByName ?? this.redeemedByName,
+      redeemedAt: redeemedAt ?? this.redeemedAt,
     );
   }
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    'codeHash': codeHash,
+    'codeHint': codeHint,
     'groupId': groupId,
     'groupName': groupName,
-    'invitedBy': invitedBy,
-    'invitedByName': invitedByName,
+    'createdBy': createdBy,
+    'createdByName': createdByName,
     'inviteeEmail': inviteeEmail,
-    'inviteeUserId': inviteeUserId,
-    'role': role.value,
-    'status': status.value,
-    'expiresAt': expiresAt.toIso8601String(),
+    'requiresApproval': requiresApproval,
     'createdAt': createdAt.toIso8601String(),
-    'respondedAt': respondedAt?.toIso8601String(),
+    'expiresAt': expiresAt.toIso8601String(),
+    'status': status.value,
+    'redeemedByUid': redeemedByUid,
+    'redeemedByName': redeemedByName,
+    'redeemedAt': redeemedAt?.toIso8601String(),
   };
 
   Map<String, dynamic> toFirestore() => {
+    'id': id,
+    'codeHash': codeHash,
+    'codeHint': codeHint,
     'groupId': groupId,
     'groupName': groupName,
-    'invitedBy': invitedBy,
-    'invitedByName': invitedByName,
+    'createdBy': createdBy,
+    'createdByName': createdByName,
     'inviteeEmail': inviteeEmail,
-    'inviteeUserId': inviteeUserId,
-    'role': role.value,
-    'status': status.value,
-    'expiresAt': Timestamp.fromDate(expiresAt),
+    'requiresApproval': requiresApproval,
     'createdAt': Timestamp.fromDate(createdAt),
-    'respondedAt': respondedAt == null
-        ? null
-        : Timestamp.fromDate(respondedAt!),
+    'expiresAt': Timestamp.fromDate(expiresAt),
+    'status': status.value,
+    'redeemedByUid': redeemedByUid,
+    'redeemedByName': redeemedByName,
+    'redeemedAt': redeemedAt == null ? null : Timestamp.fromDate(redeemedAt!),
   };
 
   factory InvitationModel.fromJson(Map<String, dynamic> json, {String? id}) {
     final now = DateTime.now();
+    final resolvedId = _parseString(id ?? json['id'] ?? json['codeHash']);
+    final resolvedHash = _parseString(json['codeHash']).isNotEmpty
+        ? _parseString(json['codeHash'])
+        : resolvedId;
+    final resolvedCreator = _parseString(json['createdBy']).isNotEmpty
+        ? _parseString(json['createdBy'])
+        : _parseString(json['invitedBy']);
+    final resolvedCreatorName = _parseString(json['createdByName']).isNotEmpty
+        ? _parseString(json['createdByName'])
+        : _parseString(json['invitedByName']);
+
     return InvitationModel(
-      id: _parseString(id ?? json['id']),
+      id: resolvedId,
+      codeHash: resolvedHash,
+      codeHint: _parseString(json['codeHint']).isNotEmpty
+          ? _parseString(json['codeHint'])
+          : '••••-••••-••••',
       groupId: _parseString(json['groupId']),
       groupName: _parseString(json['groupName']),
-      invitedBy: _parseString(json['invitedBy']),
-      invitedByName: _parseString(json['invitedByName']),
+      createdBy: resolvedCreator,
+      createdByName: resolvedCreatorName,
       inviteeEmail: _parseNullableString(json['inviteeEmail'])?.toLowerCase(),
-      inviteeUserId: _parseNullableString(json['inviteeUserId']),
-      role: MemberRole.fromValue(json['role'] as String?),
-      status: InvitationStatus.fromValue(json['status'] as String?),
+      requiresApproval: (json['requiresApproval'] as bool?) ?? true,
+      createdAt: _parseDateTime(json['createdAt']) ?? now,
       expiresAt:
           _parseDateTime(json['expiresAt']) ?? now.add(const Duration(days: 7)),
-      createdAt: _parseDateTime(json['createdAt']) ?? now,
-      respondedAt: _parseDateTime(json['respondedAt']),
+      status: InvitationStatus.fromValue(json['status'] as String?),
+      redeemedByUid: _parseNullableString(json['redeemedByUid']),
+      redeemedByName: _parseNullableString(json['redeemedByName']),
+      redeemedAt: _parseDateTime(json['redeemedAt'] ?? json['respondedAt']),
     );
   }
 

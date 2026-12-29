@@ -26,7 +26,8 @@ class RegisterScreen extends StatelessWidget {
                   children: [
                     const AuthBrandHeader(
                       title: 'Join Meal Khata',
-                      subtitle: 'Create an account with your email and password',
+                      subtitle:
+                          'Register with your details and group invitation code',
                       icon: Icons.person_add_alt_1,
                     ),
                     const SizedBox(height: 24),
@@ -81,9 +82,7 @@ class RegisterScreen extends StatelessWidget {
                       () => TextFormField(
                         controller: controller.confirmPasswordController,
                         obscureText: controller.isConfirmPasswordHidden.value,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) =>
-                            controller.submitRegistration(),
+                        textInputAction: TextInputAction.next,
                         validator: controller.validateConfirmPassword,
                         decoration: InputDecoration(
                           labelText: 'Confirm Password',
@@ -101,6 +100,20 @@ class RegisterScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: controller.invitationCodeController,
+                      textCapitalization: TextCapitalization.characters,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => controller.submitRegistration(),
+                      validator: controller.validateInvitationCode,
+                      decoration: const InputDecoration(
+                        labelText: 'Invitation Code',
+                        hintText: 'XXXX-XXXX-XXXX',
+                        prefixIcon: Icon(Icons.vpn_key_outlined),
                       ),
                     ),
                     const SizedBox(height: 22),
