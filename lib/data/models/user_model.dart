@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'membership_model.dart';
+
 class UserModel {
   final String uid;
   final String displayName;
   final String email;
+  final MemberRole role;
   final String? phoneNumber;
   final String? photoUrl;
   final String? activeGroupId;
@@ -15,6 +18,7 @@ class UserModel {
     required this.uid,
     required this.displayName,
     required this.email,
+    this.role = MemberRole.member,
     this.phoneNumber,
     this.photoUrl,
     this.activeGroupId,
@@ -23,9 +27,12 @@ class UserModel {
     required this.updatedAt,
   });
 
+  bool get isManager => role.isManager;
+
   UserModel copyWith({
     String? displayName,
     String? email,
+    MemberRole? role,
     String? phoneNumber,
     bool clearPhoneNumber = false,
     String? photoUrl,
@@ -40,6 +47,7 @@ class UserModel {
       uid: uid,
       displayName: displayName ?? this.displayName,
       email: email ?? this.email,
+      role: role ?? this.role,
       phoneNumber: clearPhoneNumber ? null : (phoneNumber ?? this.phoneNumber),
       photoUrl: clearPhotoUrl ? null : (photoUrl ?? this.photoUrl),
       activeGroupId: clearActiveGroupId
@@ -55,6 +63,7 @@ class UserModel {
     'uid': uid,
     'displayName': displayName,
     'email': email,
+    'role': role.value,
     'phoneNumber': phoneNumber,
     'photoUrl': photoUrl,
     'activeGroupId': activeGroupId,
@@ -67,6 +76,7 @@ class UserModel {
     'uid': uid,
     'displayName': displayName,
     'email': email,
+    'role': role.value,
     'phoneNumber': phoneNumber,
     'photoUrl': photoUrl,
     'activeGroupId': activeGroupId,
@@ -83,6 +93,7 @@ class UserModel {
       uid: _parseString(id ?? json['uid']),
       displayName: _parseString(json['displayName']),
       email: _parseString(json['email']),
+      role: MemberRole.fromValue(json['role'] as String?),
       phoneNumber: _parseNullableString(json['phoneNumber']),
       photoUrl: _parseNullableString(json['photoUrl']),
       activeGroupId: _parseNullableString(json['activeGroupId']),

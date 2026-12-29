@@ -17,6 +17,7 @@ class PaymentScreen extends StatelessWidget {
     final controller = PaymentScreenController.instance;
 
     return Obx(() {
+      final canManage = controller.canManageDeposits;
       final memberList = controller.members;
       final double totalPaid = controller.totalPaid;
       final double totalExpenses = controller.totalExpenses;
@@ -24,7 +25,7 @@ class PaymentScreen extends StatelessWidget {
 
       return Scaffold(
         appBar: AppBar(title: Text('Payments — ${controller.monthLabel}')),
-        floatingActionButton: memberList.isEmpty
+        floatingActionButton: (!canManage || memberList.isEmpty)
             ? null
             : FloatingActionButton.extended(
                 heroTag: 'pay_fab',
@@ -83,7 +84,7 @@ class PaymentScreen extends StatelessWidget {
                           paid: paid,
                           balance: balance,
                           payments: memberPayments,
-                          onDelete: controller.deletePayment,
+                          onDelete: canManage ? controller.deletePayment : null,
                         );
                       },
                     ),

@@ -80,57 +80,71 @@ class _ShoppingListTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: Obx(() {
-            final list = controller.shoppingList;
-            if (list.isEmpty) {
-              return const AppEmptyHint(message: 'Shopping list is empty.');
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: list.length,
-              itemBuilder: (context, index) {
-                final item = list[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Checkbox(
-                      value: item.isCompleted,
-                      onChanged: (_) => controller.toggleShoppingItem(item.id),
-                    ),
-                    title: Text(
-                      item.name,
-                      style: TextStyle(
-                        decoration: item.isCompleted ? TextDecoration.lineThrough : null,
-                        color: item.isCompleted ? Colors.grey : null,
-                      ),
-                    ),
-                    subtitle: item.quantity.isNotEmpty ? Text(item.quantity) : null,
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      onPressed: () => controller.deleteShoppingItem(item.id),
-                    ),
+    return Obx(() {
+      final canManage = controller.canManageBazaar;
+      final list = controller.shoppingList;
+
+      return Column(
+        children: [
+          Expanded(
+            child: list.isEmpty
+                ? const AppEmptyHint(message: 'Shopping list is empty.')
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: list.length,
+                    itemBuilder: (context, index) {
+                      final item = list[index];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: Checkbox(
+                            value: item.isCompleted,
+                            onChanged: canManage
+                                ? (_) => controller.toggleShoppingItem(item.id)
+                                : null,
+                          ),
+                          title: Text(
+                            item.name,
+                            style: TextStyle(
+                              decoration: item.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: item.isCompleted ? Colors.grey : null,
+                            ),
+                          ),
+                          subtitle: item.quantity.isNotEmpty
+                              ? Text(item.quantity)
+                              : null,
+                          trailing: canManage
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () =>
+                                      controller.deleteShoppingItem(item.id),
+                                )
+                              : null,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            );
-          }),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: ElevatedButton.icon(
-            onPressed: () => _showAddItemDialog(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Item'),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-            ),
           ),
-        ),
-      ],
-    );
+          if (canManage)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: ElevatedButton.icon(
+                onPressed: () => _showAddItemDialog(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Item'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 
   void _showAddItemDialog(BuildContext context) {
@@ -181,71 +195,101 @@ class _BazaarScheduleTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: Obx(() {
-            final schedule = controller.bazaarSchedule.toList()
-              ..sort((a, b) => a.date.compareTo(b.date));
-              
-            final futureSchedule = schedule.where((e) => 
-                DateTime.parse(e.date).isAfter(DateTime.now().subtract(const Duration(days: 1)))).toList();
+    return Obx(() {
+      final canManage = controller.canManageBazaar;
+      final schedule = controller.bazaarSchedule.toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
 
-            if (futureSchedule.isEmpty) {
-              return const AppEmptyHint(message: 'No upcoming bazaar schedule.');
-            }
+      final futureSchedule = schedule
+          .where(
+            (e) => DateTime.parse(
+              e.date,
+            ).isAfter(DateTime.now().subtract(const Duration(days: 1))),
+          )
+          .toList();
 
-            return ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: futureSchedule.length,
-              itemBuilder: (context, index) {
-                final entry = futureSchedule[index];
-                final date = DateTime.parse(entry.date);
-                final isToday = date.day == DateTime.now().day && date.month == DateTime.now().month && date.year == DateTime.now().year;
+      return Column(
+        children: [
+          Expanded(
+            child: futureSchedule.isEmpty
+                ? const AppEmptyHint(message: 'No upcoming bazaar schedule.')
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: futureSchedule.length,
+                    itemBuilder: (context, index) {
+                      final entry = futureSchedule[index];
+                      final date = DateTime.parse(entry.date);
+                      final isToday =
+                          date.day == DateTime.now().day &&
+                          date.month == DateTime.now().month &&
+                          date.year == DateTime.now().year;
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  color: isToday ? AppColors.primary.withOpacity(0.1) : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: isToday ? const BorderSide(color: AppColors.primary, width: 2) : BorderSide.none,
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        color: isToday
+                            ? AppColors.primary.withOpacity(0.1)
+                            : null,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: isToday
+                              ? const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 2,
+                                )
+                              : BorderSide.none,
+                        ),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isToday
+                                ? AppColors.primary
+                                : Colors.grey[300],
+                            child: Icon(
+                              Icons.shopping_basket,
+                              color: isToday ? Colors.white : Colors.grey[600],
+                            ),
+                          ),
+                          title: Text(
+                            DateFormat('EEEE, dd MMM').format(date),
+                            style: TextStyle(
+                              fontWeight: isToday
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Assigned: ${controller.getMemberName(entry.memberId)}',
+                          ),
+                          trailing: canManage
+                              ? IconButton(
+                                  icon: const Icon(Icons.swap_horiz),
+                                  onPressed: () => _showReassignDialog(
+                                    context,
+                                    entry.date,
+                                    entry.memberId,
+                                  ),
+                                )
+                              : null,
+                        ),
+                      );
+                    },
                   ),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: isToday ? AppColors.primary : Colors.grey[300],
-                      child: Icon(Icons.shopping_basket, color: isToday ? Colors.white : Colors.grey[600]),
-                    ),
-                    title: Text(
-                      DateFormat('EEEE, dd MMM').format(date),
-                      style: TextStyle(
-                        fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    subtitle: Text('Assigned: ${controller.getMemberName(entry.memberId)}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.swap_horiz),
-                      onPressed: () => _showReassignDialog(context, entry.date, entry.memberId),
-                    ),
-                  ),
-                );
-              },
-            );
-          }),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: ElevatedButton.icon(
-            onPressed: () => _showGenerateWizard(context),
-            icon: const Icon(Icons.calendar_month),
-            label: const Text('Generate Rotation'),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-              backgroundColor: AppColors.accent,
-            ),
           ),
-        ),
-      ],
-    );
+          if (canManage)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: ElevatedButton.icon(
+                onPressed: () => _showGenerateWizard(context),
+                icon: const Icon(Icons.calendar_month),
+                label: const Text('Generate Rotation'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                  backgroundColor: AppColors.accent,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 
   void _showReassignDialog(BuildContext context, String dateStr, String currentMemberId) {

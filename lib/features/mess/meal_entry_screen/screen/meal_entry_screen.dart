@@ -12,25 +12,29 @@ class MealEntryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = MealEntryScreenController.instance;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Meal Entry'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.copy_all),
-            tooltip: 'Copy Previous Day',
-            onPressed: controller.copyPreviousDay,
-          ),
-          IconButton(
-            icon: const Icon(Icons.save_outlined),
-            tooltip: 'Save',
-            onPressed: controller.saveMeals,
-          ),
-        ],
-      ),
-      body: Obx(() {
-        final memberList = controller.members;
-        return memberList.isEmpty
+    return Obx(() {
+      final canManage = controller.canManageMeals;
+      final memberList = controller.members;
+
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Meal Entry'),
+          actions: canManage
+              ? [
+                  IconButton(
+                    icon: const Icon(Icons.copy_all),
+                    tooltip: 'Copy Previous Day',
+                    onPressed: controller.copyPreviousDay,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.save_outlined),
+                    tooltip: 'Save',
+                    onPressed: controller.saveMeals,
+                  ),
+                ]
+              : null,
+        ),
+        body: memberList.isEmpty
             ? const AppEmptyHint(
                 message: 'No members yet.\nAdd members in Settings.',
               )
@@ -110,21 +114,23 @@ class MealEntryScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
-                                    color: Colors.red,
+                                if (canManage)
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                      color: Colors.red,
+                                    ),
+                                    onPressed: () =>
+                                        controller.decrement(member.id, 1),
+                                    visualDensity: VisualDensity.compact,
                                   ),
-                                  onPressed: () =>
-                                      controller.decrement(member.id, 1),
-                                  visualDensity: VisualDensity.compact,
-                                ),
                                 SizedBox(
                                   width: 64,
                                   child: TextField(
                                     controller: controller.controllerFor(
                                       member.id,
                                     ),
+                                    readOnly: !canManage,
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                           decimal: true,
@@ -144,15 +150,16 @@ class MealEntryScreen extends StatelessWidget {
                                     onChanged: (_) {},
                                   ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
-                                    color: AppColors.primary,
+                                if (canManage)
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.add_circle_outline,
+                                      color: AppColors.primary,
+                                    ),
+                                    onPressed: () =>
+                                        controller.increment(member.id, 1),
+                                    visualDensity: VisualDensity.compact,
                                   ),
-                                  onPressed: () =>
-                                      controller.increment(member.id, 1),
-                                  visualDensity: VisualDensity.compact,
-                                ),
                               ],
                             ),
                           ),
@@ -160,28 +167,29 @@ class MealEntryScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                  if (canManage)
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            icon: const Icon(Icons.save),
+                            label: const Text(
+                              'Save Meals',
+                              style: TextStyle(fontSize: 16),
+                            ),
+                            onPressed: controller.saveMeals,
                           ),
-                          icon: const Icon(Icons.save),
-                          label: const Text(
-                            'Save Meals',
-                            style: TextStyle(fontSize: 16),
-                          ),
-                          onPressed: controller.saveMeals,
                         ),
                       ),
                     ),
-                  ),
                 ],
-              );
-      }),
-    );
+              ),
+      );
+    });
   }
 }

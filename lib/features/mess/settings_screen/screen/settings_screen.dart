@@ -17,6 +17,9 @@ class SettingsScreen extends StatelessWidget {
         final busy = controller.isBusy.value;
         final displayName = controller.userDisplayName;
         final email = controller.userEmail;
+        final roleLabel = controller.userRoleLabel;
+        final isManager = controller.isManager;
+        final canManageData = controller.canManageData;
         final initial = displayName.isNotEmpty
             ? displayName[0].toUpperCase()
             : '?';
@@ -69,6 +72,32 @@ class SettingsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isManager
+                              ? AppColors.primary.withValues(alpha: 0.14)
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          roleLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isManager
+                                ? AppColors.primary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -82,59 +111,61 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            _SectionCard(
-              title: 'Backup & Restore',
-              subtitle: 'Keep an offline copy of every saved record.',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: busy ? null : controller.exportBackup,
-                          icon: const Icon(Icons.save_outlined),
-                          label: const Text('Save Backup'),
+            if (canManageData) ...[
+              const SizedBox(height: 16),
+              _SectionCard(
+                title: 'Backup & Restore',
+                subtitle: 'Keep an offline copy of every saved record.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: busy ? null : controller.exportBackup,
+                            icon: const Icon(Icons.save_outlined),
+                            label: const Text('Save Backup'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: busy ? null : controller.shareBackup,
-                          icon: const Icon(Icons.share_outlined),
-                          label: const Text('Share Backup'),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: busy ? null : controller.shareBackup,
+                            icon: const Icon(Icons.share_outlined),
+                            label: const Text('Share Backup'),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : controller.restoreBackup,
-                    icon: const Icon(Icons.restore_outlined),
-                    label: const Text('Restore Backup'),
-                  ),
-                  if (busy) ...[
+                      ],
+                    ),
                     const SizedBox(height: 12),
-                    const LinearProgressIndicator(minHeight: 2),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : controller.restoreBackup,
+                      icon: const Icon(Icons.restore_outlined),
+                      label: const Text('Restore Backup'),
+                    ),
+                    if (busy) ...[
+                      const SizedBox(height: 12),
+                      const LinearProgressIndicator(minHeight: 2),
+                    ],
                   ],
-                ],
-              ),
-            ),
-            SizedBox(height: 16),
-            _SectionCard(
-              title: 'Danger Zone',
-              subtitle: 'Reset everything stored on this device.',
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
                 ),
-                onPressed: () => _showWipeConfirm(context, controller),
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: const Text('Wipe All Data'),
               ),
-            ),
+              const SizedBox(height: 16),
+              _SectionCard(
+                title: 'Danger Zone',
+                subtitle: 'Reset everything stored on this device.',
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => _showWipeConfirm(context, controller),
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: const Text('Wipe All Data'),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             const SizedBox(height: 32),
             Center(

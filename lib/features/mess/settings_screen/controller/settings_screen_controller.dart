@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/local/hive/hive_backup_service.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
@@ -36,6 +37,16 @@ class SettingsScreenController extends GetxController {
 
   String get userEmail => _authViewModel.email;
 
+  String get userRoleLabel => _authViewModel.roleLabel;
+
+  bool get isManager => _authViewModel.isManager;
+
+  bool get canExportBackup =>
+      _authViewModel.hasPermission(AppPermission.exportBackup);
+
+  bool get canManageData =>
+      _authViewModel.hasPermission(AppPermission.restoreOrWipeData);
+
   Future<void> signOut() async {
     if (isBusy.value) return;
     isBusy.value = true;
@@ -64,6 +75,7 @@ class SettingsScreenController extends GetxController {
   }
 
   Future<void> exportBackup() async {
+    if (!_authViewModel.guardPermission(AppPermission.exportBackup)) return;
     await _runBusyAction(() async {
       unawaited(AppEasyLoading.showLoading('Preparing backup...'));
       final fileName =
@@ -89,6 +101,7 @@ class SettingsScreenController extends GetxController {
   }
 
   Future<void> shareBackup() async {
+    if (!_authViewModel.guardPermission(AppPermission.exportBackup)) return;
     await _runBusyAction(() async {
       unawaited(AppEasyLoading.showLoading('Preparing backup...'));
       final file = await _backupService.createTempBackupFile();
@@ -103,6 +116,9 @@ class SettingsScreenController extends GetxController {
   }
 
   Future<void> restoreBackup() async {
+    if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
+      return;
+    }
     await _runBusyAction(() async {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -135,6 +151,9 @@ class SettingsScreenController extends GetxController {
   }
 
   void wipeAllData() {
+    if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
+      return;
+    }
     _viewModel.wipeAllData();
     NotesController.reloadIfRegistered();
     unawaited(AppEasyLoading.showSuccess('All data has been wiped.'));

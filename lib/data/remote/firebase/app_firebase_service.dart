@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../../models/invitation_model.dart';
 import '../../models/membership_model.dart';
 import '../../models/user_model.dart';
 import 'firebase_constants.dart';
@@ -71,6 +72,15 @@ class AppFirebaseService {
 
   DocumentReference<Map<String, dynamic>> invitationDoc(String invitationId) =>
       invitationsCollection.doc(invitationId);
+
+  CollectionReference<InvitationModel> get typedInvitationsCollection =>
+      invitationsCollection.withConverter<InvitationModel>(
+        fromFirestore: (snapshot, _) => InvitationModel.fromFirestore(snapshot),
+        toFirestore: (invitation, _) => invitation.toFirestore(),
+      );
+
+  DocumentReference<InvitationModel> typedInvitationDoc(String invitationId) =>
+      typedInvitationsCollection.doc(invitationId);
 
   // Group subcollections
 

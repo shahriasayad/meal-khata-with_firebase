@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/permissions/role_permissions.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 import '../../../notes/controller/notes_controller.dart';
 
 class DashboardScreenController extends GetxController {
-  DashboardScreenController() : _viewModel = Get.find<MessViewModel>();
+  DashboardScreenController()
+    : _viewModel = Get.find<MessViewModel>(),
+      _authViewModel = Get.find<AuthViewModel>();
 
   final MessViewModel _viewModel;
+  final AuthViewModel _authViewModel;
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
   static DashboardScreenController get instance =>
@@ -33,6 +38,9 @@ class DashboardScreenController extends GetxController {
   void nextMonth() => _viewModel.nextMonth();
   void openDrawer() => scaffoldKey.currentState?.openDrawer();
   void wipeAllData() {
+    if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
+      return;
+    }
     _viewModel.wipeAllData();
     NotesController.reloadIfRegistered();
   }

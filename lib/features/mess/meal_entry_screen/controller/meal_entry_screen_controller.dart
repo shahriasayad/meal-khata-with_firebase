@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
 class MealEntryScreenController extends GetxController {
-  MealEntryScreenController() : _viewModel = Get.find<MessViewModel>();
+  MealEntryScreenController()
+    : _viewModel = Get.find<MessViewModel>(),
+      _authViewModel = Get.find<AuthViewModel>();
 
   final MessViewModel _viewModel;
+  final AuthViewModel _authViewModel;
   final selectedDate = DateTime.now().obs;
   final Map<String, TextEditingController> textControllers = {};
 
@@ -17,6 +22,9 @@ class MealEntryScreenController extends GetxController {
       Get.isRegistered<MealEntryScreenController>()
       ? Get.find<MealEntryScreenController>()
       : Get.put(MealEntryScreenController());
+
+  bool get canManageMeals =>
+      _authViewModel.hasPermission(AppPermission.manageMeals);
 
   String get dateStr => DateFormat('yyyy-MM-dd').format(selectedDate.value);
 
@@ -45,11 +53,13 @@ class MealEntryScreenController extends GetxController {
       double.tryParse(textControllers[memberId]?.text.trim() ?? '') ?? 0.0;
 
   void increment(String memberId, double step) {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     final double current = valueFor(memberId);
     textControllers[memberId]!.text = formatValue(current + step);
   }
 
   void decrement(String memberId, double step) {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     final double current = valueFor(memberId);
     final double next = current - step;
     if (next < 0) return;
@@ -77,6 +87,7 @@ class MealEntryScreenController extends GetxController {
   }
 
   void copyPreviousDay() {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     final DateTime previousDay = selectedDate.value.subtract(
       const Duration(days: 1),
     );
@@ -97,6 +108,7 @@ class MealEntryScreenController extends GetxController {
   }
 
   void saveMeals() {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     final map = <String, double>{};
     for (final member in _viewModel.members) {
       map[member.id] = valueFor(member.id);

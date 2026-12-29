@@ -15,59 +15,85 @@ class MembersScreen extends StatelessWidget {
     final controller = MembersScreenController.instance;
 
     return Obx(() {
+      final canManage = controller.canManageMembers;
       final memberList = controller.members;
       return Scaffold(
         appBar: AppBar(title: const Text('Members')),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showAddDialog(context, controller),
-          child: const Icon(Icons.add),
-        ),
+        floatingActionButton: canManage
+            ? FloatingActionButton(
+                onPressed: () => _showAddDialog(context, controller),
+                child: const Icon(Icons.add),
+              )
+            : null,
         body: memberList.isEmpty
             ? const AppEmptyHint(message: 'No members yet.\nTap + to add.')
-            : ReorderableListView.builder(
+            : canManage
+            ? ReorderableListView.builder(
                 padding: const EdgeInsets.all(8),
                 itemCount: memberList.length,
-                itemBuilder: (_, int index) {
-                  final Member member = memberList[index];
-                  return Card(
-                    key: ValueKey(member.id),
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: AppColors.primary,
-                        child: Text(
-                          (member.name.isNotEmpty ? member.name[0] : '?')
-                              .toUpperCase(),
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      title: Text(member.name),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            onPressed: () =>
-                                _showEditDialog(context, controller, member),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: Colors.red,
-                            ),
-                            onPressed: () =>
-                                _showDeleteConfirm(context, controller, member),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                itemBuilder: (_, int index) => _buildMemberCard(
+                  context,
+                  controller,
+                  memberList[index],
+                  canManage: true,
+                ),
                 onReorderItem: controller.reorderMembers,
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.all(8),
+                itemCount: memberList.length,
+                itemBuilder: (_, int index) => _buildMemberCard(
+                  context,
+                  controller,
+                  memberList[index],
+                  canManage: false,
+                ),
               ),
       );
     });
+  }
+
+  Widget _buildMemberCard(
+    BuildContext context,
+    MembersScreenController controller,
+    Member member, {
+    required bool canManage,
+  }) {
+    return Card(
+      key: ValueKey(member.id),
+      margin: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppColors.primary,
+          child: Text(
+            (member.name.isNotEmpty ? member.name[0] : '?').toUpperCase(),
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+        title: Text(member.name),
+        trailing: canManage
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: () =>
+                        _showEditDialog(context, controller, member),
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
+                    onPressed: () =>
+                        _showDeleteConfirm(context, controller, member),
+                  ),
+                ],
+              )
+            : null,
+      ),
+    );
   }
 
   Future<void> _showAddDialog(

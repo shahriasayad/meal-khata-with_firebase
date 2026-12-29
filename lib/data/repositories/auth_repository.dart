@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/membership_model.dart';
 import '../models/user_model.dart';
 import '../remote/firebase/app_firebase_service.dart';
 import '../remote/firebase/firebase_auth_error_mapper.dart';
@@ -81,6 +82,7 @@ class AuthRepository {
         uid: firebaseUser.uid,
         displayName: trimmedName,
         email: normalizedEmail,
+        role: MemberRole.member,
         groupIds: const <String>[],
         createdAt: now,
         updatedAt: now,
@@ -174,6 +176,7 @@ class AuthRepository {
       uid: sessionUser.uid,
       displayName: fallbackName,
       email: sessionUser.email.toLowerCase(),
+      role: MemberRole.member,
       groupIds: const <String>[],
       createdAt: now,
       updatedAt: now,

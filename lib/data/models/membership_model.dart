@@ -23,6 +23,7 @@ enum MemberRole {
 }
 
 enum MembershipStatus {
+  pending('pending'),
   active('active'),
   inactive('inactive'),
   removed('removed');
@@ -31,6 +32,7 @@ enum MembershipStatus {
 
   final String value;
 
+  bool get isPending => this == MembershipStatus.pending;
   bool get isActive => this == MembershipStatus.active;
 
   static MembershipStatus fromValue(String? value) {
@@ -54,6 +56,7 @@ class MembershipModel {
   final MembershipStatus status;
   final int sortOrder;
   final String? invitedBy;
+  final String? invitationId;
   final DateTime joinedAt;
   final DateTime updatedAt;
 
@@ -67,12 +70,14 @@ class MembershipModel {
     this.status = MembershipStatus.active,
     this.sortOrder = 0,
     this.invitedBy,
+    this.invitationId,
     required this.joinedAt,
     required this.updatedAt,
   });
 
-  bool get isManager => role.isManager;
+  bool get isManager => role.isManager && status.isActive;
   bool get isActive => status.isActive;
+  bool get isPending => status.isPending;
 
   MembershipModel copyWith({
     String? groupId,
@@ -85,6 +90,8 @@ class MembershipModel {
     int? sortOrder,
     String? invitedBy,
     bool clearInvitedBy = false,
+    String? invitationId,
+    bool clearInvitationId = false,
     DateTime? joinedAt,
     DateTime? updatedAt,
   }) {
@@ -98,6 +105,9 @@ class MembershipModel {
       status: status ?? this.status,
       sortOrder: sortOrder ?? this.sortOrder,
       invitedBy: clearInvitedBy ? null : (invitedBy ?? this.invitedBy),
+      invitationId: clearInvitationId
+          ? null
+          : (invitationId ?? this.invitationId),
       joinedAt: joinedAt ?? this.joinedAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -113,6 +123,7 @@ class MembershipModel {
     'status': status.value,
     'sortOrder': sortOrder,
     'invitedBy': invitedBy,
+    'invitationId': invitationId,
     'joinedAt': joinedAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
   };
@@ -126,6 +137,7 @@ class MembershipModel {
     'status': status.value,
     'sortOrder': sortOrder,
     'invitedBy': invitedBy,
+    'invitationId': invitationId,
     'joinedAt': Timestamp.fromDate(joinedAt),
     'updatedAt': Timestamp.fromDate(updatedAt),
   };
@@ -151,6 +163,7 @@ class MembershipModel {
       status: MembershipStatus.fromValue(json['status'] as String?),
       sortOrder: _parseInt(json['sortOrder']),
       invitedBy: _parseNullableString(json['invitedBy']),
+      invitationId: _parseNullableString(json['invitationId']),
       joinedAt: _parseDateTime(json['joinedAt']) ?? now,
       updatedAt: _parseDateTime(json['updatedAt']) ?? now,
     );

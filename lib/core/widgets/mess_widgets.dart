@@ -363,7 +363,7 @@ class MemberPaymentTile extends StatelessWidget {
   final double paid;
   final double balance;
   final List<Payment> payments;
-  final void Function(String) onDelete;
+  final void Function(String)? onDelete;
 
   const MemberPaymentTile({
     super.key,
@@ -372,7 +372,7 @@ class MemberPaymentTile extends StatelessWidget {
     required this.paid,
     required this.balance,
     required this.payments,
-    required this.onDelete,
+    this.onDelete,
   });
 
   @override
@@ -446,15 +446,17 @@ class MemberPaymentTile extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: payment.note.isNotEmpty ? Text(payment.note) : null,
-                trailing: IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: Colors.red,
-                    size: 20,
-                  ),
-                  onPressed: () => onDelete(payment.id),
-                  visualDensity: VisualDensity.compact,
-                ),
+                trailing: onDelete == null
+                    ? null
+                    : IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                        onPressed: () => onDelete!(payment.id),
+                        visualDensity: VisualDensity.compact,
+                      ),
               ),
             ),
         ],

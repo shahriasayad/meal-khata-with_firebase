@@ -2,19 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
 class ExpenseScreenController extends GetxController {
-  ExpenseScreenController() : _viewModel = Get.find<MessViewModel>();
+  ExpenseScreenController()
+    : _viewModel = Get.find<MessViewModel>(),
+      _authViewModel = Get.find<AuthViewModel>();
 
   final MessViewModel _viewModel;
+  final AuthViewModel _authViewModel;
 
   static ExpenseScreenController get instance =>
       Get.isRegistered<ExpenseScreenController>()
       ? Get.find<ExpenseScreenController>()
       : Get.put(ExpenseScreenController());
+
+  bool get canManageExpenses =>
+      _authViewModel.hasPermission(AppPermission.manageExpenses);
 
   List<Expense> get monthExpenses => _viewModel.monthExpenses;
   double get totalExpenses => _viewModel.totalExpenses;
@@ -30,12 +38,16 @@ class ExpenseScreenController extends GetxController {
     }
   }
 
-  void deleteExpense(String id) => _viewModel.deleteExpense(id);
+  void deleteExpense(String id) {
+    if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) return;
+    _viewModel.deleteExpense(id);
+  }
 
   Future<void> showExpenseDialog(
     BuildContext context, {
     Expense? existing,
   }) async {
+    if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) return;
     final amountController = TextEditingController(
       text: existing?.amount.toString() ?? '',
     );

@@ -16,18 +16,21 @@ class ExpenseScreen extends StatelessWidget {
     final controller = ExpenseScreenController.instance;
 
     return Obx(() {
+      final canManage = controller.canManageExpenses;
       final List<Expense> list = controller.monthExpenses
         ..sort((a, b) => b.date.compareTo(a.date));
       final double total = controller.totalExpenses;
 
       return Scaffold(
         appBar: AppBar(title: Text('Expenses — ${controller.monthLabel}')),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'expense_fab',
-          onPressed: () => controller.showExpenseDialog(context),
-          icon: const Icon(Icons.add),
-          label: const Text('Add'),
-        ),
+        floatingActionButton: canManage
+            ? FloatingActionButton.extended(
+                heroTag: 'expense_fab',
+                onPressed: () => controller.showExpenseDialog(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Add'),
+              )
+            : null,
         body: Column(
           children: [
             Container(
@@ -87,32 +90,35 @@ class ExpenseScreen extends StatelessWidget {
                               '${expense.date}${expense.memberId.isNotEmpty ? '  •  ${controller.getMemberName(expense.memberId)}' : ''}',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 20,
-                                  ),
-                                  onPressed: () => controller.showExpenseDialog(
-                                    context,
-                                    existing: expense,
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                    color: Colors.red,
-                                  ),
-                                  onPressed: () =>
-                                      controller.deleteExpense(expense.id),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ],
-                            ),
+                            trailing: canManage
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 20,
+                                        ),
+                                        onPressed: () =>
+                                            controller.showExpenseDialog(
+                                              context,
+                                              existing: expense,
+                                            ),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 20,
+                                          color: Colors.red,
+                                        ),
+                                        onPressed: () => controller
+                                            .deleteExpense(expense.id),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    ],
+                                  )
+                                : null,
                           ),
                         );
                       },

@@ -13,13 +13,16 @@ class CategoriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = CategoriesScreenController.instance;
 
-    return Obx(
-      () => Scaffold(
+    return Obx(() {
+      final canManage = controller.canManageCategories;
+      return Scaffold(
         appBar: AppBar(title: const Text('Categories')),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showAddDialog(context, controller),
-          child: const Icon(Icons.add),
-        ),
+        floatingActionButton: canManage
+            ? FloatingActionButton(
+                onPressed: () => _showAddDialog(context, controller),
+                child: const Icon(Icons.add),
+              )
+            : null,
         body: controller.categories.isEmpty
             ? const AppEmptyHint(message: 'No categories yet.')
             : ListView.builder(
@@ -33,19 +36,21 @@ class CategoriesScreen extends StatelessWidget {
                       color: AppColors.accent,
                     ),
                     title: Text(controller.categories[index]),
-                    trailing: IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: Colors.red,
-                      ),
-                      onPressed: () => controller.deleteCategory(index),
-                    ),
+                    trailing: canManage
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => controller.deleteCategory(index),
+                          )
+                        : null,
                   ),
                 ),
               ),
-      ),
-    );
+      );
+    });
   }
 
   Future<void> _showAddDialog(

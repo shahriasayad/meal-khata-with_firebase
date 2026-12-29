@@ -305,7 +305,9 @@ void main() {
       expect(serialized['displayName'], 'Rahim Uddin');
       expect(serialized['email'], 'rahim@example.com');
       expect(serialized.containsKey('password'), isFalse);
-      expect(serialized.containsKey('role'), isFalse);
+      expect(serialized['role'], 'member');
+      expect(authVm.isManager, isFalse);
+      expect(authVm.isMember, isTrue);
     });
 
     test('persisted auth session restores authenticated state and profile on restart', () async {

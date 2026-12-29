@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function groupDocPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function memberDocPath(groupId, uid) {
+      return /databases/$(database)/documents/groups/$(groupId)/members/$(uid);
+    }
+
+    function invitationDocPath(invitationId) {
+      return /databases/$(database)/documents/invitations/$(invitationId);
+    }
+
+    function isProvisionedManager() {
+      return isSignedIn()
+        && exists(userDocPath(request.auth.uid))
+        && get(userDocPath(request.auth.uid)).data.role == 'manager';
+    }
+
+    function isActiveGroupMember(groupId) {
+      return isSignedIn()
+        && exists(memberDocPath(groupId, request.auth.uid))
+        && get(memberDocPath(groupId, request.auth.uid)).data.status == 'active';
+    }
+
+    function isGroupManager(groupId) {
+      return isActiveGroupMember(groupId)
+        && get(memberDocPath(groupId, request.auth.uid)).data.role == 'manager';
+    }
+
+    function isValidRole(role) {
+      return role in ['manager', 'member'];
+    }
+
+    function isValidMembershipStatus(status) {
+      return status in ['pending', 'active', 'inactive', 'removed'];
+    }
+
+    function isTargetedInvitee(invData) {
+      return isSignedIn() && (
+        (invData.inviteeUserId != null && invData.inviteeUserId == request.auth.uid)
+        || (
+          request.auth.token.email != null
+          && invData.inviteeEmail != null
+          && invData.inviteeEmail == request.auth.token.email
+        )
+      );
+    }
+
+    function isValidInvitationAcceptance(groupId, memberUid) {
+      let invId = request.resource.data.invitationId;
+      return invId is string
+        && invId.size() > 0
+        && exists(invitationDocPath(invId))
+        && get(invitationDocPath(invId)).data.status == 'pending'
+        && get(invitationDocPath(invId)).data.groupId == groupId
+        && isTargetedInvitee(get(invitationDocPath(invId)).data)
+        && getAfter(invitationDocPath(invId)).data.status == 'accepted'
+        && request.resource.data.userId == memberUid
+        && request.resource.data.groupId == groupId
+        && request.resource.data.role == get(invitationDocPath(invId)).data.role
+        && request.resource.data.status == 'active';
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Group Rule: User querying their own memberships across groups
+    // -------------------------------------------------------------------------
+
+    match /{path=**}/members/{memberUid} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Users Collection: users/{uid}
+    // -------------------------------------------------------------------------
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      // Public registration must never assign 'manager' or store a password.
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && !('password' in request.resource.data)
+        && request.resource.data.role == 'member'
+        && request.resource.data.groupIds is list
+        && request.resource.data.groupIds.size() == 0;
+
+      // Users cannot promote themselves or alter uid/createdAt/role from client.
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == resource.data.uid
+        && !('password' in request.resource.data)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Invitations Collection: invitations/{invitationId}
+    // -------------------------------------------------------------------------
+
+    match /invitations/{invitationId} {
+      allow read: if isSignedIn() && (
+        isGroupManager(resource.data.groupId)
+        || isTargetedInvitee(resource.data)
+      );
+
+      allow create: if isSignedIn()
+        && isGroupManager(request.resource.data.groupId)
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && isValidRole(request.resource.data.role);
+
+      allow update: if isSignedIn() && (
+        // Group Manager revoking or updating invitation metadata (role/group immutable)
+        (
+          isGroupManager(resource.data.groupId)
+          && request.resource.data.groupId == resource.data.groupId
+          && request.resource.data.role == resource.data.role
+        )
+        ||
+        // Targeted invitee accepting or declining a pending invitation
+        (
+          resource.data.status == 'pending'
+          && isTargetedInvitee(resource.data)
+          && request.resource.data.status in ['accepted', 'declined']
+          && request.resource.data.groupId == resource.data.groupId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.invitedBy == resource.data.invitedBy
+          && request.resource.data.inviteeEmail == resource.data.inviteeEmail
+        )
+      );
+
+      allow delete: if isSignedIn() && isGroupManager(resource.data.groupId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Groups Collection & Subcollections: groups/{groupId}
+    // -------------------------------------------------------------------------
+
+    match /groups/{groupId} {
+      allow read: if isActiveGroupMember(groupId);
+
+      // Only a provisioned Manager can create a group and must atomically add
+      // themselves as an active group Manager in the same batch/transaction.
+      allow create: if isProvisionedManager()
+        && request.resource.data.createdBy == request.auth.uid
+        && existsAfter(memberDocPath(groupId, request.auth.uid))
+        && getAfter(memberDocPath(groupId, request.auth.uid)).data.role == 'manager'
+        && getAfter(memberDocPath(groupId, request.auth.uid)).data.status == 'active';
+
+      allow update: if isGroupManager(groupId)
+        && request.resource.data.createdBy == resource.data.createdBy;
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Group Memberships: groups/{groupId}/members/{memberUid}
+      // -----------------------------------------------------------------------
+
+      match /members/{memberUid} {
+        allow read: if isActiveGroupMember(groupId) || isOwner(memberUid);
+
+        allow create: if isSignedIn() && (
+          // 1. Founder Manager creating initial membership atomically with group
+          (
+            isOwner(memberUid)
+            && isProvisionedManager()
+            && !exists(groupDocPath(groupId))
+            && getAfter(groupDocPath(groupId)).data.createdBy == request.auth.uid
+            && request.resource.data.userId == memberUid
+            && request.resource.data.groupId == groupId
+            && request.resource.data.role == 'manager'
+            && request.resource.data.status == 'active'
+          )
+          ||
+          // 2. Active Group Manager adding a member directly
+          (
+            isGroupManager(groupId)
+            && request.resource.data.userId == memberUid
+            && request.resource.data.groupId == groupId
+            && isValidRole(request.resource.data.role)
+            && isValidMembershipStatus(request.resource.data.status)
+          )
+          ||
+          // 3. Authenticated user submitting a pending Member join request
+          (
+            isOwner(memberUid)
+            && exists(groupDocPath(groupId))
+            && !exists(memberDocPath(groupId, memberUid))
+            && request.resource.data.userId == memberUid
+            && request.resource.data.groupId == groupId
+            && request.resource.data.role == 'member'
+            && request.resource.data.status == 'pending'
+          )
+          ||
+          // 4. Targeted invitee accepting a valid pending invitation
+          (
+            isOwner(memberUid)
+            && isValidInvitationAcceptance(groupId, memberUid)
+          )
+        );
+
+        allow update: if isSignedIn() && (
+          // Active Group Manager managing roles, status, approvals, or ordering
+          (
+            isGroupManager(groupId)
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.groupId == resource.data.groupId
+            && isValidRole(request.resource.data.role)
+            && isValidMembershipStatus(request.resource.data.status)
+          )
+          ||
+          // Active Member voluntarily leaving group (cannot change role)
+          (
+            isOwner(memberUid)
+            && resource.data.role == 'member'
+            && request.resource.data.role == 'member'
+            && resource.data.status == 'active'
+            && request.resource.data.status == 'inactive'
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.groupId == resource.data.groupId
+          )
+        );
+
+        allow delete: if isGroupManager(groupId) && memberUid != request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Protected Meal Records: groups/{groupId}/meals/{mealId}
+      // -----------------------------------------------------------------------
+
+      match /meals/{mealId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId
+          && request.resource.data.meals is number
+          && request.resource.data.meals >= 0;
+
+        allow delete: if isGroupManager(groupId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Protected Deposit Records: groups/{groupId}/deposits/{depositId}
+      // -----------------------------------------------------------------------
+
+      match /deposits/{depositId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+
+        allow delete: if isGroupManager(groupId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Protected Expense Records: groups/{groupId}/expenses/{expenseId}
+      // -----------------------------------------------------------------------
+
+      match /expenses/{expenseId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create, update: if isGroupManager(groupId)
+          && request.resource.data.groupId == groupId
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+
+        allow delete: if isGroupManager(groupId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Default Fallback: Deny All Other Paths
+    // -------------------------------------------------------------------------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

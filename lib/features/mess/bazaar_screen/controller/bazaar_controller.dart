@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../auth/view_models/auth_view_model.dart';
 import '../../view_models/mess_view_model.dart';
 
 class BazaarController extends GetxController with GetSingleTickerProviderStateMixin {
@@ -11,6 +13,10 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
       : Get.put(BazaarController());
 
   final MessViewModel _viewModel = Get.find<MessViewModel>();
+  final AuthViewModel _authViewModel = Get.find<AuthViewModel>();
+
+  bool get canManageBazaar =>
+      _authViewModel.hasPermission(AppPermission.manageBazaar);
 
   late TabController tabController;
 
@@ -35,6 +41,7 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
   List<ShoppingItem> get shoppingList => _viewModel.shoppingList;
 
   void addShoppingItem(String name, String quantity) {
+    if (!_authViewModel.guardPermission(AppPermission.manageBazaar)) return;
     if (name.trim().isEmpty) {
       AppEasyLoading.showError('Please enter an item name.');
       return;
@@ -44,10 +51,12 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
   }
 
   void toggleShoppingItem(String id) {
+    if (!_authViewModel.guardPermission(AppPermission.manageBazaar)) return;
     _viewModel.toggleShoppingItem(id);
   }
 
   void deleteShoppingItem(String id) {
+    if (!_authViewModel.guardPermission(AppPermission.manageBazaar)) return;
     _viewModel.deleteShoppingItem(id);
   }
 
@@ -60,6 +69,7 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
   }
 
   void generateSchedule() {
+    if (!_authViewModel.guardPermission(AppPermission.manageBazaar)) return;
     if (selectedStartDate.value == null || selectedEndDate.value == null || selectedMembersForRotation.isEmpty) {
       AppEasyLoading.showError('Please select dates and at least one member.');
       return;
@@ -76,6 +86,7 @@ class BazaarController extends GetxController with GetSingleTickerProviderStateM
   }
 
   void updateScheduleDate(String dateStr, String memberId) {
+    if (!_authViewModel.guardPermission(AppPermission.manageBazaar)) return;
     _viewModel.updateScheduleDate(dateStr, memberId);
   }
 
