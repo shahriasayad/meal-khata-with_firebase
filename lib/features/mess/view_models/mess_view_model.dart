@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -6,14 +8,20 @@ import 'package:printing/printing.dart';
 
 import '../../../data/local/hive/hive_constants.dart';
 import '../../../data/models/mess_models.dart';
+import '../../../data/repositories/meal_repository.dart';
 import '../../../data/repositories/mess_repository.dart';
+import '../../auth/view_models/auth_view_model.dart';
 import '../meal_history_report/models/meal_history_report_data.dart';
 
 class MessViewModel extends GetxController {
-  MessViewModel({MessRepository? repository})
-    : _repository = repository ?? MessRepository();
+  MessViewModel({
+    MessRepository? repository,
+    MealRepository? mealRepository,
+  }) : _repository = repository ?? MessRepository(),
+       _mealRepository = mealRepository ?? MealRepository();
 
   final MessRepository _repository;
+  final MealRepository _mealRepository;
 
   final members = <Member>[].obs;
   final mealEntries = <MealEntry>[].obs;
@@ -26,17 +34,89 @@ class MessViewModel extends GetxController {
   final selectedMonth = ''.obs;
   final currentTabIndex = 0.obs;
 
+  final isMealsLoading = false.obs;
+  final mealsError = RxnString();
+
+  StreamSubscription<List<MealEntry>>? _mealsSubscription;
+  Worker? _activeGroupWorker;
+  String? _boundMealsGroupId;
+
+  bool get isUsingFirestoreMeals =>
+      _boundMealsGroupId != null && _mealRepository.isAvailable;
+
+  String get activeMealsSource =>
+      isUsingFirestoreMeals ? 'Firestore' : 'Hive backup';
+
   @override
   void onInit() {
     super.onInit();
     _load();
+    _attachGroupMealStream();
+  }
+
+  void _attachGroupMealStream() {
+    if (!Get.isRegistered<AuthViewModel>()) return;
+    final authVm = Get.find<AuthViewModel>();
+    bindMealsToGroup(authVm.activeGroup.value?.id);
+    _activeGroupWorker = ever(authVm.activeGroup, (group) {
+      bindMealsToGroup(group?.id);
+    });
+  }
+
+  void bindMealsToGroup(String? groupId) {
+    final normalized = groupId?.trim();
+    if (normalized == null ||
+        normalized.isEmpty ||
+        !_mealRepository.isAvailable) {
+      _mealsSubscription?.cancel();
+      _mealsSubscription = null;
+      _boundMealsGroupId = null;
+      isMealsLoading.value = false;
+      mealsError.value = null;
+      mealEntries.assignAll(_repository.mealEntries);
+      return;
+    }
+
+    if (_boundMealsGroupId == normalized && _mealsSubscription != null) {
+      return;
+    }
+
+    _mealsSubscription?.cancel();
+    _boundMealsGroupId = normalized;
+    isMealsLoading.value = true;
+    mealsError.value = null;
+
+    _mealsSubscription = _mealRepository
+        .watchGroupMeals(groupId: normalized)
+        .listen(
+          (entries) {
+            mealEntries.assignAll(entries);
+            isMealsLoading.value = false;
+            mealsError.value = null;
+          },
+          onError: (Object error) {
+            isMealsLoading.value = false;
+            mealsError.value = 'Unable to sync meals from Firestore.';
+          },
+        );
+  }
+
+  void retryMealSync() {
+    final groupId = _boundMealsGroupId;
+    if (groupId == null) return;
+    _mealsSubscription?.cancel();
+    _mealsSubscription = null;
+    _boundMealsGroupId = null;
+    bindMealsToGroup(groupId);
   }
 
   void reload() => _load();
 
   void _load() {
     members.value = _repository.members;
-    mealEntries.value = _repository.mealEntries;
+    if (!isUsingFirestoreMeals) {
+      mealEntries.value = _repository.mealEntries;
+    }
     expenses.value = _repository.expenses;
     payments.value = _repository.payments;
     categories.value = _repository.categories;
@@ -115,11 +195,13 @@ class MessViewModel extends GetxController {
 
   void deleteMember(String id) {
     members.removeWhere((m) => m.id == id);
-    mealEntries.removeWhere((e) => e.memberId == id);
     payments.removeWhere((p) => p.memberId == id);
     _repository.members = members.toList();
-    _repository.mealEntries = mealEntries.toList();
     _repository.payments = payments.toList();
+    if (!isUsingFirestoreMeals) {
+      mealEntries.removeWhere((e) => e.memberId == id);
+      _repository.mealEntries = mealEntries.toList();
+    }
   }
 
   void reorderMembers(int oldIndex, int newIndex) {
@@ -129,7 +211,28 @@ class MessViewModel extends GetxController {
     _repository.members = list;
   }
 
-  void saveDayMeals(String date, Map<String, double> mealsMap) {
+  Future<void> saveDayMealsAsync(
+    String date,
+    Map<String, double> mealsMap,
+  ) async {
+    if (isUsingFirestoreMeals) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      final existingDayMeals = mealEntries
+          .where((entry) => entry.date == date)
+          .toList();
+      await _mealRepository.saveDayMeals(
+        groupId: _boundMealsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        date: date,
+        mealsMap: mealsMap,
+        existingDayMeals: existingDayMeals,
+      );
+      return;
+    }
+
     mealEntries.removeWhere((e) => e.date == date);
     for (final entry in mealsMap.entries) {
       if (entry.value > 0) {
@@ -139,6 +242,73 @@ class MessViewModel extends GetxController {
       }
     }
     _repository.mealEntries = mealEntries.toList();
+  }
+
+  void saveDayMeals(String date, Map<String, double> mealsMap) {
+    unawaited(saveDayMealsAsync(date, mealsMap));
+  }
+
+  Future<void> upsertMeal(MealEntry entry) async {
+    if (isUsingFirestoreMeals) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _mealRepository.upsertMeal(
+        groupId: _boundMealsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        entry: entry,
+      );
+      return;
+    }
+
+    mealEntries.removeWhere(
+      (e) => e.date == entry.date && e.memberId == entry.memberId,
+    );
+    if (entry.meals > 0) {
+      mealEntries.add(entry);
+    }
+    _repository.mealEntries = mealEntries.toList();
+  }
+
+  Future<void> deleteMeal({
+    required String date,
+    required String memberId,
+  }) async {
+    if (isUsingFirestoreMeals) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      await _mealRepository.deleteMeal(
+        groupId: _boundMealsGroupId!,
+        recordedByUid: authVm?.currentUser.value?.uid ?? '',
+        isAuthorizedManager: authVm?.isManager ?? false,
+        date: date,
+        memberId: memberId,
+      );
+      return;
+    }
+
+    mealEntries.removeWhere((e) => e.date == date && e.memberId == memberId);
+    _repository.mealEntries = mealEntries.toList();
+  }
+
+  List<MealEntry> memberMealHistory(String memberId, {String? monthKey}) {
+    return mealEntries
+        .where(
+          (entry) =>
+              entry.memberId == memberId &&
+              (monthKey == null || entry.date.startsWith(monthKey)),
+        )
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  @override
+  void onClose() {
+    _mealsSubscription?.cancel();
+    _activeGroupWorker?.dispose();
+    super.onClose();
   }
 
   double getMeal(String memberId, String date) {

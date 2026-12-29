@@ -341,6 +341,14 @@ service cloud.firestore {
 
         allow create, update: if isGroupManager(groupId)
           && request.resource.data.groupId == groupId
+          && request.resource.data.userId is string
+          && request.resource.data.userId.size() > 0
+          && request.resource.data.date is string
+          && request.resource.data.date.size() == 10
+          && request.resource.data.monthKey is string
+          && request.resource.data.monthKey.size() == 7
+          && mealId == (request.resource.data.date + '_' + request.resource.data.userId)
+          && request.resource.data.recordedBy == request.auth.uid
           && request.resource.data.meals is number
           && request.resource.data.meals >= 0;
 

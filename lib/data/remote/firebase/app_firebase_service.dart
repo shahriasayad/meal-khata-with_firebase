@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import '../../models/group_model.dart';
 import '../../models/invitation_model.dart';
 import '../../models/membership_model.dart';
+import '../../models/mess_models.dart';
 import '../../models/user_model.dart';
 import 'firebase_constants.dart';
 
@@ -159,6 +160,21 @@ class AppFirebaseService {
     String groupId,
     String mealId,
   ) => groupMealsCollection(groupId).doc(mealId);
+
+  CollectionReference<MealEntry> typedGroupMealsCollection(
+    String groupId,
+  ) => groupMealsCollection(groupId).withConverter<MealEntry>(
+    fromFirestore: (snapshot, _) => MealEntry.fromFirestore(snapshot),
+    toFirestore: (entry, _) => entry.toFirestore(
+      groupId: entry.groupId ?? groupId,
+      recordedBy: entry.recordedBy ?? '',
+    ),
+  );
+
+  DocumentReference<MealEntry> typedGroupMealDoc(
+    String groupId,
+    String mealId,
+  ) => typedGroupMealsCollection(groupId).doc(mealId);
 
   CollectionReference<Map<String, dynamic>> groupDepositsCollection(
     String groupId,

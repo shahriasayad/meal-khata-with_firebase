@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 
@@ -16,7 +20,10 @@ class MealEntryScreenController extends GetxController {
   final MessViewModel _viewModel;
   final AuthViewModel _authViewModel;
   final selectedDate = DateTime.now().obs;
+  final isSaving = false.obs;
   final Map<String, TextEditingController> textControllers = {};
+
+  Worker? _mealsSyncWorker;
 
   static MealEntryScreenController get instance =>
       Get.isRegistered<MealEntryScreenController>()
@@ -26,23 +33,43 @@ class MealEntryScreenController extends GetxController {
   bool get canManageMeals =>
       _authViewModel.hasPermission(AppPermission.manageMeals);
 
+  bool get isLoadingMeals => _viewModel.isMealsLoading.value;
+
+  String? get mealsError => _viewModel.mealsError.value;
+
   String get dateStr => DateFormat('yyyy-MM-dd').format(selectedDate.value);
 
   List<Member> get members => _viewModel.members.toList();
   List<MealEntry> get mealEntries => _viewModel.mealEntries.toList();
 
+  @override
+  void onInit() {
+    super.onInit();
+    _mealsSyncWorker = ever(_viewModel.mealEntries, (_) {
+      _syncControllersForSelectedDate();
+    });
+  }
+
+  void retrySync() => _viewModel.retryMealSync();
+
   TextEditingController controllerFor(String memberId) {
     if (!textControllers.containsKey(memberId)) {
       final double value = _viewModel.getMeal(memberId, dateStr);
       textControllers[memberId] = TextEditingController(
-        text: value > 0
-            ? (value == value.truncateToDouble()
-                  ? value.toInt().toString()
-                  : value.toString())
-            : '',
+        text: value > 0 ? formatValue(value) : '',
       );
     }
     return textControllers[memberId]!;
+  }
+
+  void _syncControllersForSelectedDate() {
+    for (final entry in textControllers.entries) {
+      final double value = _viewModel.getMeal(entry.key, dateStr);
+      final nextText = value > 0 ? formatValue(value) : '';
+      if (entry.value.text != nextText) {
+        entry.value.text = nextText;
+      }
+    }
   }
 
   String formatValue(double value) => value == value.truncateToDouble()
@@ -75,14 +102,7 @@ class MealEntryScreenController extends GetxController {
     );
     if (picked != null) {
       selectedDate.value = picked;
-      for (final member in _viewModel.members) {
-        if (textControllers.containsKey(member.id)) {
-          final double value = _viewModel.getMeal(member.id, dateStr);
-          textControllers[member.id]!.text = value > 0
-              ? formatValue(value)
-              : '';
-        }
-      }
+      _syncControllersForSelectedDate();
     }
   }
 
@@ -107,14 +127,37 @@ class MealEntryScreenController extends GetxController {
     AppEasyLoading.showSuccess('Copied meals from previous day.');
   }
 
-  void saveMeals() {
+  Future<void> saveMeals() async {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    if (isSaving.value) return;
+
     final map = <String, double>{};
     for (final member in _viewModel.members) {
       map[member.id] = valueFor(member.id);
     }
-    _viewModel.saveDayMeals(dateStr, map);
-    AppEasyLoading.showSuccess('Meals saved for ${savedDateLabel()}.');
+
+    isSaving.value = true;
+    if (_viewModel.isUsingFirestoreMeals) {
+      unawaited(AppEasyLoading.showLoading('Saving meals...'));
+    }
+    try {
+      await _viewModel.saveDayMealsAsync(dateStr, map);
+      unawaited(
+        AppEasyLoading.showSuccess('Meals saved for ${savedDateLabel()}.'),
+      );
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to save meals. Check your connection and try again.',
+        ),
+      );
+    } finally {
+      isSaving.value = false;
+    }
   }
 
   String formattedDateLabel() =>
@@ -124,6 +167,7 @@ class MealEntryScreenController extends GetxController {
 
   @override
   void onClose() {
+    _mealsSyncWorker?.dispose();
     for (final controller in textControllers.values) {
       controller.dispose();
     }

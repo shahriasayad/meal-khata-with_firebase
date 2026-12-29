@@ -14,6 +14,8 @@ class MealEntryScreen extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageMeals;
+      final isLoading = controller.isLoadingMeals;
+      final syncError = controller.mealsError;
       final memberList = controller.members;
 
       return Scaffold(
@@ -78,6 +80,36 @@ class MealEntryScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (isLoading) const LinearProgressIndicator(minHeight: 2),
+                  if (syncError != null)
+                    Material(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                syncError,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onErrorContainer,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: controller.retrySync,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
