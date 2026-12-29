@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../data/models/group_model.dart';
 import '../controller/settings_screen_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -19,7 +20,12 @@ class SettingsScreen extends StatelessWidget {
         final email = controller.userEmail;
         final roleLabel = controller.userRoleLabel;
         final isManager = controller.isManager;
+        final canManageGroups = controller.canManageGroups;
         final canManageData = controller.canManageData;
+        final activeGroup = controller.activeGroup;
+        final groupSettings = controller.activeGroupSettings;
+        final groups = controller.userGroups;
+        final hasMultipleGroups = controller.hasMultipleGroups;
         final initial = displayName.isNotEmpty
             ? displayName[0].toUpperCase()
             : '?';
@@ -111,6 +117,123 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            _SectionCard(
+              title: 'Mess Group',
+              subtitle: activeGroup == null
+                  ? (canManageGroups
+                        ? 'Create your cloud mess group to manage members and settings.'
+                        : 'You are not assigned to an active mess group yet.')
+                  : 'Cloud group details and membership context.',
+              child: activeGroup == null
+                  ? (canManageGroups
+                        ? FilledButton.icon(
+                            onPressed: busy
+                                ? null
+                                : () => _showCreateGroupDialog(
+                                    context,
+                                    controller,
+                                  ),
+                            icon: const Icon(Icons.group_add_outlined),
+                            label: const Text('Create Mess Group'),
+                          )
+                        : Text(
+                            'Ask your Mess Manager to invite or approve your account.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ))
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (hasMultipleGroups) ...[
+                          DropdownButtonFormField<String>(
+                            initialValue: activeGroup.id,
+                            decoration: const InputDecoration(
+                              labelText: 'Active Group',
+                            ),
+                            items: groups
+                                .map(
+                                  (group) => DropdownMenuItem<String>(
+                                    value: group.id,
+                                    child: Text(group.name),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: busy ? null : controller.switchGroup,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                activeGroup.name,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: activeGroup.isActive
+                                    ? AppColors.primary.withValues(alpha: 0.14)
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                activeGroup.status.label,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: activeGroup.isActive
+                                      ? AppColors.primary
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Members: ${activeGroup.memberCount}  •  Currency: ${groupSettings?.currencySymbol ?? '৳'}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (canManageGroups) ...[
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: busy
+                                ? null
+                                : () => _showEditGroupDialog(
+                                    context,
+                                    controller,
+                                    activeGroup,
+                                    groupSettings,
+                                  ),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Edit Group Settings'),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
             if (canManageData) ...[
               const SizedBox(height: 16),
               _SectionCard(
@@ -157,8 +280,8 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: 'Reset everything stored on this device.',
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
                   ),
                   onPressed: () => _showWipeConfirm(context, controller),
                   icon: const Icon(Icons.delete_forever_outlined),
@@ -166,8 +289,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            const SizedBox(height: 32),
+            const SizedBox(height: 48),
             Center(
               child: Column(
                 children: [
@@ -193,6 +315,140 @@ class SettingsScreen extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+
+  Future<void> _showCreateGroupDialog(
+    BuildContext context,
+    SettingsScreenController controller,
+  ) async {
+    final nameController = TextEditingController();
+    final currencyController = TextEditingController(text: '৳');
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Create Mess Group'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Group Name',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: currencyController,
+                decoration: const InputDecoration(
+                  labelText: 'Currency Symbol',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              FocusScope.of(dialogContext).unfocus();
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              FocusScope.of(dialogContext).unfocus();
+              final created = await controller.createMessGroup(
+                name: nameController.text,
+                currencySymbol: currencyController.text,
+              );
+              if (created && dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditGroupDialog(
+    BuildContext context,
+    SettingsScreenController controller,
+    GroupModel group,
+    GroupSettingsModel? settings,
+  ) async {
+    final nameController = TextEditingController(text: group.name);
+    final currencyController = TextEditingController(
+      text: settings?.currencySymbol ?? '৳',
+    );
+    controller.prepareEditGroupStatus(group.status);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit Group Settings'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Group Name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: currencyController,
+                decoration: const InputDecoration(labelText: 'Currency Symbol'),
+              ),
+              const SizedBox(height: 12),
+              Obx(
+                () => DropdownButtonFormField<GroupStatus>(
+                  initialValue: controller.editingGroupStatus.value,
+                  decoration: const InputDecoration(labelText: 'Group Status'),
+                  items: GroupStatus.values
+                      .map(
+                        (status) => DropdownMenuItem<GroupStatus>(
+                          value: status,
+                          child: Text(status.label),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: controller.setEditingGroupStatus,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              FocusScope.of(dialogContext).unfocus();
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              FocusScope.of(dialogContext).unfocus();
+              final saved = await controller.updateMessGroup(
+                name: nameController.text,
+                currencySymbol: currencyController.text,
+                status: controller.editingGroupStatus.value,
+              );
+              if (saved && dialogContext.mounted) {
+                Navigator.pop(dialogContext);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -230,23 +486,23 @@ class SettingsScreen extends StatelessWidget {
   ) {
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Wipe All Data?'),
         content: const Text(
           'This will permanently delete all members, meals, expenses, payments, categories, and notes. This action cannot be undone.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               controller.wipeAllData();
             },
             child: const Text('Wipe'),
@@ -300,32 +556,3 @@ class _SectionCard extends StatelessWidget {
     );
   }
 }
-
-// class _AboutLine extends StatelessWidget {
-//   final String label;
-//   final String value;
-
-//   const _AboutLine({required this.label, required this.value});
-
-//   @override
-//   Widget build(BuildContext context) {
-//     final colorScheme = Theme.of(context).colorScheme;
-
-//     return Row(
-//       children: [
-//         Text(
-//           '$label:',
-//           style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
-//         ),
-//         const SizedBox(width: 8),
-//         Expanded(
-//           child: Text(
-//             value,
-//             textAlign: TextAlign.right,
-//             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-//           ),
-//         ),
-//       ],
-//     );
-//   }
-// }

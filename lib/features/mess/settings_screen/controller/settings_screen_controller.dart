@@ -10,7 +10,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/local/hive/hive_backup_service.dart';
+import '../../../../data/models/group_model.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
 import '../../../notes/controller/notes_controller.dart';
@@ -27,6 +29,7 @@ class SettingsScreenController extends GetxController {
   final HiveBackupService _backupService;
 
   final isBusy = false.obs;
+  final editingGroupStatus = GroupStatus.active.obs;
 
   static SettingsScreenController get instance =>
       Get.isRegistered<SettingsScreenController>()
@@ -41,11 +44,143 @@ class SettingsScreenController extends GetxController {
 
   bool get isManager => _authViewModel.isManager;
 
+  GroupModel? get activeGroup => _authViewModel.activeGroup.value;
+
+  GroupSettingsModel? get activeGroupSettings =>
+      _authViewModel.activeGroupSettings.value;
+
+  List<GroupModel> get userGroups => _authViewModel.userGroups.toList();
+
+  bool get hasMultipleGroups => _authViewModel.hasMultipleGroups;
+
+  bool get canManageGroups =>
+      _authViewModel.hasPermission(AppPermission.manageGroups);
+
   bool get canExportBackup =>
       _authViewModel.hasPermission(AppPermission.exportBackup);
 
   bool get canManageData =>
       _authViewModel.hasPermission(AppPermission.restoreOrWipeData);
+
+  void prepareEditGroupStatus(GroupStatus currentStatus) {
+    editingGroupStatus.value = currentStatus;
+  }
+
+  void setEditingGroupStatus(GroupStatus? value) {
+    if (value != null) {
+      editingGroupStatus.value = value;
+    }
+  }
+
+  Future<bool> createMessGroup({
+    required String name,
+    required String currencySymbol,
+  }) async {
+    if (!_authViewModel.guardPermission(AppPermission.manageGroups)) {
+      return false;
+    }
+    final trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      unawaited(
+        AppEasyLoading.showError('Group name must be at least 2 characters.'),
+      );
+      return false;
+    }
+
+    if (isBusy.value) return false;
+    isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Creating mess group...'));
+    try {
+      await _authViewModel.createGroup(
+        name: trimmedName,
+        currencySymbol: currencySymbol.trim().isEmpty
+            ? '৳'
+            : currencySymbol.trim(),
+      );
+      unawaited(AppEasyLoading.showSuccess('Mess group created successfully.'));
+      return true;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to create mess group. Please try again.',
+        ),
+      );
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
+  Future<bool> updateMessGroup({
+    required String name,
+    required String currencySymbol,
+    required GroupStatus status,
+  }) async {
+    if (!_authViewModel.guardPermission(AppPermission.manageGroups)) {
+      return false;
+    }
+    final trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      unawaited(
+        AppEasyLoading.showError('Group name must be at least 2 characters.'),
+      );
+      return false;
+    }
+
+    if (isBusy.value) return false;
+    isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Updating group...'));
+    try {
+      await _authViewModel.updateActiveGroup(
+        name: trimmedName,
+        status: status,
+        currencySymbol: currencySymbol.trim().isEmpty
+            ? '৳'
+            : currencySymbol.trim(),
+      );
+      unawaited(AppEasyLoading.showSuccess('Mess group updated.'));
+      return true;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError('Unable to update group. Please try again.'),
+      );
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
+
+  Future<void> switchGroup(String? groupId) async {
+    if (groupId == null || groupId.isEmpty || isBusy.value) return;
+    isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Switching group...'));
+    try {
+      await _authViewModel.switchActiveGroup(groupId);
+      unawaited(AppEasyLoading.showSuccess('Active group switched.'));
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError('Unable to switch group. Please try again.'),
+      );
+    } finally {
+      isBusy.value = false;
+    }
+  }
 
   Future<void> signOut() async {
     if (isBusy.value) return;

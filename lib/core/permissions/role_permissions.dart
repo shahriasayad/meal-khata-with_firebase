@@ -3,6 +3,7 @@ import '../../data/models/membership_model.dart';
 enum AppPermission {
   viewGroupData,
   viewReports,
+  manageGroups,
   manageMeals,
   manageDeposits,
   manageExpenses,
@@ -24,6 +25,7 @@ class RolePermissionService {
   static const Set<AppPermission> _managerPermissions = <AppPermission>{
     AppPermission.viewGroupData,
     AppPermission.viewReports,
+    AppPermission.manageGroups,
     AppPermission.manageMeals,
     AppPermission.manageDeposits,
     AppPermission.manageExpenses,

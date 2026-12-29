@@ -6,14 +6,19 @@ class FirebaseConstants {
 
   // Group subcollections (under groups/{groupId}/)
   static const String membersSubcollection = 'members';
+  static const String settingsSubcollection = 'settings';
   static const String mealsSubcollection = 'meals';
   static const String depositsSubcollection = 'deposits';
   static const String expensesSubcollection = 'expenses';
+
+  // Well-known document IDs
+  static const String generalSettingsDocId = 'general';
 
   // Common Firestore field keys
   static const String fieldUid = 'uid';
   static const String fieldUserId = 'userId';
   static const String fieldGroupId = 'groupId';
+  static const String fieldManagerUid = 'managerUid';
   static const String fieldRole = 'role';
   static const String fieldStatus = 'status';
   static const String fieldDate = 'date';

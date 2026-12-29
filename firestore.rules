@@ -27,6 +27,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/groups/$(groupId)/members/$(uid);
     }
 
+    function settingsDocPath(groupId, settingId) {
+      return /databases/$(database)/documents/groups/$(groupId)/settings/$(settingId);
+    }
+
     function invitationDocPath(invitationId) {
       return /databases/$(database)/documents/invitations/$(invitationId);
     }
@@ -50,6 +54,10 @@ service cloud.firestore {
 
     function isValidRole(role) {
       return role in ['manager', 'member'];
+    }
+
+    function isValidGroupStatus(status) {
+      return status in ['active', 'inactive', 'archived'];
     }
 
     function isValidMembershipStatus(status) {
@@ -132,14 +140,12 @@ service cloud.firestore {
         && isValidRole(request.resource.data.role);
 
       allow update: if isSignedIn() && (
-        // Group Manager revoking or updating invitation metadata (role/group immutable)
         (
           isGroupManager(resource.data.groupId)
           && request.resource.data.groupId == resource.data.groupId
           && request.resource.data.role == resource.data.role
         )
         ||
-        // Targeted invitee accepting or declining a pending invitation
         (
           resource.data.status == 'pending'
           && isTargetedInvitee(resource.data)
@@ -161,18 +167,65 @@ service cloud.firestore {
     match /groups/{groupId} {
       allow read: if isActiveGroupMember(groupId);
 
-      // Only a provisioned Manager can create a group and must atomically add
-      // themselves as an active group Manager in the same batch/transaction.
+      // Only an authorized Manager can create a group and must atomically write
+      // founder membership + initial general settings in the same batch.
       allow create: if isProvisionedManager()
+        && request.resource.data.id == groupId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.managerUid == request.auth.uid
         && request.resource.data.createdBy == request.auth.uid
+        && isValidGroupStatus(request.resource.data.status)
+        && request.resource.data.memberCount == 1
         && existsAfter(memberDocPath(groupId, request.auth.uid))
         && getAfter(memberDocPath(groupId, request.auth.uid)).data.role == 'manager'
-        && getAfter(memberDocPath(groupId, request.auth.uid)).data.status == 'active';
+        && getAfter(memberDocPath(groupId, request.auth.uid)).data.status == 'active'
+        && existsAfter(settingsDocPath(groupId, 'general'));
 
+      // Active Group Managers can update group metadata; group ownership
+      // (managerUid) cannot be changed by Members or non-owner co-managers.
       allow update: if isGroupManager(groupId)
-        && request.resource.data.createdBy == resource.data.createdBy;
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidGroupStatus(request.resource.data.status)
+        && (
+          request.resource.data.managerUid == resource.data.managerUid
+          || (
+            resource.data.managerUid == request.auth.uid
+            && exists(memberDocPath(groupId, request.resource.data.managerUid))
+            && get(memberDocPath(groupId, request.resource.data.managerUid)).data.status == 'active'
+            && get(memberDocPath(groupId, request.resource.data.managerUid)).data.role == 'manager'
+          )
+        );
 
       allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // Group Settings: groups/{groupId}/settings/{settingId}
+      // -----------------------------------------------------------------------
+
+      match /settings/{settingId} {
+        allow read: if isActiveGroupMember(groupId);
+
+        allow create: if isSignedIn()
+          && request.resource.data.groupId == groupId
+          && request.resource.data.updatedBy == request.auth.uid
+          && (
+            (
+              isProvisionedManager()
+              && !exists(groupDocPath(groupId))
+              && getAfter(groupDocPath(groupId)).data.managerUid == request.auth.uid
+            )
+            || isGroupManager(groupId)
+          );
+
+        allow update: if isGroupManager(groupId)
+          && request.resource.data.groupId == resource.data.groupId
+          && request.resource.data.updatedBy == request.auth.uid;
+
+        allow delete: if false;
+      }
 
       // -----------------------------------------------------------------------
       // Group Memberships: groups/{groupId}/members/{memberUid}
@@ -187,6 +240,7 @@ service cloud.firestore {
             isOwner(memberUid)
             && isProvisionedManager()
             && !exists(groupDocPath(groupId))
+            && getAfter(groupDocPath(groupId)).data.managerUid == request.auth.uid
             && getAfter(groupDocPath(groupId)).data.createdBy == request.auth.uid
             && request.resource.data.userId == memberUid
             && request.resource.data.groupId == groupId

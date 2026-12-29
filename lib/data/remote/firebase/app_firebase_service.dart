@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../../models/group_model.dart';
 import '../../models/invitation_model.dart';
 import '../../models/membership_model.dart';
 import '../../models/user_model.dart';
@@ -67,6 +68,15 @@ class AppFirebaseService {
   DocumentReference<Map<String, dynamic>> groupDoc(String groupId) =>
       groupsCollection.doc(groupId);
 
+  CollectionReference<GroupModel> get typedGroupsCollection =>
+      groupsCollection.withConverter<GroupModel>(
+        fromFirestore: (snapshot, _) => GroupModel.fromFirestore(snapshot),
+        toFirestore: (group, _) => group.toFirestore(),
+      );
+
+  DocumentReference<GroupModel> typedGroupDoc(String groupId) =>
+      typedGroupsCollection.doc(groupId);
+
   CollectionReference<Map<String, dynamic>> get invitationsCollection =>
       firestore.collection(FirebaseConstants.invitationsCollection);
 
@@ -111,6 +121,29 @@ class AppFirebaseService {
         fromFirestore: (snapshot, _) => MembershipModel.fromFirestore(snapshot),
         toFirestore: (membership, _) => membership.toFirestore(),
       );
+
+  CollectionReference<Map<String, dynamic>> groupSettingsCollection(
+    String groupId,
+  ) => groupDoc(groupId).collection(FirebaseConstants.settingsSubcollection);
+
+  DocumentReference<Map<String, dynamic>> groupGeneralSettingsDoc(
+    String groupId,
+  ) => groupSettingsCollection(groupId).doc(
+    FirebaseConstants.generalSettingsDocId,
+  );
+
+  CollectionReference<GroupSettingsModel> typedGroupSettingsCollection(
+    String groupId,
+  ) => groupSettingsCollection(groupId).withConverter<GroupSettingsModel>(
+    fromFirestore: (snapshot, _) => GroupSettingsModel.fromFirestore(snapshot),
+    toFirestore: (settings, _) => settings.toFirestore(),
+  );
+
+  DocumentReference<GroupSettingsModel> typedGroupGeneralSettingsDoc(
+    String groupId,
+  ) => typedGroupSettingsCollection(groupId).doc(
+    FirebaseConstants.generalSettingsDocId,
+  );
 
   CollectionReference<Map<String, dynamic>> groupMealsCollection(
     String groupId,
