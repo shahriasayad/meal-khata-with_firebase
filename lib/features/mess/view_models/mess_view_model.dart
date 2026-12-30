@@ -60,10 +60,14 @@ class MessViewModel extends GetxController {
   StreamSubscription<List<Expense>>? _expensesSubscription;
   Worker? _activeGroupWorker;
   Worker? _activeGroupSettingsWorker;
+  Worker? _selectedMonthWorker;
   String? _boundMembersGroupId;
   String? _boundMealsGroupId;
+  String? _boundMealsMonthKey;
   String? _boundDepositsGroupId;
+  String? _boundDepositsMonthKey;
   String? _boundExpensesGroupId;
+  String? _boundExpensesMonthKey;
 
   bool get isUsingFirestoreMembers =>
       _boundMembersGroupId != null && _groupMemberRepository.isAvailable;
@@ -110,6 +114,21 @@ class MessViewModel extends GetxController {
     super.onInit();
     _load();
     _attachGroupStreams();
+    _selectedMonthWorker = ever(selectedMonth, (_) {
+      final authGroupId = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>().activeGroup.value?.id
+          : null;
+      final groupId =
+          authGroupId ??
+          _boundMealsGroupId ??
+          _boundDepositsGroupId ??
+          _boundExpensesGroupId;
+      if (groupId != null && groupId.trim().isNotEmpty) {
+        bindMealsToGroup(groupId);
+        bindDepositsToGroup(groupId);
+        bindExpensesToGroup(groupId);
+      }
+    });
   }
 
   void _attachGroupStreams() {
@@ -184,13 +203,16 @@ class MessViewModel extends GetxController {
 
   void bindMealsToGroup(String? groupId) {
     final normalized = groupId?.trim();
+    final monthKey = selectedMonth.value.trim();
     if (normalized == null ||
         normalized.isEmpty ||
+        monthKey.isEmpty ||
         !_mealRepository.isAvailable) {
       final wasBound = _boundMealsGroupId != null;
       _mealsSubscription?.cancel();
       _mealsSubscription = null;
       _boundMealsGroupId = null;
+      _boundMealsMonthKey = null;
       isMealsLoading.value = false;
       mealsError.value = null;
       if (wasBound) {
@@ -199,21 +221,27 @@ class MessViewModel extends GetxController {
       return;
     }
 
-    if (_boundMealsGroupId == normalized && _mealsSubscription != null) {
+    if (_boundMealsGroupId == normalized &&
+        _boundMealsMonthKey == monthKey &&
+        _mealsSubscription != null) {
       return;
     }
 
     _mealsSubscription?.cancel();
     _boundMealsGroupId = normalized;
+    _boundMealsMonthKey = monthKey;
     mealEntries.clear();
     isMealsLoading.value = true;
     mealsError.value = null;
 
     _mealsSubscription = _mealRepository
-        .watchGroupMeals(groupId: normalized)
+        .watchMonthMeals(groupId: normalized, monthKey: monthKey)
         .listen(
           (entries) {
-            if (_boundMealsGroupId != normalized) return;
+            if (_boundMealsGroupId != normalized ||
+                _boundMealsMonthKey != monthKey) {
+              return;
+            }
             mealEntries.assignAll(
               entries.where((e) => e.groupId == null || e.groupId == normalized),
             );
@@ -221,7 +249,10 @@ class MessViewModel extends GetxController {
             mealsError.value = null;
           },
           onError: (Object error) {
-            if (_boundMealsGroupId != normalized) return;
+            if (_boundMealsGroupId != normalized ||
+                _boundMealsMonthKey != monthKey) {
+              return;
+            }
             isMealsLoading.value = false;
             mealsError.value = 'Unable to sync meals from Firestore.';
           },
@@ -230,13 +261,16 @@ class MessViewModel extends GetxController {
 
   void bindDepositsToGroup(String? groupId) {
     final normalized = groupId?.trim();
+    final monthKey = selectedMonth.value.trim();
     if (normalized == null ||
         normalized.isEmpty ||
+        monthKey.isEmpty ||
         !_depositRepository.isAvailable) {
       final wasBound = _boundDepositsGroupId != null;
       _depositsSubscription?.cancel();
       _depositsSubscription = null;
       _boundDepositsGroupId = null;
+      _boundDepositsMonthKey = null;
       isDepositsLoading.value = false;
       depositsError.value = null;
       if (wasBound) {
@@ -245,21 +279,27 @@ class MessViewModel extends GetxController {
       return;
     }
 
-    if (_boundDepositsGroupId == normalized && _depositsSubscription != null) {
+    if (_boundDepositsGroupId == normalized &&
+        _boundDepositsMonthKey == monthKey &&
+        _depositsSubscription != null) {
       return;
     }
 
     _depositsSubscription?.cancel();
     _boundDepositsGroupId = normalized;
+    _boundDepositsMonthKey = monthKey;
     payments.clear();
     isDepositsLoading.value = true;
     depositsError.value = null;
 
     _depositsSubscription = _depositRepository
-        .watchGroupDeposits(groupId: normalized)
+        .watchMonthDeposits(groupId: normalized, monthKey: monthKey)
         .listen(
           (items) {
-            if (_boundDepositsGroupId != normalized) return;
+            if (_boundDepositsGroupId != normalized ||
+                _boundDepositsMonthKey != monthKey) {
+              return;
+            }
             payments.assignAll(
               items.where((p) => p.groupId == null || p.groupId == normalized),
             );
@@ -267,7 +307,10 @@ class MessViewModel extends GetxController {
             depositsError.value = null;
           },
           onError: (Object error) {
-            if (_boundDepositsGroupId != normalized) return;
+            if (_boundDepositsGroupId != normalized ||
+                _boundDepositsMonthKey != monthKey) {
+              return;
+            }
             isDepositsLoading.value = false;
             depositsError.value = 'Unable to sync deposits from Firestore.';
           },
@@ -276,13 +319,16 @@ class MessViewModel extends GetxController {
 
   void bindExpensesToGroup(String? groupId) {
     final normalized = groupId?.trim();
+    final monthKey = selectedMonth.value.trim();
     if (normalized == null ||
         normalized.isEmpty ||
+        monthKey.isEmpty ||
         !_expenseRepository.isAvailable) {
       final wasBound = _boundExpensesGroupId != null;
       _expensesSubscription?.cancel();
       _expensesSubscription = null;
       _boundExpensesGroupId = null;
+      _boundExpensesMonthKey = null;
       isExpensesLoading.value = false;
       expensesError.value = null;
       if (wasBound) {
@@ -291,21 +337,27 @@ class MessViewModel extends GetxController {
       return;
     }
 
-    if (_boundExpensesGroupId == normalized && _expensesSubscription != null) {
+    if (_boundExpensesGroupId == normalized &&
+        _boundExpensesMonthKey == monthKey &&
+        _expensesSubscription != null) {
       return;
     }
 
     _expensesSubscription?.cancel();
     _boundExpensesGroupId = normalized;
+    _boundExpensesMonthKey = monthKey;
     expenses.clear();
     isExpensesLoading.value = true;
     expensesError.value = null;
 
     _expensesSubscription = _expenseRepository
-        .watchGroupExpenses(groupId: normalized)
+        .watchMonthExpenses(groupId: normalized, monthKey: monthKey)
         .listen(
           (items) {
-            if (_boundExpensesGroupId != normalized) return;
+            if (_boundExpensesGroupId != normalized ||
+                _boundExpensesMonthKey != monthKey) {
+              return;
+            }
             expenses.assignAll(
               items.where((e) => e.groupId == null || e.groupId == normalized),
             );
@@ -313,7 +365,10 @@ class MessViewModel extends GetxController {
             expensesError.value = null;
           },
           onError: (Object error) {
-            if (_boundExpensesGroupId != normalized) return;
+            if (_boundExpensesGroupId != normalized ||
+                _boundExpensesMonthKey != monthKey) {
+              return;
+            }
             isExpensesLoading.value = false;
             expensesError.value = 'Unable to sync expenses from Firestore.';
           },
@@ -664,6 +719,7 @@ class MessViewModel extends GetxController {
     _expensesSubscription?.cancel();
     _activeGroupWorker?.dispose();
     _activeGroupSettingsWorker?.dispose();
+    _selectedMonthWorker?.dispose();
     super.onClose();
   }
 

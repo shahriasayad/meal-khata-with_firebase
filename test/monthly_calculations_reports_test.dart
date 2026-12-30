@@ -270,11 +270,15 @@ void main() {
       );
     }
 
-    // Verify exact parity for 2026-11
+    // Verify exact parity for 2026-11 after switching month
+    fsVm.setMonth('2026-11');
+    await Future<void>.delayed(Duration.zero);
     expect(fsVm.totalMealsForMonth('2026-11'), closeTo(hiveNovMeals, 1e-9));
     expect(fsVm.mealRateForMonth('2026-11'), closeTo(hiveNovRate, 1e-9));
 
-    // Verify MealHistoryReportData parity
+    // Switch back to 2026-12 and verify MealHistoryReportData parity
+    fsVm.setMonth('2026-12');
+    await Future<void>.delayed(Duration.zero);
     final fsReportCtrl = Get.put(MealHistoryReportController());
     fsReportCtrl.selectedMonth.value = '2026-12';
     final fsReport = fsReportCtrl.reportData.value!;
