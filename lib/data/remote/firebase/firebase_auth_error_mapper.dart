@@ -89,7 +89,7 @@ class FirebaseAuthErrorMapper {
       case 'network-request-failed':
         return 'Network error. Please check your internet connection and try again.';
       case 'permission-denied':
-        return 'Permission denied while accessing your profile.';
+        return 'Access denied. Please check your permissions and try again.';
       default:
         return 'Unable to complete the request. Please try again.';
     }

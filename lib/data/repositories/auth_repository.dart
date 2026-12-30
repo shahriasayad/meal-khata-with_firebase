@@ -93,6 +93,9 @@ class AuthRepository {
     } catch (error) {
       if (createdUser != null) {
         try {
+          await createdUser.delete();
+        } catch (_) {}
+        try {
           await _firebaseService.auth.signOut();
         } catch (_) {}
       }

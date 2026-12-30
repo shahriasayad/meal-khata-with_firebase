@@ -69,20 +69,20 @@ class MemberOnboardingScreen extends StatelessWidget {
                       const AuthBrandHeader(
                         title: 'Join a Mess Group',
                         subtitle:
-                            'Enter a valid 12-character invitation code from your Mess Manager to join your group.',
+                            'Enter a valid 4-digit invitation code from your Mess Manager to join your group.',
                         icon: Icons.vpn_key_outlined,
                       ),
                       const SizedBox(height: 24),
                       TextFormField(
                         controller: controller.codeController,
-                        textCapitalization: TextCapitalization.characters,
+                        keyboardType: TextInputType.number,
                         autocorrect: false,
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => controller.redeemCode(),
                         validator: controller.validateInvitationCode,
                         decoration: const InputDecoration(
                           labelText: 'Invitation Code',
-                          hintText: 'XXXX-XXXX-XXXX',
+                          hintText: '4-digit code (e.g. 1234)',
                           prefixIcon: Icon(Icons.key_outlined),
                         ),
                       ),

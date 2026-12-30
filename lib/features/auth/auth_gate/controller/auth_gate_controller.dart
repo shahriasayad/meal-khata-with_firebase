@@ -12,7 +12,9 @@ class AuthGateController extends GetxController {
       ? Get.find<AuthGateController>()
       : Get.put(AuthGateController());
 
-  bool get isInitializing => _authViewModel.isInitializing.value;
+  bool get isInitializing =>
+      _authViewModel.isInitializing.value ||
+      _authViewModel.isResolvingSession.value;
   bool get isAuthenticated => _authViewModel.isAuthenticated;
   bool get canEnterProtectedApp => _authViewModel.canEnterProtectedApp;
 }

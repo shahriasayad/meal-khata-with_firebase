@@ -10,6 +10,7 @@ import '../../../data/local/hive/hive_constants.dart';
 import '../../../data/models/mess_models.dart';
 import '../../../data/repositories/deposit_repository.dart';
 import '../../../data/repositories/expense_repository.dart';
+import '../../../data/repositories/group_member_repository.dart';
 import '../../../data/repositories/meal_repository.dart';
 import '../../../data/repositories/mess_repository.dart';
 import '../../auth/view_models/auth_view_model.dart';
@@ -18,15 +19,19 @@ import '../meal_history_report/models/meal_history_report_data.dart';
 class MessViewModel extends GetxController {
   MessViewModel({
     MessRepository? repository,
+    GroupMemberRepository? groupMemberRepository,
     MealRepository? mealRepository,
     DepositRepository? depositRepository,
     ExpenseRepository? expenseRepository,
   }) : _repository = repository ?? MessRepository(),
+       _groupMemberRepository =
+           groupMemberRepository ?? GroupMemberRepository(),
        _mealRepository = mealRepository ?? MealRepository(),
        _depositRepository = depositRepository ?? DepositRepository(),
        _expenseRepository = expenseRepository ?? ExpenseRepository();
 
   final MessRepository _repository;
+  final GroupMemberRepository _groupMemberRepository;
   final MealRepository _mealRepository;
   final DepositRepository _depositRepository;
   final ExpenseRepository _expenseRepository;
@@ -42,6 +47,8 @@ class MessViewModel extends GetxController {
   final selectedMonth = ''.obs;
   final currentTabIndex = 0.obs;
 
+  final isMembersLoading = false.obs;
+  final membersError = RxnString();
   final isMealsLoading = false.obs;
   final mealsError = RxnString();
   final isDepositsLoading = false.obs;
@@ -49,13 +56,19 @@ class MessViewModel extends GetxController {
   final isExpensesLoading = false.obs;
   final expensesError = RxnString();
 
+  StreamSubscription<List<Member>>? _membersSubscription;
   StreamSubscription<List<MealEntry>>? _mealsSubscription;
   StreamSubscription<List<Payment>>? _depositsSubscription;
   StreamSubscription<List<Expense>>? _expensesSubscription;
   Worker? _activeGroupWorker;
+  Worker? _activeGroupSettingsWorker;
+  String? _boundMembersGroupId;
   String? _boundMealsGroupId;
   String? _boundDepositsGroupId;
   String? _boundExpensesGroupId;
+
+  bool get isUsingFirestoreMembers =>
+      _boundMembersGroupId != null && _groupMemberRepository.isAvailable;
 
   bool get isUsingFirestoreMeals =>
       _boundMealsGroupId != null && _mealRepository.isAvailable;
@@ -76,14 +89,19 @@ class MessViewModel extends GetxController {
       isUsingFirestoreExpenses ? 'Firestore' : 'Hive backup';
 
   bool get isFinancialSyncLoading =>
+      isMembersLoading.value ||
       isMealsLoading.value ||
       isDepositsLoading.value ||
       isExpensesLoading.value;
 
   String? get financialSyncError =>
-      mealsError.value ?? depositsError.value ?? expensesError.value;
+      membersError.value ??
+      mealsError.value ??
+      depositsError.value ??
+      expensesError.value;
 
   void retryAllFinancialSync() {
+    if (membersError.value != null) retryMembersSync();
     if (mealsError.value != null) retryMealSync();
     if (depositsError.value != null) retryDepositsSync();
     if (expensesError.value != null) retryExpensesSync();
@@ -100,15 +118,70 @@ class MessViewModel extends GetxController {
     if (!Get.isRegistered<AuthViewModel>()) return;
     final authVm = Get.find<AuthViewModel>();
     _bindAllGroupStreams(authVm.activeGroup.value?.id);
+    _syncGroupSettingsCategories(authVm.activeGroupSettings.value?.expenseCategories);
     _activeGroupWorker = ever(authVm.activeGroup, (group) {
       _bindAllGroupStreams(group?.id);
     });
+    _activeGroupSettingsWorker = ever(authVm.activeGroupSettings, (settings) {
+      _syncGroupSettingsCategories(settings?.expenseCategories);
+    });
+  }
+
+  void _syncGroupSettingsCategories(List<String>? groupCategories) {
+    if (groupCategories != null && groupCategories.isNotEmpty) {
+      categories.assignAll(groupCategories);
+    }
   }
 
   void _bindAllGroupStreams(String? groupId) {
+    bindMembersToGroup(groupId);
     bindMealsToGroup(groupId);
     bindDepositsToGroup(groupId);
     bindExpensesToGroup(groupId);
+  }
+
+  void bindMembersToGroup(String? groupId) {
+    final normalized = groupId?.trim();
+    if (normalized == null ||
+        normalized.isEmpty ||
+        !_groupMemberRepository.isAvailable) {
+      final wasBound = _boundMembersGroupId != null;
+      _membersSubscription?.cancel();
+      _membersSubscription = null;
+      _boundMembersGroupId = null;
+      isMembersLoading.value = false;
+      membersError.value = null;
+      if (wasBound) {
+        members.clear();
+      }
+      return;
+    }
+
+    if (_boundMembersGroupId == normalized && _membersSubscription != null) {
+      return;
+    }
+
+    _membersSubscription?.cancel();
+    _boundMembersGroupId = normalized;
+    members.clear();
+    isMembersLoading.value = true;
+    membersError.value = null;
+
+    _membersSubscription = _groupMemberRepository
+        .watchGroupMembers(groupId: normalized)
+        .listen(
+          (items) {
+            if (_boundMembersGroupId != normalized) return;
+            members.assignAll(items);
+            isMembersLoading.value = false;
+            membersError.value = null;
+          },
+          onError: (Object error) {
+            if (_boundMembersGroupId != normalized) return;
+            isMembersLoading.value = false;
+            membersError.value = 'Unable to sync members from Firestore.';
+          },
+        );
   }
 
   void bindMealsToGroup(String? groupId) {
@@ -123,7 +196,7 @@ class MessViewModel extends GetxController {
       isMealsLoading.value = false;
       mealsError.value = null;
       if (wasBound) {
-        mealEntries.assignAll(_repository.mealEntries);
+        mealEntries.clear();
       }
       return;
     }
@@ -134,6 +207,7 @@ class MessViewModel extends GetxController {
 
     _mealsSubscription?.cancel();
     _boundMealsGroupId = normalized;
+    mealEntries.clear();
     isMealsLoading.value = true;
     mealsError.value = null;
 
@@ -141,11 +215,15 @@ class MessViewModel extends GetxController {
         .watchGroupMeals(groupId: normalized)
         .listen(
           (entries) {
-            mealEntries.assignAll(entries);
+            if (_boundMealsGroupId != normalized) return;
+            mealEntries.assignAll(
+              entries.where((e) => e.groupId == null || e.groupId == normalized),
+            );
             isMealsLoading.value = false;
             mealsError.value = null;
           },
           onError: (Object error) {
+            if (_boundMealsGroupId != normalized) return;
             isMealsLoading.value = false;
             mealsError.value = 'Unable to sync meals from Firestore.';
           },
@@ -164,7 +242,7 @@ class MessViewModel extends GetxController {
       isDepositsLoading.value = false;
       depositsError.value = null;
       if (wasBound) {
-        payments.assignAll(_repository.payments);
+        payments.clear();
       }
       return;
     }
@@ -175,6 +253,7 @@ class MessViewModel extends GetxController {
 
     _depositsSubscription?.cancel();
     _boundDepositsGroupId = normalized;
+    payments.clear();
     isDepositsLoading.value = true;
     depositsError.value = null;
 
@@ -182,11 +261,15 @@ class MessViewModel extends GetxController {
         .watchGroupDeposits(groupId: normalized)
         .listen(
           (items) {
-            payments.assignAll(items);
+            if (_boundDepositsGroupId != normalized) return;
+            payments.assignAll(
+              items.where((p) => p.groupId == null || p.groupId == normalized),
+            );
             isDepositsLoading.value = false;
             depositsError.value = null;
           },
           onError: (Object error) {
+            if (_boundDepositsGroupId != normalized) return;
             isDepositsLoading.value = false;
             depositsError.value = 'Unable to sync deposits from Firestore.';
           },
@@ -205,7 +288,7 @@ class MessViewModel extends GetxController {
       isExpensesLoading.value = false;
       expensesError.value = null;
       if (wasBound) {
-        expenses.assignAll(_repository.expenses);
+        expenses.clear();
       }
       return;
     }
@@ -216,6 +299,7 @@ class MessViewModel extends GetxController {
 
     _expensesSubscription?.cancel();
     _boundExpensesGroupId = normalized;
+    expenses.clear();
     isExpensesLoading.value = true;
     expensesError.value = null;
 
@@ -223,15 +307,28 @@ class MessViewModel extends GetxController {
         .watchGroupExpenses(groupId: normalized)
         .listen(
           (items) {
-            expenses.assignAll(items);
+            if (_boundExpensesGroupId != normalized) return;
+            expenses.assignAll(
+              items.where((e) => e.groupId == null || e.groupId == normalized),
+            );
             isExpensesLoading.value = false;
             expensesError.value = null;
           },
           onError: (Object error) {
+            if (_boundExpensesGroupId != normalized) return;
             isExpensesLoading.value = false;
             expensesError.value = 'Unable to sync expenses from Firestore.';
           },
         );
+  }
+
+  void retryMembersSync() {
+    final groupId = _boundMembersGroupId;
+    if (groupId == null) return;
+    _membersSubscription?.cancel();
+    _membersSubscription = null;
+    _boundMembersGroupId = null;
+    bindMembersToGroup(groupId);
   }
 
   void retryMealSync() {
@@ -264,7 +361,9 @@ class MessViewModel extends GetxController {
   void reload() => _load();
 
   void _load() {
-    members.value = _repository.members;
+    if (!isUsingFirestoreMembers) {
+      members.value = _repository.members;
+    }
     if (!isUsingFirestoreMeals) {
       mealEntries.value = _repository.mealEntries;
     }
@@ -371,6 +470,22 @@ class MessViewModel extends GetxController {
   double get remainingBalance => totalPaid - totalExpenses;
 
   void addMember(String name) {
+    if (isUsingFirestoreMembers) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      unawaited(
+        _groupMemberRepository.addMember(
+          groupId: _boundMembersGroupId!,
+          managerUid: authVm?.currentUser.value?.uid ?? '',
+          isAuthorizedManager: authVm?.isManager ?? false,
+          name: name,
+          sortOrder: members.length,
+        ),
+      );
+      return;
+    }
+
     final member = Member(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       name: name.trim(),
@@ -380,6 +495,22 @@ class MessViewModel extends GetxController {
   }
 
   void updateMember(String id, String name) {
+    if (isUsingFirestoreMembers) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      unawaited(
+        _groupMemberRepository.updateMember(
+          groupId: _boundMembersGroupId!,
+          managerUid: authVm?.currentUser.value?.uid ?? '',
+          isAuthorizedManager: authVm?.isManager ?? false,
+          memberId: id,
+          name: name,
+        ),
+      );
+      return;
+    }
+
     final int index = members.indexWhere((m) => m.id == id);
     if (index == -1) return;
     members[index] = members[index].copyWith(name: name.trim());
@@ -388,6 +519,21 @@ class MessViewModel extends GetxController {
   }
 
   void deleteMember(String id) {
+    if (isUsingFirestoreMembers) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      unawaited(
+        _groupMemberRepository.deleteMember(
+          groupId: _boundMembersGroupId!,
+          managerUid: authVm?.currentUser.value?.uid ?? '',
+          isAuthorizedManager: authVm?.isManager ?? false,
+          memberId: id,
+        ),
+      );
+      return;
+    }
+
     members.removeWhere((m) => m.id == id);
     _repository.members = members.toList();
     if (!isUsingFirestoreDeposits) {
@@ -404,6 +550,20 @@ class MessViewModel extends GetxController {
     final list = members.toList();
     list.insert(newIndex, list.removeAt(oldIndex));
     members.value = list;
+    if (isUsingFirestoreMembers) {
+      final authVm = Get.isRegistered<AuthViewModel>()
+          ? Get.find<AuthViewModel>()
+          : null;
+      unawaited(
+        _groupMemberRepository.reorderMembers(
+          groupId: _boundMembersGroupId!,
+          managerUid: authVm?.currentUser.value?.uid ?? '',
+          isAuthorizedManager: authVm?.isManager ?? false,
+          orderedMemberIds: list.map((m) => m.id).toList(),
+        ),
+      );
+      return;
+    }
     _repository.members = list;
   }
 
@@ -502,10 +662,12 @@ class MessViewModel extends GetxController {
 
   @override
   void onClose() {
+    _membersSubscription?.cancel();
     _mealsSubscription?.cancel();
     _depositsSubscription?.cancel();
     _expensesSubscription?.cancel();
     _activeGroupWorker?.dispose();
+    _activeGroupSettingsWorker?.dispose();
     super.onClose();
   }
 

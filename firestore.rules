@@ -35,12 +35,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/invitations/$(invitationId);
     }
 
-    function isProvisionedManager() {
-      return isSignedIn()
-        && exists(userDocPath(request.auth.uid))
-        && get(userDocPath(request.auth.uid)).data.role == 'manager';
-    }
-
     function isActiveGroupMember(groupId) {
       return isSignedIn()
         && exists(memberDocPath(groupId, request.auth.uid))
@@ -65,11 +59,12 @@ service cloud.firestore {
     }
 
     function matchesOptionalInviteeEmail(invData) {
-      return invData.inviteeEmail == null
+      return !('inviteeEmail' in invData)
+        || invData.inviteeEmail == null
         || invData.inviteeEmail == ''
         || (
           request.auth.token.email != null
-          && invData.inviteeEmail == request.auth.token.email
+          && invData.inviteeEmail.lower() == request.auth.token.email.lower()
         );
     }
 
@@ -133,7 +128,7 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // Invitations Collection: invitations/{codeHash}
-    // Document ID is the 64-char SHA-256 hex digest of a 60-bit random code.
+    // Document ID is the 64-char SHA-256 hex digest of a 4-digit invite code.
     // Plaintext invitation codes are never stored in Firestore.
     // -------------------------------------------------------------------------
 
@@ -208,9 +203,10 @@ service cloud.firestore {
     match /groups/{groupId} {
       allow read: if isActiveGroupMember(groupId);
 
-      // Only an authorized Manager can create a group and must atomically write
-      // founder membership + initial general settings in the same batch.
-      allow create: if isProvisionedManager()
+      // Any signed-in user can create their own new Mess Group and must
+      // atomically write founder Manager membership + initial general settings.
+      // This never grants access to any other existing group.
+      allow create: if isSignedIn()
         && request.resource.data.id == groupId
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
@@ -254,8 +250,7 @@ service cloud.firestore {
           && request.resource.data.updatedBy == request.auth.uid
           && (
             (
-              isProvisionedManager()
-              && !exists(groupDocPath(groupId))
+              !exists(groupDocPath(groupId))
               && getAfter(groupDocPath(groupId)).data.managerUid == request.auth.uid
             )
             || isGroupManager(groupId)
@@ -276,10 +271,9 @@ service cloud.firestore {
         allow read: if isActiveGroupMember(groupId) || isOwner(memberUid);
 
         allow create: if isSignedIn() && (
-          // 1. Founder Manager creating initial membership atomically with group
+          // 1. Founder Manager creating initial membership atomically with new group
           (
             isOwner(memberUid)
-            && isProvisionedManager()
             && !exists(groupDocPath(groupId))
             && getAfter(groupDocPath(groupId)).data.managerUid == request.auth.uid
             && getAfter(groupDocPath(groupId)).data.createdBy == request.auth.uid
@@ -376,7 +370,6 @@ service cloud.firestore {
         allow update: if isGroupManager(groupId)
           && request.resource.data.id == resource.data.id
           && request.resource.data.groupId == resource.data.groupId
-          && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.userId is string
           && request.resource.data.userId.size() > 0
           && request.resource.data.monthKey is string
@@ -411,7 +404,6 @@ service cloud.firestore {
         allow update: if isGroupManager(groupId)
           && request.resource.data.id == resource.data.id
           && request.resource.data.groupId == resource.data.groupId
-          && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.date is string
           && request.resource.data.date.size() == 10
           && request.resource.data.monthKey is string

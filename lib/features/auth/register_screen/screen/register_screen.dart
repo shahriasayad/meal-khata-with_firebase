@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../data/models/membership_model.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/register_screen_controller.dart';
 
@@ -24,13 +25,43 @@ class RegisterScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const AuthBrandHeader(
-                      title: 'Join Meal Khata',
-                      subtitle:
-                          'Register with your details and group invitation code',
-                      icon: Icons.person_add_alt_1,
+                    Obx(
+                      () => AuthBrandHeader(
+                        title: controller.isManagerSelected
+                            ? 'Create Mess Group'
+                            : 'Join Meal Khata',
+                        subtitle: controller.isManagerSelected
+                            ? 'Register as Manager to create a new Mess Group'
+                            : 'Register as Member with your group invitation code',
+                        icon: controller.isManagerSelected
+                            ? Icons.admin_panel_settings_outlined
+                            : Icons.person_add_alt_1,
+                      ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                    Obx(
+                      () => SegmentedButton<MemberRole>(
+                        segments: const <ButtonSegment<MemberRole>>[
+                          ButtonSegment<MemberRole>(
+                            value: MemberRole.member,
+                            label: Text('Member'),
+                            icon: Icon(Icons.person_outline),
+                          ),
+                          ButtonSegment<MemberRole>(
+                            value: MemberRole.manager,
+                            label: Text('Manager'),
+                            icon: Icon(Icons.admin_panel_settings_outlined),
+                          ),
+                        ],
+                        selected: <MemberRole>{controller.selectedRole.value},
+                        onSelectionChanged: (selection) {
+                          if (selection.isNotEmpty) {
+                            controller.selectRole(selection.first);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     TextFormField(
                       controller: controller.nameController,
                       textCapitalization: TextCapitalization.words,
@@ -103,18 +134,35 @@ class RegisterScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
-                      controller: controller.invitationCodeController,
-                      textCapitalization: TextCapitalization.characters,
-                      autocorrect: false,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => controller.submitRegistration(),
-                      validator: controller.validateInvitationCode,
-                      decoration: const InputDecoration(
-                        labelText: 'Invitation Code',
-                        hintText: 'XXXX-XXXX-XXXX',
-                        prefixIcon: Icon(Icons.vpn_key_outlined),
-                      ),
+                    Obx(
+                      () => controller.isManagerSelected
+                          ? TextFormField(
+                              controller: controller.groupNameController,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) =>
+                                  controller.submitRegistration(),
+                              validator: controller.validateGroupName,
+                              decoration: const InputDecoration(
+                                labelText: 'Mess Group Name',
+                                hintText: 'e.g. North Mess',
+                                prefixIcon: Icon(Icons.groups_outlined),
+                              ),
+                            )
+                          : TextFormField(
+                              controller: controller.invitationCodeController,
+                              keyboardType: TextInputType.number,
+                              autocorrect: false,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) =>
+                                  controller.submitRegistration(),
+                              validator: controller.validateInvitationCode,
+                              decoration: const InputDecoration(
+                                labelText: 'Invitation Code',
+                                hintText: '4-digit code (e.g. 1234)',
+                                prefixIcon: Icon(Icons.vpn_key_outlined),
+                              ),
+                            ),
                     ),
                     const SizedBox(height: 22),
                     Obx(() {
@@ -125,9 +173,11 @@ class RegisterScreen extends StatelessWidget {
                           onPressed: loading
                               ? null
                               : controller.submitRegistration,
-                          child: const Text(
-                            'Create Account',
-                            style: TextStyle(
+                          child: Text(
+                            controller.isManagerSelected
+                                ? 'Create Manager Account'
+                                : 'Create Account',
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),

@@ -63,7 +63,7 @@ class AuthValidators {
       return 'Please enter a valid invitation code.';
     }
     if (!InvitationCodeSecurity.isValidFormat(trimmed)) {
-      return 'Enter a valid 12-character invitation code.';
+      return 'Enter a valid 4-digit invitation code.';
     }
     return null;
   }

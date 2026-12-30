@@ -71,7 +71,7 @@ class InvitationModel {
   const InvitationModel({
     required this.id,
     required this.codeHash,
-    this.codeHint = '••••-••••-••••',
+    this.codeHint = '••••',
     required this.groupId,
     this.groupName = '',
     required this.createdBy,
@@ -181,7 +181,7 @@ class InvitationModel {
       codeHash: resolvedHash,
       codeHint: _parseString(json['codeHint']).isNotEmpty
           ? _parseString(json['codeHint'])
-          : '••••-••••-••••',
+          : '••••',
       groupId: _parseString(json['groupId']),
       groupName: _parseString(json['groupName']),
       createdBy: resolvedCreator,

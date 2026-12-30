@@ -146,6 +146,12 @@ class FirestoreRoleDataSource implements RoleDataSource {
 
   @override
   Future<void> saveInvitation(InvitationModel invitation) async {
+    if (invitation.status.isRevoked) {
+      await _firebaseService.invitationDoc(invitation.id).update(<String, dynamic>{
+        FirebaseConstants.fieldStatus: invitation.status.value,
+      });
+      return;
+    }
     await _firebaseService.typedInvitationDoc(invitation.id).set(invitation);
   }
 
@@ -156,6 +162,7 @@ class FirestoreRoleDataSource implements RoleDataSource {
     required DateTime now,
   }) async {
     final invRef = _firebaseService.typedInvitationDoc(codeHash);
+    final rawInvRef = _firebaseService.invitationDoc(codeHash);
 
     return _firebaseService.runTransaction<MembershipModel>((
       transaction,
@@ -188,13 +195,6 @@ class FirestoreRoleDataSource implements RoleDataSource {
           ? MembershipStatus.pending
           : MembershipStatus.active;
 
-      final redeemedInvitation = validInvitation.copyWith(
-        status: InvitationStatus.redeemed,
-        redeemedByUid: redeemingUser.uid,
-        redeemedByName: redeemingUser.displayName,
-        redeemedAt: now,
-      );
-
       final membership = MembershipModel(
         id: redeemingUser.uid,
         groupId: validInvitation.groupId,
@@ -209,7 +209,12 @@ class FirestoreRoleDataSource implements RoleDataSource {
         updatedAt: now,
       );
 
-      transaction.set(invRef, redeemedInvitation);
+      transaction.update(rawInvRef, <String, dynamic>{
+        FirebaseConstants.fieldStatus: InvitationStatus.redeemed.value,
+        'redeemedByUid': redeemingUser.uid,
+        'redeemedByName': redeemingUser.displayName,
+        'redeemedAt': Timestamp.fromDate(now),
+      });
       transaction.set(memberRef, membership);
       transaction.update(
         _firebaseService.userDoc(redeemingUser.uid),
@@ -520,8 +525,25 @@ class RoleRepository {
     }
 
     final normalizedOptionalEmail = inviteeEmail?.trim().toLowerCase();
-    final plainTextCode = InvitationCodeSecurity.generateCode();
-    final codeHash = InvitationCodeSecurity.hashCodeValue(plainTextCode);
+    String? plainTextCode;
+    String? codeHash;
+    for (int attempt = 0; attempt < 15; attempt++) {
+      final candidate = InvitationCodeSecurity.generateCode();
+      final candidateHash = InvitationCodeSecurity.hashCodeValue(candidate);
+      final existing = await _dataSource.fetchInvitation(candidateHash);
+      if (existing == null) {
+        plainTextCode = candidate;
+        codeHash = candidateHash;
+        break;
+      }
+    }
+    if (plainTextCode == null || codeHash == null) {
+      throw const RoleAuthorizationException(
+        code: 'code-generation-failed',
+        message: 'Unable to generate a unique 4-digit code. Please try again.',
+      );
+    }
+
     final codeHint = InvitationCodeSecurity.buildCodeHint(plainTextCode);
     final now = DateTime.now();
 
@@ -605,7 +627,7 @@ class RoleRepository {
     if (!InvitationCodeSecurity.isValidFormat(rawCode)) {
       throw const RoleAuthorizationException(
         code: 'invalid-invitation',
-        message: 'Please enter a valid 12-character invitation code.',
+        message: 'Please enter a valid 4-digit invitation code.',
       );
     }
 

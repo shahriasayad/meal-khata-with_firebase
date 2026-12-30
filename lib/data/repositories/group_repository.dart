@@ -97,12 +97,11 @@ class FirestoreGroupDataSource implements GroupDataSource {
   ) async {
     final query = await _firebaseService.membershipsCollectionGroup
         .where(FirebaseConstants.fieldUserId, isEqualTo: userId)
-        .where(
-          FirebaseConstants.fieldStatus,
-          isEqualTo: MembershipStatus.active.value,
-        )
         .get();
-    return query.docs.map((doc) => doc.data()).toList();
+    return query.docs
+        .map((doc) => doc.data())
+        .where((membership) => membership.isActive)
+        .toList();
   }
 
   @override
@@ -134,7 +133,13 @@ class FirestoreGroupDataSource implements GroupDataSource {
 
   @override
   Future<void> saveGroup(GroupModel group) async {
-    await _firebaseService.typedGroupDoc(group.id).set(group);
+    await _firebaseService.groupDoc(group.id).update(<String, dynamic>{
+      'name': group.name,
+      'managerUid': group.managerUid,
+      'status': group.status.value,
+      'memberCount': group.memberCount,
+      FirebaseConstants.fieldUpdatedAt: Timestamp.fromDate(group.updatedAt),
+    });
   }
 
   @override
@@ -197,8 +202,10 @@ class GroupRepository {
     required String name,
     String currencySymbol = '৳',
     List<String>? expenseCategories,
+    bool allowFounderCreation = false,
   }) async {
-    if (creator.uid.trim().isEmpty || !creator.role.isManager) {
+    if (creator.uid.trim().isEmpty ||
+        (!allowFounderCreation && !creator.role.isManager)) {
       throw const RoleAuthorizationException(
         code: 'permission-denied',
         message: 'Only authorized Managers can create a group.',

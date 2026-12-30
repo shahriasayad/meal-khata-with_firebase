@@ -29,6 +29,7 @@ class AuthViewModel extends GetxController {
   final GroupRepository _groupRepository;
 
   final isInitializing = true.obs;
+  final isResolvingSession = false.obs;
   final currentUser = Rxn<AuthSessionUser>();
   final userProfile = Rxn<UserModel>();
   final activeMembership = Rxn<MembershipModel>();
@@ -38,6 +39,7 @@ class AuthViewModel extends GetxController {
 
   StreamSubscription<AuthSessionUser?>? _authSubscription;
   bool _isRegistering = false;
+  bool _isSigningIn = false;
 
   bool get isAuthenticated => currentUser.value != null;
 
@@ -128,22 +130,35 @@ class AuthViewModel extends GetxController {
 
     _authSubscription = _repository.authStateChanges().listen(
       (sessionUser) async {
-        if (_isRegistering && sessionUser != null) {
+        if ((_isRegistering || _isSigningIn) && sessionUser != null) {
           isInitializing.value = false;
           return;
         }
 
-        currentUser.value = sessionUser;
         if (sessionUser == null) {
           _clearSessionState();
+          isResolvingSession.value = false;
           isInitializing.value = false;
           return;
         }
 
-        await _loadProfileRoleAndGroupSilently(sessionUser);
-        isInitializing.value = false;
+        final needsResolution =
+            currentUser.value?.uid != sessionUser.uid ||
+            activeMembership.value == null;
+        if (needsResolution && !isInitializing.value) {
+          isResolvingSession.value = true;
+        }
+        currentUser.value = sessionUser;
+
+        try {
+          await _loadProfileRoleAndGroupSilently(sessionUser);
+        } finally {
+          isResolvingSession.value = false;
+          isInitializing.value = false;
+        }
       },
       onError: (_) {
+        isResolvingSession.value = false;
         isInitializing.value = false;
       },
     );
@@ -464,6 +479,64 @@ class AuthViewModel extends GetxController {
     }
   }
 
+  Future<GroupModel> registerAsManagerWithGroup({
+    required String name,
+    required String email,
+    required String password,
+    required String groupName,
+  }) async {
+    final trimmedGroup = groupName.trim();
+    if (trimmedGroup.length < 2) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-group-name',
+        message: 'Mess group name must be at least 2 characters.',
+      );
+    }
+
+    _isRegistering = true;
+    try {
+      final profile = await _repository.register(
+        name: name,
+        email: email,
+        password: password,
+      );
+
+      GroupCreationResult created;
+      try {
+        created = await _groupRepository.createGroup(
+          creator: profile,
+          name: trimmedGroup,
+          allowFounderCreation: true,
+        );
+      } catch (_) {
+        await _repository.rollbackNewlyCreatedUser();
+        _clearSessionState();
+        rethrow;
+      }
+
+      final updatedProfile = profile.copyWith(
+        activeGroupId: created.group.id,
+        groupIds: <String>[created.group.id],
+      );
+
+      _clearGroupState();
+      userProfile.value = updatedProfile;
+      userGroups.assignAll(<GroupModel>[created.group]);
+      activeGroup.value = created.group;
+      activeMembership.value = created.founderMembership;
+      activeGroupSettings.value = created.settings;
+      currentUser.value = AuthSessionUser(
+        uid: updatedProfile.uid,
+        email: updatedProfile.email,
+        displayName: updatedProfile.displayName,
+      );
+      isInitializing.value = false;
+      return created.group;
+    } finally {
+      _isRegistering = false;
+    }
+  }
+
   Future<MembershipModel> registerWithInvitation({
     required String name,
     required String email,
@@ -473,7 +546,7 @@ class AuthViewModel extends GetxController {
     if (!InvitationCodeSecurity.isValidFormat(invitationCode)) {
       throw const RoleAuthorizationException(
         code: 'invalid-invitation',
-        message: 'Please enter a valid 12-character invitation code.',
+        message: 'Please enter a valid 4-digit invitation code.',
       );
     }
 
@@ -503,6 +576,7 @@ class AuthViewModel extends GetxController {
       );
 
       _clearGroupState();
+      isResolvingSession.value = membership.isActive;
       userProfile.value = updatedProfile;
       activeMembership.value = membership;
       currentUser.value = AuthSessionUser(
@@ -512,13 +586,18 @@ class AuthViewModel extends GetxController {
       );
 
       if (membership.isActive) {
-        await _bindGroupContextForUser(updatedProfile);
+        try {
+          await _bindGroupContextForUser(updatedProfile);
+        } finally {
+          isResolvingSession.value = false;
+        }
       }
 
       isInitializing.value = false;
       return membership;
     } finally {
       _isRegistering = false;
+      isResolvingSession.value = false;
     }
   }
 
@@ -526,18 +605,27 @@ class AuthViewModel extends GetxController {
     required String email,
     required String password,
   }) async {
-    final profile = await _repository.signIn(
-      email: email,
-      password: password,
-    );
-    userProfile.value = profile;
-    currentUser.value = AuthSessionUser(
-      uid: profile.uid,
-      email: profile.email,
-      displayName: profile.displayName,
-    );
-    await _bindGroupContextForUser(profile);
-    return profile;
+    _isSigningIn = true;
+    isResolvingSession.value = true;
+    try {
+      final profile = await _repository.signIn(
+        email: email,
+        password: password,
+      );
+      _clearGroupState();
+      userProfile.value = profile;
+      currentUser.value = AuthSessionUser(
+        uid: profile.uid,
+        email: profile.email,
+        displayName: profile.displayName,
+      );
+      await _bindGroupContextForUser(profile);
+      isInitializing.value = false;
+      return profile;
+    } finally {
+      _isSigningIn = false;
+      isResolvingSession.value = false;
+    }
   }
 
   Future<void> sendPasswordResetEmail({required String email}) async {

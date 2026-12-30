@@ -324,24 +324,23 @@ void main() {
   });
 
   group('InvitationCodeSecurity & Cryptographic Hashing', () {
-    test('generates 12-char formatted codes with SHA-256 hash and masked hint', () {
+    test('generates 4-digit numeric codes with SHA-256 hash and masked hint', () {
       final codeA = InvitationCodeSecurity.generateCode();
-      final codeB = InvitationCodeSecurity.generateCode();
-
-      expect(codeA, isNot(codeB));
+      expect(codeA.length, 4);
+      expect(RegExp(r'^\d{4}$').hasMatch(codeA), isTrue);
       expect(InvitationCodeSecurity.isValidFormat(codeA), isTrue);
-      expect(
-        InvitationCodeSecurity.isValidFormat(codeA.replaceAll('-', '').toLowerCase()),
-        isTrue,
-      );
+      expect(InvitationCodeSecurity.isValidFormat(' $codeA '), isTrue);
       expect(InvitationCodeSecurity.isValidFormat('SHORT'), isFalse);
+      expect(InvitationCodeSecurity.isValidFormat('ABCD'), isFalse);
+      expect(InvitationCodeSecurity.isValidFormat('123'), isFalse);
+      expect(InvitationCodeSecurity.isValidFormat('12345'), isFalse);
 
       final hash = InvitationCodeSecurity.hashCodeValue(codeA);
       expect(hash.length, 64);
-      expect(hash, InvitationCodeSecurity.hashCodeValue(codeA.toLowerCase()));
+      expect(hash, InvitationCodeSecurity.hashCodeValue(' $codeA '));
 
       final hint = InvitationCodeSecurity.buildCodeHint(codeA);
-      expect(hint, contains('••••'));
+      expect(hint, '${codeA.substring(0, 2)}••');
       expect(hint, isNot(codeA));
     });
   });
@@ -640,6 +639,79 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Revoked'), findsOneWidget);
+    });
+
+    testWidgets('Manager creates account via Manager tab with Mess Group Name and enters Dashboard immediately', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final store = SerializedInvitationStore();
+      final groupRepo = GroupRepository(dataSource: store);
+      final roleRepo = RoleRepository(dataSource: store);
+      final authRepo = OnboardingAuthRepository();
+      addTearDown(authRepo.dispose);
+
+      final authVm = Get.put(
+        AuthViewModel(
+          repository: authRepo,
+          roleRepository: roleRepo,
+          groupRepository: groupRepo,
+        ),
+        permanent: true,
+      );
+
+      await tester.pumpWidget(_buildTestableMessApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(TextButton, 'Create Account'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Manager'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create Mess Group'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Full Name'),
+        'Rafi Manager',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email'),
+        'rafi@example.com',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'),
+        'secure123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Confirm Password'),
+        'secure123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Mess Group Name'),
+        'North Mess',
+      );
+
+      final createButton = find.widgetWithText(
+        ElevatedButton,
+        'Create Manager Account',
+      );
+      await tester.ensureVisible(createButton);
+      await tester.pumpAndSettle();
+      await tester.tap(createButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await EasyLoading.dismiss(animation: false);
+      await tester.pumpAndSettle();
+
+      expect(authVm.isAuthenticated, isTrue);
+      expect(authVm.isManager, isTrue);
+      expect(authVm.activeGroup.value?.name, 'North Mess');
+      expect(find.text('Dashboard'), findsWidgets);
     });
   });
 }

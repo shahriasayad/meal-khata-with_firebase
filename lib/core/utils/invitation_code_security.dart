@@ -4,17 +4,14 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 
 class InvitationCodeSecurity {
-  static const String _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  static const int codeLength = 12;
+  static const String _alphabet = '0123456789';
+  static const int codeLength = 4;
 
   static final Random _secureRandom = Random.secure();
 
   static String generateCode() {
     final buffer = StringBuffer();
     for (int i = 0; i < codeLength; i++) {
-      if (i > 0 && i % 4 == 0) {
-        buffer.write('-');
-      }
       final index = _secureRandom.nextInt(_alphabet.length);
       buffer.write(_alphabet[index]);
     }
@@ -24,7 +21,6 @@ class InvitationCodeSecurity {
   static String normalize(String rawCode) {
     return rawCode
         .trim()
-        .toUpperCase()
         .replaceAll('-', '')
         .replaceAll(' ', '');
   }
@@ -32,11 +28,9 @@ class InvitationCodeSecurity {
   static String formatForDisplay(String rawCode) {
     final normalized = normalize(rawCode);
     if (normalized.length != codeLength) {
-      return rawCode.trim().toUpperCase();
+      return rawCode.trim();
     }
-    return '${normalized.substring(0, 4)}-'
-        '${normalized.substring(4, 8)}-'
-        '${normalized.substring(8, 12)}';
+    return normalized;
   }
 
   static bool isValidFormat(String rawCode) {
@@ -61,9 +55,9 @@ class InvitationCodeSecurity {
   static String buildCodeHint(String rawCode) {
     final normalized = normalize(rawCode);
     if (normalized.length != codeLength) {
-      return '••••-••••-••••';
+      return '••••';
     }
-    return '${normalized.substring(0, 4)}-••••-${normalized.substring(8, 12)}';
+    return '${normalized.substring(0, 2)}••';
   }
 
   InvitationCodeSecurity._();

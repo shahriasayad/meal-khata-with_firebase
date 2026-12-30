@@ -552,7 +552,10 @@ void main() {
         generated.plainTextCode,
       );
 
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Create Account'));
+      final createButton = find.widgetWithText(ElevatedButton, 'Create Account');
+      await tester.ensureVisible(createButton);
+      await tester.pumpAndSettle();
+      await tester.tap(createButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Account created successfully.'), findsOneWidget);
