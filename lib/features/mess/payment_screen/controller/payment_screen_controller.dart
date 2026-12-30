@@ -4,11 +4,14 @@ import 'package:get/get.dart';
 
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
+import '../../../../core/widgets/khata_ledger.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
+
+enum DepositMemberFilter { all, due, advance }
 
 class PaymentScreenController extends GetxController {
   PaymentScreenController()
@@ -18,6 +21,7 @@ class PaymentScreenController extends GetxController {
   final MessViewModel _viewModel;
   final AuthViewModel _authViewModel;
   final isSaving = false.obs;
+  final memberFilter = DepositMemberFilter.all.obs;
 
   static PaymentScreenController get instance =>
       Get.isRegistered<PaymentScreenController>()
@@ -36,6 +40,43 @@ class PaymentScreenController extends GetxController {
   String get monthLabel => _viewModel.monthLabel;
   String get selectedMonth => _viewModel.selectedMonth.value;
   double netDue() => totalExpenses - totalPaid;
+
+  void prevMonth() => _viewModel.prevMonth();
+  void nextMonth() => _viewModel.nextMonth();
+
+  void setMemberFilter(DepositMemberFilter filter) {
+    memberFilter.value = filter;
+  }
+
+  int get dueCount => members
+      .where(
+        (m) =>
+            KhataBalanceStatus.fromBalance(balance(m.id)) ==
+            KhataBalanceStatus.due,
+      )
+      .length;
+
+  int get advanceCount => members
+      .where(
+        (m) =>
+            KhataBalanceStatus.fromBalance(balance(m.id)) ==
+            KhataBalanceStatus.advance,
+      )
+      .length;
+
+  List<Member> get filteredMembers {
+    final filter = memberFilter.value;
+    final list = members;
+    if (filter == DepositMemberFilter.all) return list;
+    return list.where((m) {
+      final status = KhataBalanceStatus.fromBalance(balance(m.id));
+      return switch (filter) {
+        DepositMemberFilter.all => true,
+        DepositMemberFilter.due => status == KhataBalanceStatus.due,
+        DepositMemberFilter.advance => status == KhataBalanceStatus.advance,
+      };
+    }).toList();
+  }
 
   double grossCost(String memberId) => _viewModel.memberGrossCost(memberId);
   double paid(String memberId) => _viewModel.memberPaid(memberId);

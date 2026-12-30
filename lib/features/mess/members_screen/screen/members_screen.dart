@@ -15,6 +15,7 @@ class MembersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = MembersScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
       appBar: AppBar(
@@ -25,7 +26,7 @@ class MembersScreen extends StatelessWidget {
             return KhataIconButton(
               icon: Icons.vpn_key_outlined,
               tooltip: 'Invitations & Approvals',
-              color: context.khata.primaryInk,
+              color: khata.primaryInk,
               onPressed: controller.openInvitations,
             );
           }),
@@ -39,6 +40,36 @@ class MembersScreen extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (memberList.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    KhataSpace.sm,
+                    gutter,
+                    KhataSpace.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      KhataBadge(
+                        label: '${memberList.length} active',
+                        tone: KhataBadgeTone.primary,
+                      ),
+                      if (canManage) ...[
+                        const SizedBox(width: KhataSpace.sm),
+                        Expanded(
+                          child: Text(
+                            'Drag handle to set roster order',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.khataText.bodySmall?.copyWith(
+                              color: khata.mutedForeground,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               Expanded(
                 child: memberList.isEmpty
                     ? const KhataEmptyState(
@@ -51,16 +82,34 @@ class MembersScreen extends StatelessWidget {
                     ? ReorderableListView.builder(
                         padding: EdgeInsets.fromLTRB(
                           gutter,
-                          KhataSpace.sm,
+                          KhataSpace.xs,
                           gutter,
                           KhataSpace.xl,
                         ),
                         buildDefaultDragHandles: false,
                         itemCount: memberList.length,
-                        itemBuilder: (_, int index) => Padding(
+                        itemBuilder: (_, int index) => Container(
                           key: ValueKey(memberList[index].id),
-                          padding: const EdgeInsets.only(bottom: KhataSpace.sm),
-                          child: _MemberListCard(
+                          decoration: BoxDecoration(
+                            color: khata.card,
+                            border: Border(
+                              top: index == 0
+                                  ? BorderSide(color: khata.border)
+                                  : BorderSide.none,
+                              left: BorderSide(color: khata.border),
+                              right: BorderSide(color: khata.border),
+                              bottom: BorderSide(color: khata.border),
+                            ),
+                            borderRadius: BorderRadius.vertical(
+                              top: index == 0
+                                  ? const Radius.circular(KhataRadius.card)
+                                  : Radius.zero,
+                              bottom: index == memberList.length - 1
+                                  ? const Radius.circular(KhataRadius.card)
+                                  : Radius.zero,
+                            ),
+                          ),
+                          child: _MemberRosterRow(
                             member: memberList[index],
                             index: index,
                             canManage: true,
@@ -78,22 +127,27 @@ class MembersScreen extends StatelessWidget {
                         ),
                         onReorderItem: controller.reorderMembers,
                       )
-                    : ListView.separated(
+                    : ListView(
                         padding: EdgeInsets.fromLTRB(
                           gutter,
-                          KhataSpace.sm,
+                          KhataSpace.xs,
                           gutter,
                           KhataSpace.xl,
                         ),
-                        itemCount: memberList.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: KhataSpace.sm),
-                        itemBuilder: (_, int index) => _MemberListCard(
-                          key: ValueKey(memberList[index].id),
-                          member: memberList[index],
-                          index: index,
-                          canManage: false,
-                        ),
+                        children: [
+                          KhataLedgerSheet(
+                            dividerIndent: 64,
+                            children: [
+                              for (int i = 0; i < memberList.length; i++)
+                                _MemberRosterRow(
+                                  key: ValueKey(memberList[i].id),
+                                  member: memberList[i],
+                                  index: i,
+                                  canManage: false,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
               ),
               if (canManage)
@@ -142,14 +196,14 @@ class MembersScreen extends StatelessWidget {
   }
 }
 
-class _MemberListCard extends StatelessWidget {
+class _MemberRosterRow extends StatelessWidget {
   final Member member;
   final int index;
   final bool canManage;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
-  const _MemberListCard({
+  const _MemberRosterRow({
     super.key,
     required this.member,
     required this.index,
@@ -163,14 +217,14 @@ class _MemberListCard extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
 
-    return KhataCard(
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: KhataSpace.md,
         vertical: KhataSpace.sm,
       ),
       child: Row(
         children: [
-          if (canManage) ...[
+          if (canManage)
             ReorderableDragStartListener(
               index: index,
               child: Padding(
@@ -182,8 +236,18 @@ class _MemberListCard extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-          KhataAvatar(name: member.name, radius: 19),
+          SizedBox(
+            width: 22,
+            child: Text(
+              '${index + 1}',
+              style: context.khataAmountStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: khata.mutedForeground,
+              ),
+            ),
+          ),
+          KhataAvatar(name: member.name, radius: 18),
           const SizedBox(width: KhataSpace.md),
           Expanded(
             child: Text(

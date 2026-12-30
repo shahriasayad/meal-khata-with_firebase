@@ -53,8 +53,11 @@ class MealHistorySpreadsheet extends StatelessWidget {
         KhataSpace.xxl,
       ),
       children: [
+        MealHistorySummaryCard(summary: reportData.summary),
+        const SizedBox(height: KhataSpace.md),
         KhataCard(
           padding: EdgeInsets.zero,
+          elevated: false,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -64,12 +67,14 @@ class MealHistorySpreadsheet extends StatelessWidget {
                 child: Column(
                   children: [
                     Container(
-                      color: khata.primary,
+                      color: khata.masthead,
                       child: const _HeaderCell(label: 'Date', width: 118),
                     ),
-                    for (int index = 0;
-                        index < reportData.rows.length;
-                        index++)
+                    for (
+                      int index = 0;
+                      index < reportData.rows.length;
+                      index++
+                    )
                       Container(
                         color: index.isEven ? khata.card : khata.muted,
                         child: _BodyCell(
@@ -93,9 +98,11 @@ class MealHistorySpreadsheet extends StatelessWidget {
                           members: reportData.members,
                           memberCellWidth: memberCellWidth,
                         ),
-                        for (int index = 0;
-                            index < reportData.rows.length;
-                            index++)
+                        for (
+                          int index = 0;
+                          index < reportData.rows.length;
+                          index++
+                        )
                           _ScrollableDataRow(
                             row: reportData.rows[index],
                             members: reportData.members,
@@ -110,13 +117,12 @@ class MealHistorySpreadsheet extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: KhataSpace.md),
-        MealHistorySummaryCard(summary: reportData.summary),
       ],
     );
   }
 }
 
+/// Compact 2x2 inline KPI strip placed above the spreadsheet matrix.
 class MealHistorySummaryCard extends StatelessWidget {
   final MealHistoryReportSummary summary;
 
@@ -129,33 +135,94 @@ class MealHistorySummaryCard extends StatelessWidget {
     return KhataCard(
       color: khata.muted,
       elevated: false,
-      padding: const EdgeInsets.all(KhataSpace.lg),
+      padding: const EdgeInsets.all(KhataSpace.md),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const KhataSectionHeader(title: 'Monthly Summary'),
-          const SizedBox(height: KhataSpace.md),
-          _SummaryLine(
-            label: 'Total meals',
-            value: summary.totalMeals.toStringAsFixed(2),
+          Row(
+            children: [
+              Expanded(
+                child: _MatrixKpi(
+                  label: 'Total Meals',
+                  value: summary.totalMeals.toStringAsFixed(2),
+                  valueColor: khata.meal,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 28,
+                color: khata.border,
+                margin: const EdgeInsets.symmetric(horizontal: KhataSpace.md),
+              ),
+              Expanded(
+                child: _MatrixKpi(
+                  label: 'Meal Cost',
+                  value: '৳${summary.totalMealCost.toStringAsFixed(2)}',
+                  valueColor: khata.expense,
+                ),
+              ),
+            ],
           ),
-          Divider(color: khata.border, height: 18),
-          _SummaryLine(
-            label: 'Total meal cost',
-            value: '৳${summary.totalMealCost.toStringAsFixed(2)}',
-          ),
-          Divider(color: khata.border, height: 18),
-          _SummaryLine(
-            label: 'Average meal rate',
-            value: '৳${summary.averageMealRate.toStringAsFixed(4)}',
-          ),
-          Divider(color: khata.border, height: 18),
-          _SummaryLine(
-            label: 'Total active days',
-            value: summary.totalActiveDays.toString(),
+          Divider(color: khata.border, height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _MatrixKpi(
+                  label: 'Avg. Meal Rate',
+                  value: '৳${summary.averageMealRate.toStringAsFixed(4)}',
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 28,
+                color: khata.border,
+                margin: const EdgeInsets.symmetric(horizontal: KhataSpace.md),
+              ),
+              Expanded(
+                child: _MatrixKpi(
+                  label: 'Active Days',
+                  value: summary.totalActiveDays.toString(),
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _MatrixKpi extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _MatrixKpi({required this.label, required this.value, this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: context.khataText.labelSmall?.copyWith(
+            color: khata.mutedForeground,
+            letterSpacing: 0,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.khataAmountStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: valueColor ?? khata.foreground,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -172,7 +239,7 @@ class _ScrollableHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: context.khata.primary,
+      color: context.khata.masthead,
       child: Row(
         children: [
           ...members.map(
@@ -242,8 +309,8 @@ class _HeaderCell extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
         border: Border(
-          right: BorderSide(color: khata.onPrimary.withValues(alpha: 0.2)),
-          bottom: BorderSide(color: khata.onPrimary.withValues(alpha: 0.2)),
+          right: BorderSide(color: khata.mastheadBorder),
+          bottom: BorderSide(color: khata.mastheadBorder),
         ),
       ),
       child: Text(
@@ -252,7 +319,7 @@ class _HeaderCell extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
         style: context.khataText.labelMedium?.copyWith(
-          color: khata.onPrimary,
+          color: khata.mastheadForeground,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -295,38 +362,6 @@ class _BodyCell extends StatelessWidget {
           color: khata.foreground,
         ),
       ),
-    );
-  }
-}
-
-class _SummaryLine extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _SummaryLine({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final khata = context.khata;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: context.khataText.bodySmall?.copyWith(
-              color: khata.mutedForeground,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: context.khataAmountStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: khata.foreground,
-          ),
-        ),
-      ],
     );
   }
 }

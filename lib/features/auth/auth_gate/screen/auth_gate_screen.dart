@@ -42,6 +42,7 @@ class _AuthLoadingScreen extends StatelessWidget {
     final textTheme = context.khataText;
 
     return Scaffold(
+      backgroundColor: khata.masthead,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -51,27 +52,32 @@ class _AuthLoadingScreen extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: khata.primary,
-                  borderRadius: BorderRadius.circular(KhataRadius.card),
-                  boxShadow: khata.cardShadow,
+                  color: khata.mastheadSurface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: khata.mastheadBorder),
                 ),
                 child: ExcludeSemantics(
                   child: Icon(
-                    Icons.menu_book_outlined,
-                    color: khata.onPrimary,
+                    Icons.menu_book_rounded,
+                    color: khata.mastheadForeground,
                     size: 32,
                   ),
                 ),
               ),
               const SizedBox(height: KhataSpace.lg),
-              Text('Meal Khata', style: textTheme.headlineSmall),
+              Text(
+                'Meal Khata',
+                style: textTheme.headlineSmall?.copyWith(
+                  color: khata.mastheadForeground,
+                ),
+              ),
               const SizedBox(height: KhataSpace.xl),
               SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: khata.primaryInk,
+                  color: khata.mastheadForeground,
                 ),
               ),
             ],

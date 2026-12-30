@@ -57,10 +57,10 @@ class AppTheme {
     final TextTheme textTheme = TextTheme(
       displaySmall: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
-        height: 1.1,
-        letterSpacing: -0.6,
+        fontSize: 34,
+        fontWeight: FontWeight.w800,
+        height: 1.08,
+        letterSpacing: -0.9,
         color: tokens.foreground,
       ),
       headlineMedium: TextStyle(
@@ -68,7 +68,7 @@ class AppTheme {
         fontSize: 28,
         fontWeight: FontWeight.w800,
         height: 1.15,
-        letterSpacing: -0.5,
+        letterSpacing: -0.6,
         color: tokens.foreground,
       ),
       headlineSmall: TextStyle(
@@ -76,7 +76,7 @@ class AppTheme {
         fontSize: 22,
         fontWeight: FontWeight.w800,
         height: 1.2,
-        letterSpacing: -0.3,
+        letterSpacing: -0.35,
         color: tokens.foreground,
       ),
       titleLarge: TextStyle(
@@ -84,14 +84,15 @@ class AppTheme {
         fontSize: 18,
         fontWeight: FontWeight.w700,
         height: 1.25,
-        letterSpacing: -0.2,
+        letterSpacing: -0.25,
         color: tokens.foreground,
       ),
       titleMedium: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 16,
+        fontSize: 15.5,
         fontWeight: FontWeight.w600,
         height: 1.3,
+        letterSpacing: -0.1,
         color: tokens.foreground,
       ),
       titleSmall: TextStyle(
@@ -124,7 +125,7 @@ class AppTheme {
       ),
       labelLarge: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 15,
+        fontSize: 14.5,
         fontWeight: FontWeight.w600,
         height: 1.2,
         color: tokens.foreground,
@@ -134,6 +135,7 @@ class AppTheme {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         height: 1.2,
+        letterSpacing: 0.1,
         color: tokens.mutedForeground,
       ),
       labelSmall: TextStyle(
@@ -141,7 +143,7 @@ class AppTheme {
         fontSize: 11,
         fontWeight: FontWeight.w600,
         height: 1.2,
-        letterSpacing: 0.2,
+        letterSpacing: 0.35,
         color: tokens.mutedForeground,
       ),
     );
@@ -177,13 +179,14 @@ class AppTheme {
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontSize: 20,
           fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
         ),
         iconTheme: IconThemeData(color: tokens.foreground, size: 22),
       ),
       cardTheme: CardThemeData(
         color: tokens.card,
         surfaceTintColor: Colors.transparent,
-        elevation: isDark ? 0 : 0.8,
+        elevation: 0,
         shadowColor: tokens.shadow,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
@@ -209,10 +212,10 @@ class AppTheme {
         ),
         floatingLabelStyle: textTheme.bodySmall?.copyWith(
           color: tokens.primaryInk,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
         hintStyle: textTheme.bodyMedium?.copyWith(
-          color: tokens.mutedForeground.withValues(alpha: 0.8),
+          color: tokens.mutedForeground.withValues(alpha: 0.75),
         ),
         helperStyle: textTheme.bodySmall,
         errorStyle: textTheme.bodySmall?.copyWith(
@@ -231,7 +234,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: controlRadius,
-          borderSide: BorderSide(color: tokens.primaryInk, width: 2),
+          borderSide: BorderSide(color: tokens.primaryInk, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: controlRadius,
@@ -279,7 +282,7 @@ class AppTheme {
           disabledForegroundColor: tokens.mutedForeground,
           minimumSize: const Size(KhataSpace.minTouchTarget, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          side: BorderSide(color: tokens.border, width: 1.2),
+          side: BorderSide(color: tokens.border, width: 1.1),
           shape: RoundedRectangleBorder(borderRadius: controlRadius),
           textStyle: textTheme.labelLarge,
         ),
@@ -337,8 +340,23 @@ class AppTheme {
           minimumSize: WidgetStateProperty.all(const Size(0, 44)),
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: tokens.card,
+        selectedColor: tokens.primarySoft,
+        disabledColor: tokens.muted,
+        labelStyle: textTheme.labelMedium?.copyWith(color: tokens.foreground),
+        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+          color: tokens.primaryInk,
+          fontWeight: FontWeight.w700,
+        ),
+        side: BorderSide(color: tokens.border),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KhataRadius.pill),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 68,
+        height: 66,
         backgroundColor: tokens.card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -350,22 +368,39 @@ class AppTheme {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: selected ? tokens.primaryInk : tokens.mutedForeground,
-            size: 24,
+            size: 23,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return textTheme.labelMedium?.copyWith(
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? tokens.primaryInk : tokens.mutedForeground,
           );
         }),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: tokens.card,
+        indicatorColor: tokens.primarySoft,
+        selectedIconTheme: IconThemeData(color: tokens.primaryInk, size: 23),
+        unselectedIconTheme: IconThemeData(
+          color: tokens.mutedForeground,
+          size: 22,
+        ),
+        selectedLabelTextStyle: textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: tokens.primaryInk,
+        ),
+        unselectedLabelTextStyle: textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w500,
+          color: tokens.mutedForeground,
+        ),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: tokens.card,
         surfaceTintColor: Colors.transparent,
-        elevation: isDark ? 0 : 6,
+        elevation: isDark ? 0 : 8,
         shape: RoundedRectangleBorder(
           borderRadius: sheetRadius,
           side: BorderSide(color: tokens.border, width: 1),
@@ -378,7 +413,7 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: tokens.card,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.65 : 0.45),
+        modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.7 : 0.45),
         showDragHandle: true,
         dragHandleColor: tokens.border,
         shape: RoundedRectangleBorder(
@@ -407,9 +442,9 @@ class AppTheme {
         trackOutlineColor: WidgetStateProperty.all(tokens.border),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? tokens.card : AppColors.backgroundDark,
+        backgroundColor: isDark ? tokens.card : AppColors.mastheadLight,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.foregroundDark,
+          color: AppColors.mastheadForegroundLight,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: controlRadius),

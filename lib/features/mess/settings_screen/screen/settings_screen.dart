@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-import '../../../../core/utils/app_easy_loading.dart';
-
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/group_model.dart';
 import '../controller/settings_screen_controller.dart';
@@ -43,15 +42,22 @@ class SettingsScreen extends StatelessWidget {
               KhataSpace.xxl,
             ),
             children: [
-              _SettingsSectionCard(
-                title: 'Account',
-                subtitle: 'Signed in with Firebase Authentication.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+              // Account Profile Banner
+              const KhataSectionHeader(eyebrow: 'Profile', title: 'Account'),
+              const SizedBox(height: KhataSpace.md),
+              KhataLedgerSheet(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(KhataSpace.lg),
+                    child: Row(
                       children: [
-                        KhataAvatar(name: displayName, radius: 22),
+                        KhataAvatar(
+                          name: displayName,
+                          radius: 22,
+                          tone: isManager
+                              ? KhataBadgeTone.primary
+                              : KhataBadgeTone.neutral,
+                        ),
                         const SizedBox(width: KhataSpace.md),
                         Expanded(
                           child: Column(
@@ -86,8 +92,10 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: KhataSpace.lg),
-                    KhataButton.secondary(
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(KhataSpace.lg),
+                    child: KhataButton.secondary(
                       label: 'Sign Out',
                       icon: Icons.logout_outlined,
                       fullWidth: true,
@@ -95,166 +103,192 @@ class SettingsScreen extends StatelessWidget {
                           ? null
                           : () => _showSignOutConfirm(context, controller),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: KhataSpace.xl),
+
+              // Mess Group Section
+              const KhataSectionHeader(
+                eyebrow: 'Cloud Workspace',
+                title: 'Mess Group',
               ),
               const SizedBox(height: KhataSpace.md),
-              _SettingsSectionCard(
-                title: 'Mess Group',
-                subtitle: activeGroup == null
-                    ? (canManageGroups
-                          ? 'Create your cloud mess group to manage members and settings.'
-                          : 'You are not assigned to an active mess group yet.')
-                    : 'Cloud group details and membership context.',
-                child: activeGroup == null
-                    ? (canManageGroups
-                          ? KhataButton.primary(
-                              label: 'Create Mess Group',
-                              icon: Icons.group_add_outlined,
-                              onPressed: busy
-                                  ? null
-                                  : () => _showCreateGroupDialog(
-                                      context,
-                                      controller,
+              KhataLedgerSheet(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(KhataSpace.lg),
+                    child: activeGroup == null
+                        ? (canManageGroups
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'Create your cloud mess group to manage members and settings.',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: khata.mutedForeground,
+                                      ),
                                     ),
-                            )
-                          : Text(
-                              'Ask your Mess Manager to invite or approve your account.',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: khata.mutedForeground,
-                              ),
-                            ))
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (hasMultipleGroups) ...[
-                            DropdownButtonFormField<String>(
-                              initialValue: activeGroup.id,
-                              decoration: const InputDecoration(
-                                labelText: 'Active Group',
-                              ),
-                              items: groups
-                                  .map(
-                                    (group) => DropdownMenuItem<String>(
-                                      value: group.id,
-                                      child: Text(group.name),
+                                    const SizedBox(height: KhataSpace.lg),
+                                    KhataButton.primary(
+                                      label: 'Create Mess Group',
+                                      icon: Icons.group_add_outlined,
+                                      onPressed: busy
+                                          ? null
+                                          : () => _showCreateGroupDialog(
+                                              context,
+                                              controller,
+                                            ),
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: busy ? null : controller.switchGroup,
-                            ),
-                            const SizedBox(height: KhataSpace.md),
-                          ],
-                          Row(
+                                  ],
+                                )
+                              : Text(
+                                  'Ask your Mess Manager to invite or approve your account.',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: khata.mutedForeground,
+                                  ),
+                                ))
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  activeGroup.name,
-                                  style: textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                              if (hasMultipleGroups) ...[
+                                DropdownButtonFormField<String>(
+                                  initialValue: activeGroup.id,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Active Group',
                                   ),
+                                  items: groups
+                                      .map(
+                                        (group) => DropdownMenuItem<String>(
+                                          value: group.id,
+                                          child: Text(group.name),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: busy
+                                      ? null
+                                      : controller.switchGroup,
                                 ),
-                              ),
-                              const SizedBox(width: KhataSpace.sm),
-                              KhataBadge(
-                                label: activeGroup.status.label,
-                                tone: activeGroup.isActive
-                                    ? KhataBadgeTone.advance
-                                    : KhataBadgeTone.neutral,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: KhataSpace.xs),
-                          Text(
-                            'Members: ${activeGroup.memberCount} · Currency: ${groupSettings?.currencySymbol ?? '৳'}',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: khata.mutedForeground,
-                            ),
-                          ),
-                          if (groupSettings?.activeInviteCode != null &&
-                              groupSettings!.activeInviteCode!.isNotEmpty) ...[
-                            const SizedBox(height: KhataSpace.md),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: KhataSpace.md,
-                                vertical: KhataSpace.sm,
-                              ),
-                              decoration: BoxDecoration(
-                                color: khata.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: khata.primary.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Row(
+                                const SizedBox(height: KhataSpace.md),
+                              ],
+                              Row(
                                 children: [
-                                  Icon(
-                                    Icons.vpn_key_outlined,
-                                    size: 18,
-                                    color: khata.primary,
-                                  ),
-                                  const SizedBox(width: KhataSpace.sm),
                                   Expanded(
                                     child: Text(
-                                      'Invite Code: ${groupSettings.activeInviteCode}',
-                                      style: textTheme.labelLarge?.copyWith(
-                                        color: khata.primary,
+                                      activeGroup.name,
+                                      style: textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.0,
                                       ),
                                     ),
                                   ),
-                                  IconButton(
-                                    onPressed: () async {
-                                      await Clipboard.setData(
-                                        ClipboardData(
-                                          text: groupSettings.activeInviteCode!,
-                                        ),
-                                      );
-                                      await AppEasyLoading.showSuccess(
-                                        'Invitation code copied.',
-                                      );
-                                    },
-                                    tooltip: 'Copy Invite Code',
-                                    icon: Icon(
-                                      Icons.copy,
-                                      size: 18,
-                                      color: khata.primary,
-                                    ),
-                                    visualDensity: VisualDensity.compact,
+                                  const SizedBox(width: KhataSpace.sm),
+                                  KhataBadge(
+                                    label: activeGroup.status.label,
+                                    tone: activeGroup.isActive
+                                        ? KhataBadgeTone.advance
+                                        : KhataBadgeTone.neutral,
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                          if (canManageGroups) ...[
-                            const SizedBox(height: KhataSpace.lg),
-                            KhataButton.secondary(
-                              label: 'Edit Group Settings',
-                              icon: Icons.edit_outlined,
-                              fullWidth: true,
-                              onPressed: busy
-                                  ? null
-                                  : () => _showEditGroupDialog(
-                                      context,
-                                      controller,
-                                      activeGroup,
-                                      groupSettings,
-                                    ),
-                            ),
-                            if (controller.canManageInvitations) ...[
-                              const SizedBox(height: KhataSpace.sm),
-                              KhataButton.primary(
-                                label: 'Invitations & Approvals',
-                                icon: Icons.vpn_key_outlined,
-                                onPressed: busy
-                                    ? null
-                                    : controller.openInvitationsScreen,
+                              const SizedBox(height: KhataSpace.xs),
+                              Text(
+                                'Members: ${activeGroup.memberCount} · Currency: ${groupSettings?.currencySymbol ?? '৳'}',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: khata.mutedForeground,
+                                ),
                               ),
+                              if (groupSettings?.activeInviteCode != null &&
+                                  groupSettings!
+                                      .activeInviteCode!
+                                      .isNotEmpty) ...[
+                                const SizedBox(height: KhataSpace.md),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: KhataSpace.md,
+                                    vertical: KhataSpace.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: khata.mealBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: khata.meal.withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.vpn_key_outlined,
+                                        size: 18,
+                                        color: khata.meal,
+                                      ),
+                                      const SizedBox(width: KhataSpace.sm),
+                                      Expanded(
+                                        child: Text(
+                                          'Invite Code: ${groupSettings.activeInviteCode}',
+                                          style: context.khataAmountStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: khata.meal,
+                                            letterSpacing: 1.0,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () async {
+                                          await Clipboard.setData(
+                                            ClipboardData(
+                                              text: groupSettings
+                                                  .activeInviteCode!,
+                                            ),
+                                          );
+                                          await AppEasyLoading.showSuccess(
+                                            'Invitation code copied.',
+                                          );
+                                        },
+                                        tooltip: 'Copy Invite Code',
+                                        icon: Icon(
+                                          Icons.copy,
+                                          size: 18,
+                                          color: khata.meal,
+                                        ),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if (canManageGroups) ...[
+                                const SizedBox(height: KhataSpace.lg),
+                                KhataButton.secondary(
+                                  label: 'Edit Group Settings',
+                                  icon: Icons.edit_outlined,
+                                  fullWidth: true,
+                                  onPressed: busy
+                                      ? null
+                                      : () => _showEditGroupDialog(
+                                          context,
+                                          controller,
+                                          activeGroup,
+                                          groupSettings,
+                                        ),
+                                ),
+                                if (controller.canManageInvitations) ...[
+                                  const SizedBox(height: KhataSpace.sm),
+                                  KhataButton.primary(
+                                    label: 'Invitations & Approvals',
+                                    icon: Icons.vpn_key_outlined,
+                                    onPressed: busy
+                                        ? null
+                                        : controller.openInvitationsScreen,
+                                  ),
+                                ],
+                              ],
                             ],
-                          ],
-                        ],
-                      ),
+                          ),
+                  ),
+                ],
               ),
               const SizedBox(height: KhataSpace.xxl),
               Center(
@@ -324,45 +358,6 @@ class SettingsScreen extends StatelessWidget {
     if (confirmed) {
       await controller.signOut();
     }
-  }
-}
-
-class _SettingsSectionCard extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final Widget child;
-
-  const _SettingsSectionCard({
-    required this.title,
-    required this.child,
-    this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final khata = context.khata;
-    final textTheme = context.khataText;
-
-    return KhataCard(
-      padding: const EdgeInsets.all(KhataSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: textTheme.titleLarge),
-          if (subtitle != null) ...[
-            const SizedBox(height: KhataSpace.xs),
-            Text(
-              subtitle!,
-              style: textTheme.bodySmall?.copyWith(
-                color: khata.mutedForeground,
-              ),
-            ),
-          ],
-          const SizedBox(height: KhataSpace.lg),
-          child,
-        ],
-      ),
-    );
   }
 }
 

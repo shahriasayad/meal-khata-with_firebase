@@ -7,6 +7,8 @@ import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/contribution_history_controller.dart';
 
+/// Emerald-accented deposit audit log with inline filter chips and continuous
+/// hairline ledger sheet.
 class ContributionHistoryScreen extends StatelessWidget {
   const ContributionHistoryScreen({super.key});
 
@@ -14,6 +16,7 @@ class ContributionHistoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = ContributionHistoryController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
       appBar: AppBar(
@@ -30,9 +33,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                   ? Icons.filter_alt_outlined
                   : Icons.filter_list_rounded,
               tooltip: 'Filter contributions',
-              color: hasFilters
-                  ? context.khata.primaryInk
-                  : context.khata.foreground,
+              color: hasFilters ? khata.advance : khata.foreground,
               onPressed: () => _showFilterBottomSheet(context, controller),
             );
           }),
@@ -44,7 +45,6 @@ class ContributionHistoryScreen extends StatelessWidget {
           final total = controller.totalContribution;
           final isLoading = controller.isLoadingDeposits;
           final syncError = controller.depositsError;
-          final khata = context.khata;
 
           final selectedMember = controller.selectedMemberId.value;
           final selectedMonth = controller.selectedMonth.value;
@@ -64,7 +64,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                   gutter,
                   KhataSpace.sm,
                   gutter,
-                  KhataSpace.sm,
+                  KhataSpace.md,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,11 +75,65 @@ class ContributionHistoryScreen extends StatelessWidget {
                       onRetry: controller.retrySync,
                       margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
-                    KhataSummaryStrip(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: 'Total Contribution',
-                      value: '৳${total.toStringAsFixed(2)}',
-                      valueColor: khata.advance,
+                    // Emerald Inflow Audit Banner
+                    Container(
+                      padding: const EdgeInsets.all(KhataSpace.lg),
+                      decoration: BoxDecoration(
+                        color: khata.advanceBg,
+                        borderRadius: BorderRadius.circular(KhataRadius.card),
+                        border: Border.all(
+                          color: khata.advance.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: khata.card,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ExcludeSemantics(
+                              child: Icon(
+                                Icons.south_west_rounded,
+                                size: 20,
+                                color: khata.advance,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: KhataSpace.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Contribution',
+                                  style: context.khataText.labelMedium
+                                      ?.copyWith(color: khata.advance),
+                                ),
+                                Text(
+                                  '${list.length} recorded ${list.length == 1 ? 'deposit' : 'deposits'}',
+                                  style: context.khataText.labelSmall?.copyWith(
+                                    color: khata.advance.withValues(
+                                      alpha: 0.85,
+                                    ),
+                                    letterSpacing: 0,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '৳${total.toStringAsFixed(2)}',
+                            style: context.khataAmountStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: khata.advance,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     if (hasActiveFilters) ...[
                       const SizedBox(height: KhataSpace.sm),
@@ -143,39 +197,39 @@ class ContributionHistoryScreen extends StatelessWidget {
                               )
                             : null,
                       )
-                    : ListView.separated(
+                    : ListView(
                         padding: EdgeInsets.fromLTRB(
                           gutter,
-                          KhataSpace.xs,
+                          0,
                           gutter,
                           KhataSpace.xxl,
                         ),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: KhataSpace.sm),
-                        itemBuilder: (_, int index) {
-                          final payment = list[index];
-                          final memberName = controller.getMemberName(
-                            payment.memberId,
-                          );
-                          final dateStr = DateFormat(
-                            'dd MMM yyyy · hh:mm a',
-                          ).format(payment.date);
-                          final subtitle = payment.note.isNotEmpty
-                              ? '$dateStr\n${payment.note}'
-                              : dateStr;
-
-                          return KhataEntryRow(
-                            key: ValueKey(payment.id),
-                            icon: Icons.payments_outlined,
-                            iconColor: khata.advance,
-                            iconBg: khata.advanceBg,
-                            title: memberName,
-                            subtitle: subtitle,
-                            amount: '৳${payment.amount.toStringAsFixed(2)}',
-                            amountColor: khata.advance,
-                          );
-                        },
+                        children: [
+                          KhataLedgerSheet(
+                            dividerIndent: 66,
+                            children: [
+                              for (final payment in list)
+                                KhataEntryRow(
+                                  key: ValueKey(payment.id),
+                                  framed: false,
+                                  icon: Icons.south_west_rounded,
+                                  iconColor: khata.advance,
+                                  iconBg: khata.advanceBg,
+                                  title: controller.getMemberName(
+                                    payment.memberId,
+                                  ),
+                                  subtitle: payment.note.isNotEmpty
+                                      ? '${DateFormat('dd MMM yyyy · hh:mm a').format(payment.date)}\n${payment.note}'
+                                      : DateFormat(
+                                          'dd MMM yyyy · hh:mm a',
+                                        ).format(payment.date),
+                                  amount:
+                                      '+৳${payment.amount.toStringAsFixed(2)}',
+                                  amountColor: khata.advance,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
               ),
             ],

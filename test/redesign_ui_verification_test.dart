@@ -28,8 +28,8 @@ double _contrastRatio(Color a, Color b) {
 }
 
 void main() {
-  group('Kitchen Ledger Design System Verification', () {
-    test('WCAG AA >= 4.5:1 contrast across Light and Dark tokens', () {
+  group('Editorial Ink & Purpose-Coded Ledger Design System Verification', () {
+    test('WCAG AA >= 4.5:1 contrast across all Light and Dark tokens', () {
       for (final tokens in const [KhataColors.light, KhataColors.dark]) {
         final mode = tokens.isDark ? 'dark' : 'light';
 
@@ -69,6 +69,26 @@ void main() {
           reason: '$mode mutedForeground on card contrast',
         );
         expect(
+          _contrastRatio(tokens.mastheadForeground, tokens.masthead),
+          greaterThanOrEqualTo(4.5),
+          reason: '$mode masthead foreground contrast',
+        );
+        expect(
+          _contrastRatio(tokens.mastheadMuted, tokens.masthead),
+          greaterThanOrEqualTo(4.5),
+          reason: '$mode masthead muted label contrast',
+        );
+        expect(
+          _contrastRatio(tokens.meal, tokens.mealBg),
+          greaterThanOrEqualTo(4.5),
+          reason: '$mode meal accent contrast',
+        );
+        expect(
+          _contrastRatio(tokens.expense, tokens.expenseBg),
+          greaterThanOrEqualTo(4.5),
+          reason: '$mode expense accent contrast',
+        );
+        expect(
           _contrastRatio(tokens.advance, tokens.advanceBg),
           greaterThanOrEqualTo(4.5),
           reason: '$mode advance chip contrast',
@@ -92,7 +112,7 @@ void main() {
     });
 
     testWidgets(
-      'Shared Khata widgets render cleanly across light/dark, 375px & 900px, large text, and reduced motion',
+      'Shared Khata primitives render cleanly across light/dark, 375px & 900px, large text, and reduced motion',
       (WidgetTester tester) async {
         final configs = [
           (theme: AppTheme.light(), size: const Size(375, 667), scale: 1.5),
@@ -141,42 +161,56 @@ void main() {
                         balanceIsNegative: false,
                       ),
                       const SizedBox(height: 12),
-                      const Row(
+                      Wrap(
+                        spacing: 8,
                         children: [
-                          Expanded(
-                            child: KhataStatTile(
-                              label: 'Total Meals',
-                              value: '124.5',
-                              icon: Icons.restaurant_outlined,
-                            ),
+                          KhataFilterPill(
+                            label: 'All',
+                            count: '3',
+                            selected: true,
+                            onTap: () {},
                           ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: KhataStatTile(
-                              label: 'Total Paid',
-                              value: '৳8500',
-                              icon: Icons.payments_outlined,
-                            ),
+                          KhataFilterPill(
+                            label: 'Due',
+                            count: '1',
+                            selected: false,
+                            onTap: () {},
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const KhataMemberRow(
-                        name: 'Shahria Rahman',
-                        subtitle: '24.0 meals · Cost ৳1401.60 · Paid ৳1500.00',
-                        balance: -98.40,
+                      const KhataProportionBar(
+                        fraction: 0.72,
+                        fillColor: Color(0xFF047857),
                       ),
-                      const SizedBox(height: 8),
-                      const KhataMemberRow(
-                        name: 'Arefin Karim',
-                        subtitle: '20.0 meals · Cost ৳1168.00 · Paid ৳1000.00',
-                        balance: 168.00,
-                      ),
-                      const SizedBox(height: 8),
-                      const KhataMemberRow(
-                        name: 'Nabil Hasan',
-                        subtitle: '10.0 meals · Cost ৳584.00 · Paid ৳584.00',
-                        balance: 0.0,
+                      const SizedBox(height: 12),
+                      const KhataLedgerSheet(
+                        children: [
+                          KhataMemberRow(
+                            framed: false,
+                            name: 'Shahria Rahman',
+                            subtitle:
+                                '24.0 meals · Cost ৳1401.60 · Paid ৳1500.00',
+                            balance: -98.40,
+                            mealShare: 0.45,
+                          ),
+                          KhataMemberRow(
+                            framed: false,
+                            name: 'Arefin Karim',
+                            subtitle:
+                                '20.0 meals · Cost ৳1168.00 · Paid ৳1000.00',
+                            balance: 168.00,
+                            mealShare: 0.35,
+                          ),
+                          KhataMemberRow(
+                            framed: false,
+                            name: 'Nabil Hasan',
+                            subtitle:
+                                '10.0 meals · Cost ৳584.00 · Paid ৳584.00',
+                            balance: 0.0,
+                            mealShare: 0.20,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       KhataButton.primary(
@@ -195,9 +229,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 250));
 
           // Touch target minimum on header month switcher >= 48dp
-          final prevSize = tester.getSize(
-            find.byTooltip('Previous month'),
-          );
+          final prevSize = tester.getSize(find.byTooltip('Previous month'));
           expect(prevSize.width, greaterThanOrEqualTo(48));
           expect(prevSize.height, greaterThanOrEqualTo(48));
 

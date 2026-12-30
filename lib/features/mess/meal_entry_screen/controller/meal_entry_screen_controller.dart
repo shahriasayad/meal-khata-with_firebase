@@ -40,8 +40,23 @@ class MealEntryScreenController extends GetxController {
 
   String get dateStr => DateFormat('yyyy-MM-dd').format(selectedDate.value);
 
+  bool get isTodaySelected {
+    final now = DateTime.now();
+    final sel = selectedDate.value;
+    return now.year == sel.year && now.month == sel.month && now.day == sel.day;
+  }
+
+  List<DateTime> get ribbonDays {
+    final anchor = selectedDate.value;
+    return List<DateTime>.generate(
+      7,
+      (index) => DateTime(anchor.year, anchor.month, anchor.day - 3 + index),
+    );
+  }
+
   List<Member> get members => _viewModel.members.toList();
   List<MealEntry> get mealEntries => _viewModel.mealEntries.toList();
+  double get currentMealRate => _viewModel.mealRate;
 
   @override
   void onInit() {
@@ -80,19 +95,51 @@ class MealEntryScreenController extends GetxController {
   double valueFor(String memberId) =>
       double.tryParse(textControllers[memberId]?.text.trim() ?? '') ?? 0.0;
 
+  double memberMonthlyMeals(String memberId) =>
+      _viewModel.memberMeals(memberId);
+
+  double savedTotalForDate(DateTime date) {
+    final key = DateFormat('yyyy-MM-dd').format(date);
+    return _viewModel.mealEntries
+        .where((e) => e.date == key)
+        .fold(0.0, (sum, e) => sum + e.meals);
+  }
+
+  void setMemberMeal(String memberId, double value) {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    final ctrl = controllerFor(memberId);
+    ctrl.text = value > 0 ? formatValue(value) : '';
+    inputRevision.value++;
+  }
+
   void increment(String memberId, double step) {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    final ctrl = controllerFor(memberId);
     final double current = valueFor(memberId);
-    textControllers[memberId]!.text = formatValue(current + step);
+    ctrl.text = formatValue(current + step);
     inputRevision.value++;
   }
 
   void decrement(String memberId, double step) {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    final ctrl = controllerFor(memberId);
     final double current = valueFor(memberId);
     final double next = current - step;
-    if (next < 0) return;
-    textControllers[memberId]!.text = formatValue(next);
+    if (next <= 0) {
+      ctrl.text = '';
+    } else {
+      ctrl.text = formatValue(next);
+    }
+    inputRevision.value++;
+  }
+
+  void addToAllMembers(double step) {
+    if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    for (final member in _viewModel.members) {
+      final ctrl = controllerFor(member.id);
+      final double current = valueFor(member.id);
+      ctrl.text = formatValue(current + step);
+    }
     inputRevision.value++;
   }
 
@@ -111,16 +158,36 @@ class MealEntryScreenController extends GetxController {
     return total;
   }
 
-  void previousDay() {
-    selectedDate.value = selectedDate.value.subtract(const Duration(days: 1));
+  int get activeDinersCount {
+    inputRevision.value;
+    int count = 0;
+    for (final member in _viewModel.members) {
+      final val = textControllers.containsKey(member.id)
+          ? valueFor(member.id)
+          : _viewModel.getMeal(member.id, dateStr);
+      if (val > 0) count++;
+    }
+    return count;
+  }
+
+  double get estimatedDayCost => dailyTotalMeals * _viewModel.mealRate;
+
+  void selectDate(DateTime date) {
+    selectedDate.value = date;
     _syncControllersForSelectedDate();
     inputRevision.value++;
   }
 
+  void jumpToToday() {
+    selectDate(DateTime.now());
+  }
+
+  void previousDay() {
+    selectDate(selectedDate.value.subtract(const Duration(days: 1)));
+  }
+
   void nextDay() {
-    selectedDate.value = selectedDate.value.add(const Duration(days: 1));
-    _syncControllersForSelectedDate();
-    inputRevision.value++;
+    selectDate(selectedDate.value.add(const Duration(days: 1)));
   }
 
   Future<void> pickDate(BuildContext context) async {
@@ -131,9 +198,7 @@ class MealEntryScreenController extends GetxController {
       lastDate: DateTime(2030),
     );
     if (picked != null) {
-      selectedDate.value = picked;
-      _syncControllersForSelectedDate();
-      inputRevision.value++;
+      selectDate(picked);
     }
   }
 
@@ -150,10 +215,11 @@ class MealEntryScreenController extends GetxController {
       AppEasyLoading.showInfo('No meal records found for previous day.');
       return;
     }
+    for (final member in _viewModel.members) {
+      controllerFor(member.id).text = '';
+    }
     for (final MealEntry entry in found) {
-      if (textControllers.containsKey(entry.memberId)) {
-        textControllers[entry.memberId]!.text = formatValue(entry.meals);
-      }
+      controllerFor(entry.memberId).text = formatValue(entry.meals);
     }
     inputRevision.value++;
     AppEasyLoading.showSuccess('Copied meals from previous day.');
@@ -194,6 +260,8 @@ class MealEntryScreenController extends GetxController {
 
   String formattedDateLabel() =>
       DateFormat('EEEE, dd MMMM yyyy').format(selectedDate.value);
+  String shortMonthYearLabel() =>
+      DateFormat('MMMM yyyy').format(selectedDate.value);
   String savedDateLabel() =>
       DateFormat('dd MMM yyyy').format(selectedDate.value);
 

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 
-/// Semantic theme extension for Kitchen Ledger surfaces, status chips, and ink
-/// colors across both light and dark modes.
+/// Semantic theme extension for Editorial Ink Ledger surfaces, purpose-coded
+/// domain accents (meals, expenses, deposits/advance, due), masthead ink, and
+/// status badges across light and dark modes.
 @immutable
 class KhataColors extends ThemeExtension<KhataColors> {
   final Color primary;
@@ -17,12 +18,26 @@ class KhataColors extends ThemeExtension<KhataColors> {
   final Color foreground;
   final Color mutedForeground;
   final Color border;
+
+  // Editorial masthead tokens
+  final Color masthead;
+  final Color mastheadSurface;
+  final Color mastheadForeground;
+  final Color mastheadMuted;
+  final Color mastheadBorder;
+
+  // Purpose-coded functional domain accents
+  final Color meal;
+  final Color mealBg;
+  final Color expense;
+  final Color expenseBg;
   final Color advance;
   final Color advanceBg;
   final Color due;
   final Color dueBg;
   final Color settled;
   final Color settledBg;
+
   final Color destructive;
   final Color destructiveInk;
   final Color destructiveBg;
@@ -41,6 +56,15 @@ class KhataColors extends ThemeExtension<KhataColors> {
     required this.foreground,
     required this.mutedForeground,
     required this.border,
+    required this.masthead,
+    required this.mastheadSurface,
+    required this.mastheadForeground,
+    required this.mastheadMuted,
+    required this.mastheadBorder,
+    required this.meal,
+    required this.mealBg,
+    required this.expense,
+    required this.expenseBg,
     required this.advance,
     required this.advanceBg,
     required this.due,
@@ -66,6 +90,15 @@ class KhataColors extends ThemeExtension<KhataColors> {
     foreground: AppColors.foregroundLight,
     mutedForeground: AppColors.mutedForegroundLight,
     border: AppColors.borderLight,
+    masthead: AppColors.mastheadLight,
+    mastheadSurface: AppColors.mastheadSurfaceLight,
+    mastheadForeground: AppColors.mastheadForegroundLight,
+    mastheadMuted: AppColors.mastheadMutedLight,
+    mastheadBorder: AppColors.mastheadBorderLight,
+    meal: AppColors.mealLight,
+    mealBg: AppColors.mealBgLight,
+    expense: AppColors.expenseLight,
+    expenseBg: AppColors.expenseBgLight,
     advance: AppColors.advanceLight,
     advanceBg: AppColors.advanceBgLight,
     due: AppColors.dueLight,
@@ -80,7 +113,7 @@ class KhataColors extends ThemeExtension<KhataColors> {
   );
 
   static const KhataColors dark = KhataColors(
-    primary: AppColors.primary,
+    primary: AppColors.primaryDark,
     onPrimary: AppColors.onPrimary,
     primaryInk: AppColors.primaryInkDark,
     primarySoft: AppColors.primarySoftDark,
@@ -91,6 +124,15 @@ class KhataColors extends ThemeExtension<KhataColors> {
     foreground: AppColors.foregroundDark,
     mutedForeground: AppColors.mutedForegroundDark,
     border: AppColors.borderDark,
+    masthead: AppColors.mastheadDark,
+    mastheadSurface: AppColors.mastheadSurfaceDark,
+    mastheadForeground: AppColors.mastheadForegroundDark,
+    mastheadMuted: AppColors.mastheadMutedDark,
+    mastheadBorder: AppColors.mastheadBorderDark,
+    meal: AppColors.mealDark,
+    mealBg: AppColors.mealBgDark,
+    expense: AppColors.expenseDark,
+    expenseBg: AppColors.expenseBgDark,
     advance: AppColors.advanceDark,
     advanceBg: AppColors.advanceBgDark,
     due: AppColors.dueDark,
@@ -109,8 +151,8 @@ class KhataColors extends ThemeExtension<KhataColors> {
       : [
           BoxShadow(
             color: shadow,
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ];
 
@@ -127,6 +169,15 @@ class KhataColors extends ThemeExtension<KhataColors> {
     Color? foreground,
     Color? mutedForeground,
     Color? border,
+    Color? masthead,
+    Color? mastheadSurface,
+    Color? mastheadForeground,
+    Color? mastheadMuted,
+    Color? mastheadBorder,
+    Color? meal,
+    Color? mealBg,
+    Color? expense,
+    Color? expenseBg,
     Color? advance,
     Color? advanceBg,
     Color? due,
@@ -151,6 +202,15 @@ class KhataColors extends ThemeExtension<KhataColors> {
       foreground: foreground ?? this.foreground,
       mutedForeground: mutedForeground ?? this.mutedForeground,
       border: border ?? this.border,
+      masthead: masthead ?? this.masthead,
+      mastheadSurface: mastheadSurface ?? this.mastheadSurface,
+      mastheadForeground: mastheadForeground ?? this.mastheadForeground,
+      mastheadMuted: mastheadMuted ?? this.mastheadMuted,
+      mastheadBorder: mastheadBorder ?? this.mastheadBorder,
+      meal: meal ?? this.meal,
+      mealBg: mealBg ?? this.mealBg,
+      expense: expense ?? this.expense,
+      expenseBg: expenseBg ?? this.expenseBg,
       advance: advance ?? this.advance,
       advanceBg: advanceBg ?? this.advanceBg,
       due: due ?? this.due,
@@ -182,6 +242,21 @@ class KhataColors extends ThemeExtension<KhataColors> {
           Color.lerp(mutedForeground, other.mutedForeground, t) ??
           mutedForeground,
       border: Color.lerp(border, other.border, t) ?? border,
+      masthead: Color.lerp(masthead, other.masthead, t) ?? masthead,
+      mastheadSurface:
+          Color.lerp(mastheadSurface, other.mastheadSurface, t) ??
+          mastheadSurface,
+      mastheadForeground:
+          Color.lerp(mastheadForeground, other.mastheadForeground, t) ??
+          mastheadForeground,
+      mastheadMuted:
+          Color.lerp(mastheadMuted, other.mastheadMuted, t) ?? mastheadMuted,
+      mastheadBorder:
+          Color.lerp(mastheadBorder, other.mastheadBorder, t) ?? mastheadBorder,
+      meal: Color.lerp(meal, other.meal, t) ?? meal,
+      mealBg: Color.lerp(mealBg, other.mealBg, t) ?? mealBg,
+      expense: Color.lerp(expense, other.expense, t) ?? expense,
+      expenseBg: Color.lerp(expenseBg, other.expenseBg, t) ?? expenseBg,
       advance: Color.lerp(advance, other.advance, t) ?? advance,
       advanceBg: Color.lerp(advanceBg, other.advanceBg, t) ?? advanceBg,
       due: Color.lerp(due, other.due, t) ?? due,
@@ -216,12 +291,14 @@ extension KhataThemeContext on BuildContext {
     FontWeight fontWeight = FontWeight.w700,
     Color? color,
     double height = 1.2,
+    double letterSpacing = -0.2,
   }) {
     return TextStyle(
       fontFamily: 'PlusJakartaSans',
       fontSize: fontSize,
       fontWeight: fontWeight,
       height: height,
+      letterSpacing: letterSpacing,
       color: color ?? khata.foreground,
       fontFeatures: const [FontFeature.tabularFigures()],
     );

@@ -14,6 +14,7 @@ class SummaryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = SummaryScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
       appBar: AppBar(
@@ -22,7 +23,7 @@ class SummaryScreen extends StatelessWidget {
           KhataIconButton(
             icon: Icons.picture_as_pdf_outlined,
             tooltip: 'Export PDF',
-            color: context.khata.primaryInk,
+            color: khata.primaryInk,
             onPressed: controller.exportPdf,
           ),
         ],
@@ -33,7 +34,8 @@ class SummaryScreen extends StatelessWidget {
           final totalMeals = controller.totalMeals;
           final totalExpenses = controller.totalExpenses;
           final rate = controller.mealRate;
-          final byCategory = controller.categoryBreakdown();
+          final byCategory = controller.categoryBreakdown().entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
           final isSyncLoading = controller.isSyncLoading;
           final syncError = controller.syncError;
           final shoppers = memberList
@@ -71,118 +73,86 @@ class SummaryScreen extends StatelessWidget {
                           KhataSpace.xxl,
                         ),
                         children: [
-                          _SummaryOverviewCard(
+                          // Print-inspired Statement Masthead
+                          _StatementHeaderBlock(
                             monthLabel: controller.monthLabel,
                             totalMeals: totalMeals,
                             totalExpenses: totalExpenses,
                             mealRate: rate,
+                            onExportPdf: controller.exportPdf,
                           ),
+
                           const SizedBox(height: KhataSpace.xl),
+
+                          // Structured Member Statement Table
                           KhataSectionHeader(
+                            eyebrow: 'Settlement Sheet',
                             title: 'Per Member Summary',
                             subtitle: '${memberList.length} members',
                           ),
                           const SizedBox(height: KhataSpace.md),
-                          for (int i = 0; i < memberList.length; i++) ...[
-                            _SummaryMemberCard(
-                              key: ValueKey(memberList[i].id),
-                              member: memberList[i],
-                              meals: controller.memberMeals(memberList[i].id),
-                              grossCost: controller.memberGrossCost(
-                                memberList[i].id,
-                              ),
-                              paid: controller.memberPaid(memberList[i].id),
-                              balance: controller.memberBalance(
-                                memberList[i].id,
-                              ),
-                            ),
-                            if (i < memberList.length - 1)
-                              const SizedBox(height: KhataSpace.sm),
-                          ],
-                          if (shoppers.isNotEmpty) ...[
-                            const SizedBox(height: KhataSpace.xl),
-                            const KhataSectionHeader(
-                              title: 'Shopping Expenses per Member',
-                            ),
-                            const SizedBox(height: KhataSpace.md),
-                            KhataCard(
-                              padding: EdgeInsets.zero,
-                              child: Column(
-                                children: [
-                                  for (int i = 0; i < shoppers.length; i++) ...[
-                                    _KeyValueRow(
-                                      leading: KhataAvatar(
-                                        name: shoppers[i].name,
-                                        radius: 16,
-                                        soft: true,
-                                      ),
-                                      label: shoppers[i].name,
-                                      value:
-                                          '৳${controller.memberShoppingExpenses(shoppers[i].id).toStringAsFixed(0)}',
-                                    ),
-                                    if (i < shoppers.length - 1)
-                                      Divider(
-                                        color: context.khata.border,
-                                        height: 1,
-                                        indent: KhataSpace.lg,
-                                        endIndent: KhataSpace.lg,
-                                      ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
+                          KhataLedgerSheet(
+                            dividerIndent: 0,
+                            dividerEndIndent: 0,
+                            children: [
+                              for (final member in memberList)
+                                _StatementMemberRow(
+                                  key: ValueKey(member.id),
+                                  member: member,
+                                  meals: controller.memberMeals(member.id),
+                                  grossCost: controller.memberGrossCost(
+                                    member.id,
+                                  ),
+                                  paid: controller.memberPaid(member.id),
+                                  balance: controller.memberBalance(member.id),
+                                ),
+                            ],
+                          ),
+
+                          // Visual Category Breakdown with Proportional Bars
                           if (byCategory.isNotEmpty) ...[
                             const SizedBox(height: KhataSpace.xl),
                             const KhataSectionHeader(
+                              eyebrow: 'Outflow Share',
                               title: 'Expense by Category',
                             ),
                             const SizedBox(height: KhataSpace.md),
-                            KhataCard(
-                              padding: EdgeInsets.zero,
-                              child: Column(
-                                children: [
-                                  for (int i = 0;
-                                      i < byCategory.entries.length;
-                                      i++) ...[
-                                    Builder(
-                                      builder: (context) {
-                                        final entry =
-                                            byCategory.entries.elementAt(i);
-                                        return _KeyValueRow(
-                                          leading: Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: BoxDecoration(
-                                              color: context.khata.primarySoft,
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: ExcludeSemantics(
-                                              child: Icon(
-                                                Icons.label_outline,
-                                                size: 16,
-                                                color: context.khata.primaryInk,
-                                              ),
-                                            ),
-                                          ),
-                                          label: entry.key,
-                                          value:
-                                              '৳${entry.value.toStringAsFixed(2)}',
-                                          valueColor: context.khata.primaryInk,
-                                        );
-                                      },
+                            KhataLedgerSheet(
+                              children: [
+                                for (final entry in byCategory)
+                                  _CategoryStatementRow(
+                                    category: entry.key,
+                                    amount: entry.value,
+                                    fraction: totalExpenses > 0
+                                        ? entry.value / totalExpenses
+                                        : 0.0,
+                                  ),
+                              ],
+                            ),
+                          ],
+
+                          // Shopping Expenses per Member
+                          if (shoppers.isNotEmpty) ...[
+                            const SizedBox(height: KhataSpace.xl),
+                            const KhataSectionHeader(
+                              eyebrow: 'Bazaar Contributions',
+                              title: 'Shopping Expenses per Member',
+                            ),
+                            const SizedBox(height: KhataSpace.md),
+                            KhataLedgerSheet(
+                              children: [
+                                for (final shopper in shoppers)
+                                  _KeyValueRow(
+                                    leading: KhataAvatar(
+                                      name: shopper.name,
+                                      radius: 16,
+                                      tone: KhataBadgeTone.expense,
                                     ),
-                                    if (i < byCategory.entries.length - 1)
-                                      Divider(
-                                        color: context.khata.border,
-                                        height: 1,
-                                        indent: KhataSpace.lg,
-                                        endIndent: KhataSpace.lg,
-                                      ),
-                                  ],
-                                ],
-                              ),
+                                    label: shopper.name,
+                                    value:
+                                        '৳${controller.memberShoppingExpenses(shopper.id).toStringAsFixed(0)}',
+                                  ),
+                              ],
                             ),
                           ],
                         ],
@@ -196,17 +166,19 @@ class SummaryScreen extends StatelessWidget {
   }
 }
 
-class _SummaryOverviewCard extends StatelessWidget {
+class _StatementHeaderBlock extends StatelessWidget {
   final String monthLabel;
   final double totalMeals;
   final double totalExpenses;
   final double mealRate;
+  final VoidCallback onExportPdf;
 
-  const _SummaryOverviewCard({
+  const _StatementHeaderBlock({
     required this.monthLabel,
     required this.totalMeals,
     required this.totalExpenses,
     required this.mealRate,
+    required this.onExportPdf,
   });
 
   @override
@@ -214,48 +186,93 @@ class _SummaryOverviewCard extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
 
-    return KhataCard(
+    return Container(
       padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: khata.masthead,
+        borderRadius: BorderRadius.circular(KhataRadius.bento),
+        border: Border.all(color: khata.mastheadBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          KhataBadge(label: monthLabel, tone: KhataBadgeTone.primary),
+          Row(
+            children: [
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: khata.mastheadSurface,
+                    borderRadius: BorderRadius.circular(KhataRadius.pill),
+                    border: Border.all(color: khata.mastheadBorder),
+                  ),
+                  child: Text(
+                    monthLabel.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: khata.mastheadForeground,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: KhataSpace.sm),
+              TextButton.icon(
+                onPressed: onExportPdf,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.expenseDark,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                label: const Text('PDF'),
+              ),
+            ],
+          ),
           const SizedBox(height: KhataSpace.md),
           Text(
-            'Meal Rate (per meal)',
-            style: textTheme.bodySmall?.copyWith(color: khata.mutedForeground),
+            'MEAL RATE (EXACT)',
+            style: textTheme.labelSmall?.copyWith(
+              color: khata.mastheadMuted,
+              letterSpacing: 0.9,
+            ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             '৳${mealRate.toStringAsFixed(4)}',
             style: context.khataAmountStyle(
-              fontSize: 28,
+              fontSize: 30,
               fontWeight: FontWeight.w800,
-              color: khata.foreground,
-              height: 1.15,
+              color: khata.mastheadForeground,
+              height: 1.1,
             ),
           ),
           const SizedBox(height: KhataSpace.lg),
-          Divider(color: khata.border, height: 1),
+          Divider(color: khata.mastheadBorder, height: 1),
           const SizedBox(height: KhataSpace.md),
           Row(
             children: [
               Expanded(
-                child: _OverviewMetric(
+                child: _StatementKpi(
                   label: 'Total Meals',
                   value: totalMeals.toStringAsFixed(2),
+                  valueColor: AppColors.mealDark,
                 ),
               ),
               Container(
                 width: 1,
-                height: 32,
-                color: khata.border,
+                height: 30,
+                color: khata.mastheadBorder,
                 margin: const EdgeInsets.symmetric(horizontal: KhataSpace.md),
               ),
               Expanded(
-                child: _OverviewMetric(
+                child: _StatementKpi(
                   label: 'Total Expenses',
                   value: '৳${totalExpenses.toStringAsFixed(2)}',
+                  valueColor: AppColors.expenseDark,
                 ),
               ),
             ],
@@ -266,22 +283,27 @@ class _SummaryOverviewCard extends StatelessWidget {
   }
 }
 
-class _OverviewMetric extends StatelessWidget {
+class _StatementKpi extends StatelessWidget {
   final String label;
   final String value;
+  final Color valueColor;
 
-  const _OverviewMetric({required this.label, required this.value});
+  const _StatementKpi({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final khata = context.khata;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: context.khataText.bodySmall?.copyWith(
-            color: khata.mutedForeground,
+          style: context.khataText.labelSmall?.copyWith(
+            color: context.khata.mastheadMuted,
+            letterSpacing: 0,
           ),
         ),
         const SizedBox(height: 2),
@@ -290,6 +312,7 @@ class _OverviewMetric extends StatelessWidget {
           style: context.khataAmountStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
+            color: valueColor,
           ),
         ),
       ],
@@ -297,14 +320,14 @@ class _OverviewMetric extends StatelessWidget {
   }
 }
 
-class _SummaryMemberCard extends StatelessWidget {
+class _StatementMemberRow extends StatelessWidget {
   final Member member;
   final double meals;
   final double grossCost;
   final double paid;
   final double balance;
 
-  const _SummaryMemberCard({
+  const _StatementMemberRow({
     super.key,
     required this.member,
     required this.meals,
@@ -317,15 +340,24 @@ class _SummaryMemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final status = KhataBalanceStatus.fromBalance(balance);
 
-    return KhataCard(
-      padding: const EdgeInsets.all(KhataSpace.md),
+    return Padding(
+      padding: const EdgeInsets.all(KhataSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              KhataAvatar(name: member.name, radius: 18),
+              KhataAvatar(
+                name: member.name,
+                radius: 17,
+                tone: switch (status) {
+                  KhataBalanceStatus.due => KhataBadgeTone.due,
+                  KhataBalanceStatus.advance => KhataBadgeTone.advance,
+                  KhataBalanceStatus.settled => KhataBadgeTone.neutral,
+                },
+              ),
               const SizedBox(width: KhataSpace.md),
               Expanded(
                 child: Text(
@@ -340,14 +372,13 @@ class _SummaryMemberCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: KhataSpace.md),
-          Divider(color: khata.border, height: 1),
-          const SizedBox(height: KhataSpace.md),
           Row(
             children: [
               Expanded(
                 child: _CellStat(
                   label: 'Meals',
                   value: meals.toStringAsFixed(2),
+                  valueColor: khata.meal,
                 ),
               ),
               Expanded(
@@ -364,6 +395,73 @@ class _SummaryMemberCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryStatementRow extends StatelessWidget {
+  final String category;
+  final double amount;
+  final double fraction;
+
+  const _CategoryStatementRow({
+    required this.category,
+    required this.amount,
+    required this.fraction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final pct = (fraction * 100).toStringAsFixed(0);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: KhataSpace.lg,
+        vertical: KhataSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  category,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.khataText.titleSmall,
+                ),
+              ),
+              const SizedBox(width: KhataSpace.sm),
+              Text(
+                '$pct%',
+                style: context.khataAmountStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: khata.mutedForeground,
+                ),
+              ),
+              const SizedBox(width: KhataSpace.sm),
+              Text(
+                '৳${amount.toStringAsFixed(2)}',
+                style: context.khataAmountStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: khata.expense,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          KhataProportionBar(
+            fraction: fraction,
+            fillColor: khata.expense,
+            trackColor: khata.expenseBg,
+            height: 6,
           ),
         ],
       ),
@@ -388,6 +486,7 @@ class _CellStat extends StatelessWidget {
           label,
           style: context.khataText.labelSmall?.copyWith(
             color: khata.mutedForeground,
+            letterSpacing: 0,
           ),
         ),
         const SizedBox(height: 2),
@@ -410,13 +509,11 @@ class _KeyValueRow extends StatelessWidget {
   final Widget leading;
   final String label;
   final String value;
-  final Color? valueColor;
 
   const _KeyValueRow({
     required this.leading,
     required this.label,
     required this.value,
-    this.valueColor,
   });
 
   @override
@@ -445,7 +542,7 @@ class _KeyValueRow extends StatelessWidget {
             style: context.khataAmountStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: valueColor ?? khata.foreground,
+              color: khata.foreground,
             ),
           ),
         ],

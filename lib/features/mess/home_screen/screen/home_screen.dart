@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../dashboard_screen/screen/dashboard_screen.dart';
 import '../../expense_screen/screen/expense_screen.dart';
@@ -22,6 +23,83 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = HomeScreenController.instance;
     final khata = context.khata;
+    final width = MediaQuery.sizeOf(context).width;
+    final bool useRail = width >= KhataSpace.railBreakpoint;
+
+    if (useRail) {
+      return Scaffold(
+        body: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: khata.card,
+                border: Border(right: BorderSide(color: khata.border)),
+              ),
+              child: SafeArea(
+                child: Obx(
+                  () => NavigationRail(
+                    selectedIndex: controller.currentTabIndex.value,
+                    onDestinationSelected: controller.setTabIndex,
+                    labelType: NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(
+                        top: KhataSpace.sm,
+                        bottom: KhataSpace.lg,
+                      ),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: khata.primary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ExcludeSemantics(
+                          child: Icon(
+                            Icons.menu_book_rounded,
+                            size: 20,
+                            color: khata.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.space_dashboard_outlined),
+                        selectedIcon: Icon(Icons.space_dashboard_rounded),
+                        label: Text('Dashboard'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.restaurant_menu_outlined),
+                        selectedIcon: Icon(Icons.restaurant_menu_rounded),
+                        label: Text('Meals'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.swap_vert_circle_outlined),
+                        selectedIcon: Icon(Icons.swap_vert_circle_rounded),
+                        label: Text('Expenses'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.widgets_outlined),
+                        selectedIcon: Icon(Icons.widgets_rounded),
+                        label: Text('Menu'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Obx(
+                () => IndexedStack(
+                  index: controller.currentTabIndex.value,
+                  children: _screens,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       body: Obx(
@@ -30,37 +108,166 @@ class HomeScreen extends StatelessWidget {
           children: _screens,
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: khata.border)),
+      bottomNavigationBar: Obx(
+        () => _KhataBottomDock(
+          selectedIndex: controller.currentTabIndex.value,
+          onSelect: controller.setTabIndex,
         ),
-        child: Obx(
-          () => NavigationBar(
-            selectedIndex: controller.currentTabIndex.value,
-            onDestinationSelected: controller.setTabIndex,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: 'Dashboard',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.restaurant_outlined),
-                selectedIcon: Icon(Icons.restaurant),
-                label: 'Meals',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: 'Expenses',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded),
-                label: 'Menu',
-              ),
+      ),
+    );
+  }
+}
+
+class _KhataBottomDock extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  const _KhataBottomDock({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+
+    final items = [
+      (
+        label: 'Dashboard',
+        icon: Icons.space_dashboard_outlined,
+        activeIcon: Icons.space_dashboard_rounded,
+        activeColor: khata.primaryInk,
+        activeBg: khata.primarySoft,
+      ),
+      (
+        label: 'Meals',
+        icon: Icons.restaurant_menu_outlined,
+        activeIcon: Icons.restaurant_menu_rounded,
+        activeColor: khata.meal,
+        activeBg: khata.mealBg,
+      ),
+      (
+        label: 'Expenses',
+        icon: Icons.swap_vert_circle_outlined,
+        activeIcon: Icons.swap_vert_circle_rounded,
+        activeColor: khata.expense,
+        activeBg: khata.expenseBg,
+      ),
+      (
+        label: 'Menu',
+        icon: Icons.widgets_outlined,
+        activeIcon: Icons.widgets_rounded,
+        activeColor: khata.primaryInk,
+        activeBg: khata.primarySoft,
+      ),
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: khata.card,
+        border: Border(top: BorderSide(color: khata.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KhataSpace.sm,
+            vertical: 6,
+          ),
+          child: Row(
+            children: [
+              for (int i = 0; i < items.length; i++)
+                Expanded(
+                  child: _DockItem(
+                    label: items[i].label,
+                    icon: items[i].icon,
+                    activeIcon: items[i].activeIcon,
+                    selected: selectedIndex == i,
+                    activeColor: items[i].activeColor,
+                    activeBg: items[i].activeBg,
+                    onTap: () => onSelect(i),
+                  ),
+                ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+  final bool selected;
+  final Color activeColor;
+  final Color activeBg;
+  final VoidCallback onTap;
+
+  const _DockItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+    required this.selected,
+    required this.activeColor,
+    required this.activeBg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: KhataSpace.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: reduceMotion ? Duration.zero : KhataMotion.fast,
+                  curve: KhataMotion.ease,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? activeBg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(KhataRadius.pill),
+                  ),
+                  child: Icon(
+                    selected ? activeIcon : icon,
+                    size: 22,
+                    color: selected ? activeColor : khata.mutedForeground,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.khataText.labelSmall?.copyWith(
+                    fontSize: 11,
+                    letterSpacing: 0,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? activeColor : khata.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

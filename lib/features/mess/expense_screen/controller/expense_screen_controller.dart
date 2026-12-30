@@ -26,6 +26,7 @@ class ExpenseScreenController extends GetxController {
 
   /// 0 = Spending (Expenses), 1 = Deposits (Payments)
   final activeSegment = 0.obs;
+  final selectedCategoryFilter = RxnString();
 
   static ExpenseScreenController get instance =>
       Get.isRegistered<ExpenseScreenController>()
@@ -46,13 +47,54 @@ class ExpenseScreenController extends GetxController {
     return copy;
   }
 
+  List<Expense> get filteredExpenses {
+    final filter = selectedCategoryFilter.value;
+    final list = sortedMonthExpenses;
+    if (filter == null || filter.isEmpty) return list;
+    return list.where((e) => e.category == filter).toList();
+  }
+
+  double get filteredExpensesTotal =>
+      filteredExpenses.fold(0.0, (sum, e) => sum + e.amount);
+
+  Map<String, double> get categoryTotals =>
+      _viewModel.monthExpenseCategoryBreakdown;
+
+  List<MapEntry<String, List<Expense>>> get expensesGroupedByDate {
+    final grouped = <String, List<Expense>>{};
+    for (final expense in filteredExpenses) {
+      grouped.putIfAbsent(expense.date, () => <Expense>[]).add(expense);
+    }
+    return grouped.entries.toList();
+  }
+
   double get totalExpenses => _viewModel.totalExpenses;
+  double get totalPaid => _viewModel.totalPaid;
+  double get remainingBalance => _viewModel.remainingBalance;
   String get monthLabel => _viewModel.monthLabel;
   List<String> get categories => _viewModel.categories.toList();
   List<Member> get members => _viewModel.members.toList();
 
   void setSegment(int index) {
     activeSegment.value = index;
+  }
+
+  void setCategoryFilter(String? category) {
+    if (selectedCategoryFilter.value == category) {
+      selectedCategoryFilter.value = null;
+    } else {
+      selectedCategoryFilter.value = category;
+    }
+  }
+
+  void prevMonth() {
+    selectedCategoryFilter.value = null;
+    _viewModel.prevMonth();
+  }
+
+  void nextMonth() {
+    selectedCategoryFilter.value = null;
+    _viewModel.nextMonth();
   }
 
   void retrySync() => _viewModel.retryExpensesSync();
@@ -65,10 +107,7 @@ class ExpenseScreenController extends GetxController {
     }
   }
 
-  Future<bool> saveExpense(
-    Expense expense, {
-    required bool isUpdate,
-  }) async {
+  Future<bool> saveExpense(Expense expense, {required bool isUpdate}) async {
     if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) {
       return false;
     }
@@ -142,9 +181,10 @@ class ExpenseScreenController extends GetxController {
     Expense? existing,
   }) async {
     if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) return;
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (_) => _ExpenseFormDialog(
+      isScrollControlled: true,
+      builder: (_) => _ExpenseFormSheet(
         controller: this,
         viewModel: _viewModel,
         existing: existing,
@@ -153,22 +193,22 @@ class ExpenseScreenController extends GetxController {
   }
 }
 
-class _ExpenseFormDialog extends StatefulWidget {
+class _ExpenseFormSheet extends StatefulWidget {
   final ExpenseScreenController controller;
   final MessViewModel viewModel;
   final Expense? existing;
 
-  const _ExpenseFormDialog({
+  const _ExpenseFormSheet({
     required this.controller,
     required this.viewModel,
     this.existing,
   });
 
   @override
-  State<_ExpenseFormDialog> createState() => _ExpenseFormDialogState();
+  State<_ExpenseFormSheet> createState() => _ExpenseFormSheetState();
 }
 
-class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
+class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
   late String _category;
@@ -199,170 +239,264 @@ class _ExpenseFormDialogState extends State<_ExpenseFormDialog> {
     super.dispose();
   }
 
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final textTheme = context.khataText;
     final existing = widget.existing;
     final members = widget.controller.members;
+    final today = DateTime.now();
+    final yesterday = today.subtract(const Duration(days: 1));
 
-    return AlertDialog(
-      title: Text(existing == null ? 'Add Expense' : 'Edit Expense'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KhataCard(
-                color: khata.muted,
-                elevated: false,
-                radius: KhataRadius.control,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhataSpace.md,
-                  vertical: KhataSpace.md,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 4,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + KhataSpace.lg,
+        ),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KhataSheetHeader(
+                  title: existing == null ? 'Log Expense' : 'Edit Expense',
+                  subtitle: 'Record bazaar or kitchen spending.',
                 ),
-                onTap: () async {
-                  final DateTime? picked = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2030),
-                  );
-                  if (picked != null && mounted) {
-                    setState(() => _selectedDate = picked);
-                  }
-                },
-                child: Row(
+                const SizedBox(height: KhataSpace.lg),
+
+                // Big Amount Field
+                TextFormField(
+                  controller: _amountController,
+                  autofocus: existing == null,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: context.khataAmountStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: khata.expense,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Amount (৳)',
+                    prefixText: '৳ ',
+                    prefixStyle: context.khataAmountStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: khata.expense,
+                    ),
+                  ),
+                  validator: (val) {
+                    final parsed = double.tryParse(val?.trim() ?? '');
+                    if (parsed == null || parsed <= 0) {
+                      return 'Enter a valid amount';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: KhataSpace.lg),
+
+                // Quick Date Row
+                Text(
+                  'DATE',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: khata.mutedForeground,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: KhataSpace.sm),
+                Wrap(
+                  spacing: KhataSpace.sm,
+                  runSpacing: KhataSpace.sm,
                   children: [
-                    ExcludeSemantics(
-                      child: Icon(
-                        Icons.calendar_today_outlined,
-                        size: 18,
-                        color: khata.primaryInk,
-                      ),
+                    KhataFilterPill(
+                      label: 'Today',
+                      selected: _isSameDay(_selectedDate, today),
+                      activeColor: khata.expense,
+                      activeBg: khata.expenseBg,
+                      onTap: () => setState(() => _selectedDate = today),
                     ),
-                    const SizedBox(width: KhataSpace.sm),
+                    KhataFilterPill(
+                      label: 'Yesterday',
+                      selected: _isSameDay(_selectedDate, yesterday),
+                      activeColor: khata.expense,
+                      activeBg: khata.expenseBg,
+                      onTap: () => setState(() => _selectedDate = yesterday),
+                    ),
+                    KhataFilterPill(
+                      label: DateFormat('dd MMM yyyy').format(_selectedDate),
+                      selected:
+                          !_isSameDay(_selectedDate, today) &&
+                          !_isSameDay(_selectedDate, yesterday),
+                      activeColor: khata.expense,
+                      activeBg: khata.expenseBg,
+                      onTap: () async {
+                        final DateTime? picked = await showDatePicker(
+                          context: context,
+                          initialDate: _selectedDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2030),
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _selectedDate = picked);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: KhataSpace.lg),
+
+                // 1-Tap Category Chips
+                Text(
+                  'CATEGORY',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: khata.mutedForeground,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: KhataSpace.sm),
+                Obx(() {
+                  final cats = widget.viewModel.categories;
+                  return Wrap(
+                    spacing: KhataSpace.sm,
+                    runSpacing: KhataSpace.sm,
+                    children: [
+                      for (final item in cats)
+                        KhataFilterPill(
+                          label: item,
+                          selected: _category == item,
+                          activeColor: khata.expense,
+                          activeBg: khata.expenseBg,
+                          onTap: () => setState(() => _category = item),
+                        ),
+                    ],
+                  );
+                }),
+
+                if (members.isNotEmpty) ...[
+                  const SizedBox(height: KhataSpace.lg),
+                  Text(
+                    'SHOPPER / MEMBER',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: khata.mutedForeground,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: KhataSpace.sm),
+                  if (members.length <= 8)
+                    Wrap(
+                      spacing: KhataSpace.sm,
+                      runSpacing: KhataSpace.sm,
+                      children: [
+                        for (final m in members)
+                          KhataFilterPill(
+                            label: m.name,
+                            selected: _memberId == m.id,
+                            activeColor: khata.primaryInk,
+                            activeBg: khata.primarySoft,
+                            onTap: () => setState(() => _memberId = m.id),
+                          ),
+                      ],
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      initialValue: members.any((m) => m.id == _memberId)
+                          ? _memberId
+                          : null,
+                      items: members
+                          .map(
+                            (m) => DropdownMenuItem<String>(
+                              value: m.id,
+                              child: Text(m.name),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _memberId = value ?? ''),
+                      decoration: const InputDecoration(labelText: 'Member'),
+                    ),
+                ],
+
+                const SizedBox(height: KhataSpace.xl),
+
+                Row(
+                  children: [
                     Expanded(
-                      child: Text(
-                        DateFormat('dd MMM yyyy').format(_selectedDate),
-                        style: context.khataText.titleSmall,
+                      child: KhataButton.secondary(
+                        label: 'Cancel',
+                        onPressed: () => Navigator.pop(context),
                       ),
                     ),
-                    ExcludeSemantics(
-                      child: Icon(
-                        Icons.edit_calendar_outlined,
-                        size: 18,
-                        color: khata.mutedForeground,
+                    const SizedBox(width: KhataSpace.md),
+                    Expanded(
+                      flex: 2,
+                      child: KhataButton.primary(
+                        label: existing == null
+                            ? 'Save Expense'
+                            : 'Update Expense',
+                        icon: Icons.check_rounded,
+                        fullWidth: false,
+                        onPressed: () async {
+                          if (!(_formKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          final double amount = double.parse(
+                            _amountController.text.trim(),
+                          );
+                          if (_category.isEmpty) {
+                            AppEasyLoading.showError('Select a category.');
+                            return;
+                          }
+                          if (members.isEmpty) {
+                            AppEasyLoading.showError(
+                              'Please add members in Settings first.',
+                            );
+                            return;
+                          }
+                          if (_memberId.isEmpty) {
+                            AppEasyLoading.showError('Select a member.');
+                            return;
+                          }
+                          final expense = Expense(
+                            id:
+                                existing?.id ??
+                                DateTime.now().millisecondsSinceEpoch
+                                    .toString(),
+                            date: DateFormat(
+                              'yyyy-MM-dd',
+                            ).format(_selectedDate),
+                            amount: amount,
+                            category: _category,
+                            memberId: _memberId,
+                            note: existing?.note ?? '',
+                            createdAt: existing?.createdAt,
+                          );
+                          final saved = await widget.controller.saveExpense(
+                            expense,
+                            isUpdate: existing != null,
+                          );
+                          if (saved && context.mounted) {
+                            Navigator.pop(context);
+                          }
+                        },
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: KhataSpace.md),
-              TextFormField(
-                controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (৳)',
-                  prefixText: '৳ ',
-                ),
-                validator: (val) {
-                  final parsed = double.tryParse(val?.trim() ?? '');
-                  if (parsed == null || parsed <= 0) {
-                    return 'Enter a valid amount';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: KhataSpace.md),
-              Obx(
-                () => DropdownButtonFormField<String>(
-                  initialValue: widget.viewModel.categories.contains(_category)
-                      ? _category
-                      : null,
-                  items: widget.viewModel.categories
-                      .map(
-                        (item) => DropdownMenuItem<String>(
-                          value: item,
-                          child: Text(item),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _category = value ?? ''),
-                  decoration: const InputDecoration(labelText: 'Category'),
-                ),
-              ),
-              const SizedBox(height: KhataSpace.md),
-              if (members.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: members.any((m) => m.id == _memberId)
-                      ? _memberId
-                      : null,
-                  items: members
-                      .map(
-                        (m) => DropdownMenuItem<String>(
-                          value: m.id,
-                          child: Text(m.name),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _memberId = value ?? ''),
-                  decoration: const InputDecoration(labelText: 'Member'),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        KhataButton(
-          label: 'Save',
-          onPressed: () async {
-            if (!(_formKey.currentState?.validate() ?? false)) return;
-            final double amount = double.parse(_amountController.text.trim());
-            if (_category.isEmpty) {
-              AppEasyLoading.showError('Select a category.');
-              return;
-            }
-            if (members.isEmpty) {
-              AppEasyLoading.showError(
-                'Please add members in Settings first.',
-              );
-              return;
-            }
-            if (_memberId.isEmpty) {
-              AppEasyLoading.showError('Select a member.');
-              return;
-            }
-            final expense = Expense(
-              id:
-                  existing?.id ??
-                  DateTime.now().millisecondsSinceEpoch.toString(),
-              date: DateFormat('yyyy-MM-dd').format(_selectedDate),
-              amount: amount,
-              category: _category,
-              memberId: _memberId,
-              note: existing?.note ?? '',
-              createdAt: existing?.createdAt,
-            );
-            final saved = await widget.controller.saveExpense(
-              expense,
-              isUpdate: existing != null,
-            );
-            if (saved && context.mounted) {
-              Navigator.pop(context);
-            }
-          },
-        ),
-      ],
     );
   }
 }

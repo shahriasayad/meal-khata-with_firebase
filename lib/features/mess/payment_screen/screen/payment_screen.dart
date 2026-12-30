@@ -14,6 +14,7 @@ class PaymentScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = PaymentScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
       appBar: AppBar(
@@ -28,6 +29,9 @@ class PaymentScreen extends StatelessWidget {
           final double totalPaid = controller.totalPaid;
           final double totalExpenses = controller.totalExpenses;
           final double netDue = controller.netDue();
+          final double coverage = totalExpenses > 0
+              ? (totalPaid / totalExpenses).clamp(0.0, 1.0)
+              : (totalPaid > 0 ? 1.0 : 0.0);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,7 +41,7 @@ class PaymentScreen extends StatelessWidget {
                   gutter,
                   KhataSpace.sm,
                   gutter,
-                  KhataSpace.sm,
+                  KhataSpace.md,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -48,10 +52,11 @@ class PaymentScreen extends StatelessWidget {
                       onRetry: controller.retrySync,
                       margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
-                    _PaymentSummaryRow(
+                    _CollectionHeaderPanel(
                       totalExpenses: totalExpenses,
                       totalPaid: totalPaid,
                       netDue: netDue,
+                      coverage: coverage,
                     ),
                   ],
                 ),
@@ -61,51 +66,94 @@ class PaymentScreen extends StatelessWidget {
                     ? const KhataEmptyState(
                         icon: Icons.payments_outlined,
                         title: 'No members yet',
-                        message: 'Add members from Menu before recording payments.',
+                        message:
+                            'Add members from Menu before recording payments.',
                       )
-                    : ListView.separated(
+                    : ListView(
                         padding: EdgeInsets.fromLTRB(
                           gutter,
-                          KhataSpace.xs,
+                          0,
                           gutter,
                           KhataSpace.xl,
                         ),
-                        itemCount: memberList.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: KhataSpace.sm),
-                        itemBuilder: (_, int index) {
-                          final member = memberList[index];
-                          return KhataMemberDepositCard(
-                            key: ValueKey(member.id),
-                            member: member,
-                            grossCost: controller.grossCost(member.id),
-                            paid: controller.paid(member.id),
-                            balance: controller.balance(member.id),
-                            payments: controller.paymentsFor(member.id),
-                            onEdit: canManage
-                                ? (payment) => showKhataPaymentDialog(
-                                    context,
-                                    controller,
-                                    memberList,
-                                    existing: payment,
-                                  )
-                                : null,
-                            onDelete:
-                                canManage ? controller.deletePayment : null,
-                          );
-                        },
+                        children: [
+                          KhataLedgerSheet(
+                            dividerIndent: 0,
+                            dividerEndIndent: 0,
+                            children: [
+                              for (final member in memberList)
+                                KhataMemberDepositCard(
+                                  key: ValueKey(member.id),
+                                  member: member,
+                                  grossCost: controller.grossCost(member.id),
+                                  paid: controller.paid(member.id),
+                                  balance: controller.balance(member.id),
+                                  payments: controller.paymentsFor(member.id),
+                                  onQuickDeposit: canManage
+                                      ? () => showKhataPaymentDialog(
+                                          context,
+                                          controller,
+                                          memberList,
+                                          initialMemberId: member.id,
+                                          prefillDue: true,
+                                        )
+                                      : null,
+                                  onEdit: canManage
+                                      ? (payment) => showKhataPaymentDialog(
+                                          context,
+                                          controller,
+                                          memberList,
+                                          existing: payment,
+                                        )
+                                      : null,
+                                  onDelete: canManage
+                                      ? controller.deletePayment
+                                      : null,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
               ),
               if (canManage && memberList.isNotEmpty)
                 KhataDockedActionBar(
-                  child: KhataButton.primary(
-                    label: 'Add Payment',
-                    icon: Icons.add_rounded,
-                    onPressed: () => showKhataPaymentDialog(
-                      context,
-                      controller,
-                      memberList,
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Collected',
+                              style: context.khataText.labelSmall?.copyWith(
+                                color: khata.mutedForeground,
+                                letterSpacing: 0,
+                              ),
+                            ),
+                            Text(
+                              '৳${totalPaid.toStringAsFixed(2)}',
+                              style: context.khataAmountStyle(
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.w800,
+                                color: khata.advance,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: KhataSpace.md),
+                      KhataButton.primary(
+                        label: 'Add Payment',
+                        icon: Icons.add_rounded,
+                        fullWidth: false,
+                        onPressed: () => showKhataPaymentDialog(
+                          context,
+                          controller,
+                          memberList,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -116,15 +164,17 @@ class PaymentScreen extends StatelessWidget {
   }
 }
 
-class _PaymentSummaryRow extends StatelessWidget {
+class _CollectionHeaderPanel extends StatelessWidget {
   final double totalExpenses;
   final double totalPaid;
   final double netDue;
+  final double coverage;
 
-  const _PaymentSummaryRow({
+  const _CollectionHeaderPanel({
     required this.totalExpenses,
     required this.totalPaid,
     required this.netDue,
+    required this.coverage,
   });
 
   @override
@@ -133,46 +183,55 @@ class _PaymentSummaryRow extends StatelessWidget {
     final bool isDue = netDue > 0.01;
 
     return KhataCard(
-      color: khata.muted,
+      color: khata.card,
       elevated: false,
-      padding: const EdgeInsets.symmetric(
-        horizontal: KhataSpace.lg,
-        vertical: KhataSpace.md,
-      ),
-      child: Row(
+      padding: const EdgeInsets.all(KhataSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: _CompactMetric(
-              label: 'Expenses',
-              value: '৳${totalExpenses.toStringAsFixed(0)}',
-              color: khata.foreground,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _CompactMetric(
+                  label: 'Expenses',
+                  value: '৳${totalExpenses.toStringAsFixed(0)}',
+                  color: khata.expense,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 28,
+                color: khata.border,
+                margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
+              ),
+              Expanded(
+                child: _CompactMetric(
+                  label: 'Paid',
+                  value: '৳${totalPaid.toStringAsFixed(0)}',
+                  color: khata.advance,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 28,
+                color: khata.border,
+                margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
+              ),
+              Expanded(
+                child: _CompactMetric(
+                  label: isDue ? 'Net Due' : 'Surplus',
+                  value: '৳${netDue.abs().toStringAsFixed(0)}',
+                  color: isDue ? khata.due : khata.advance,
+                ),
+              ),
+            ],
           ),
-          Container(
-            width: 1,
-            height: 28,
-            color: khata.border,
-            margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
-          ),
-          Expanded(
-            child: _CompactMetric(
-              label: 'Paid',
-              value: '৳${totalPaid.toStringAsFixed(0)}',
-              color: khata.advance,
-            ),
-          ),
-          Container(
-            width: 1,
-            height: 28,
-            color: khata.border,
-            margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
-          ),
-          Expanded(
-            child: _CompactMetric(
-              label: isDue ? 'Net Due' : 'Advance',
-              value: '৳${netDue.abs().toStringAsFixed(0)}',
-              color: isDue ? khata.due : khata.advance,
-            ),
+          const SizedBox(height: KhataSpace.md),
+          KhataProportionBar(
+            fraction: coverage,
+            fillColor: isDue ? khata.due : khata.advance,
+            trackColor: khata.muted,
+            height: 6,
           ),
         ],
       ),
@@ -212,8 +271,8 @@ class _CompactMetric extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.khataAmountStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
             color: color,
           ),
         ),

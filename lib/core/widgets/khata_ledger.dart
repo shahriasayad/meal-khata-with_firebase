@@ -16,19 +16,30 @@ enum KhataBalanceStatus {
   }
 }
 
-enum KhataBadgeTone { primary, advance, due, neutral, destructive }
+enum KhataBadgeTone {
+  primary,
+  meal,
+  expense,
+  advance,
+  due,
+  neutral,
+  destructive,
+}
 
-/// Terracotta initial avatar used consistently across member lists and settings.
+/// Monogram avatar with configurable tone so different screens and member states
+/// carry clear semantic differentiation rather than a single flat color.
 class KhataAvatar extends StatelessWidget {
   final String name;
   final double radius;
   final bool soft;
+  final KhataBadgeTone tone;
 
   const KhataAvatar({
     super.key,
     required this.name,
     this.radius = 20,
-    this.soft = false,
+    this.soft = true,
+    this.tone = KhataBadgeTone.primary,
   });
 
   @override
@@ -38,21 +49,53 @@ class KhataAvatar extends StatelessWidget {
         ? name.trim()[0].toUpperCase()
         : '?';
 
+    final (Color bg, Color fg) = _resolveColors(khata);
+
     return ExcludeSemantics(
-      child: CircleAvatar(
-        radius: radius,
-        backgroundColor: soft ? khata.primarySoft : khata.primary,
-        foregroundColor: soft ? khata.primaryInk : khata.onPrimary,
+      child: Container(
+        width: radius * 2,
+        height: radius * 2,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(radius * 0.62),
+          border: soft
+              ? Border.all(color: fg.withValues(alpha: 0.14), width: 1)
+              : null,
+        ),
         child: Text(
           initial,
           style: TextStyle(
             fontFamily: 'PlusJakartaSans',
-            fontWeight: FontWeight.w700,
-            fontSize: radius * 0.8,
+            fontWeight: FontWeight.w800,
+            fontSize: radius * 0.78,
+            color: fg,
           ),
         ),
       ),
     );
+  }
+
+  (Color, Color) _resolveColors(KhataColors khata) {
+    if (!soft) {
+      return (khata.primary, khata.onPrimary);
+    }
+    switch (tone) {
+      case KhataBadgeTone.primary:
+        return (khata.primarySoft, khata.primaryInk);
+      case KhataBadgeTone.meal:
+        return (khata.mealBg, khata.meal);
+      case KhataBadgeTone.expense:
+        return (khata.expenseBg, khata.expense);
+      case KhataBadgeTone.advance:
+        return (khata.advanceBg, khata.advance);
+      case KhataBadgeTone.due:
+        return (khata.dueBg, khata.due);
+      case KhataBadgeTone.destructive:
+        return (khata.destructiveBg, khata.destructiveInk);
+      case KhataBadgeTone.neutral:
+        return (khata.muted, khata.mutedForeground);
+    }
   }
 }
 
@@ -136,6 +179,12 @@ class KhataBadge extends StatelessWidget {
       case KhataBadgeTone.primary:
         fg = khata.primaryInk;
         bg = khata.primarySoft;
+      case KhataBadgeTone.meal:
+        fg = khata.meal;
+        bg = khata.mealBg;
+      case KhataBadgeTone.expense:
+        fg = khata.expense;
+        bg = khata.expenseBg;
       case KhataBadgeTone.advance:
         fg = khata.advance;
         bg = khata.advanceBg;
@@ -169,8 +218,55 @@ class KhataBadge extends StatelessWidget {
   }
 }
 
-/// Hero Kitchen Ledger card on the Home/Dashboard screen highlighting
-/// current Meal Rate alongside Total Meals and Mess Balance.
+/// Accessible horizontal proportion bar for visual cashflow coverage, category
+/// spend share, and member payment progress. Respects reduced-motion settings.
+class KhataProportionBar extends StatelessWidget {
+  final double fraction;
+  final Color fillColor;
+  final Color? trackColor;
+  final double height;
+
+  const KhataProportionBar({
+    super.key,
+    required this.fraction,
+    required this.fillColor,
+    this.trackColor,
+    this.height = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final clamped = fraction.clamp(0.0, 1.0);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(KhataRadius.pill),
+      child: Container(
+        height: height,
+        width: double.infinity,
+        color: trackColor ?? khata.muted,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedFractionallySizedBox(
+            duration: reduceMotion ? Duration.zero : KhataMotion.standard,
+            curve: KhataMotion.ease,
+            widthFactor: clamped,
+            child: Container(
+              height: height,
+              decoration: BoxDecoration(
+                color: fillColor,
+                borderRadius: BorderRadius.circular(KhataRadius.pill),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Editorial Hero Ledger surface used in summary showcases and reusable tests.
 class KhataHeroLedgerCard extends StatelessWidget {
   final String eyebrow;
   final String mealRateValue;
@@ -192,52 +288,55 @@ class KhataHeroLedgerCard extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
 
-    return KhataCard(
+    return Container(
       padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: khata.masthead,
+        borderRadius: BorderRadius.circular(KhataRadius.bento),
+        border: Border.all(color: khata.mastheadBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: khata.primarySoft,
-                  borderRadius: BorderRadius.circular(KhataRadius.control),
-                ),
-                child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.restaurant_menu_outlined,
-                    size: 20,
-                    color: khata.primaryInk,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: khata.mastheadSurface,
+                    borderRadius: BorderRadius.circular(KhataRadius.pill),
+                    border: Border.all(color: khata.mastheadBorder),
+                  ),
+                  child: Text(
+                    eyebrow,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: khata.mastheadForeground,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: KhataSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      eyebrow,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: khata.primaryInk,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'Current Meal Rate',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: khata.mutedForeground,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: KhataSpace.sm),
+              Flexible(
+                flex: 0,
+                child: Text(
+                  'Meal Rate',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: khata.mastheadMuted,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: KhataSpace.lg),
+          const SizedBox(height: KhataSpace.md),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -246,12 +345,13 @@ class KhataHeroLedgerCard extends StatelessWidget {
               style: context.khataAmountStyle(
                 fontSize: 34,
                 fontWeight: FontWeight.w800,
+                color: khata.mastheadForeground,
                 height: 1.1,
               ),
             ),
           ),
           const SizedBox(height: KhataSpace.lg),
-          Divider(color: khata.border, height: 1),
+          Divider(color: khata.mastheadBorder, height: 1),
           const SizedBox(height: KhataSpace.md),
           Row(
             children: [
@@ -259,19 +359,23 @@ class KhataHeroLedgerCard extends StatelessWidget {
                 child: _HeroSupportingMetric(
                   label: 'Total Meals',
                   value: totalMealsValue,
+                  onMasthead: true,
                 ),
               ),
               Container(
                 width: 1,
                 height: 34,
-                color: khata.border,
+                color: khata.mastheadBorder,
                 margin: const EdgeInsets.symmetric(horizontal: KhataSpace.md),
               ),
               Expanded(
                 child: _HeroSupportingMetric(
                   label: 'Remaining Balance',
                   value: messBalanceValue,
-                  valueColor: balanceIsNegative ? khata.due : khata.advance,
+                  valueColor: balanceIsNegative
+                      ? AppColors.dueDark
+                      : AppColors.advanceDark,
+                  onMasthead: true,
                 ),
               ),
             ],
@@ -286,11 +390,13 @@ class _HeroSupportingMetric extends StatelessWidget {
   final String label;
   final String value;
   final Color? valueColor;
+  final bool onMasthead;
 
   const _HeroSupportingMetric({
     required this.label,
     required this.value,
     this.valueColor,
+    this.onMasthead = false,
   });
 
   @override
@@ -305,7 +411,9 @@ class _HeroSupportingMetric extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.bodySmall?.copyWith(color: khata.mutedForeground),
+          style: textTheme.bodySmall?.copyWith(
+            color: onMasthead ? khata.mastheadMuted : khata.mutedForeground,
+          ),
         ),
         const SizedBox(height: KhataSpace.xs),
         Text(
@@ -315,7 +423,9 @@ class _HeroSupportingMetric extends StatelessWidget {
           style: context.khataAmountStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: valueColor ?? khata.foreground,
+            color:
+                valueColor ??
+                (onMasthead ? khata.mastheadForeground : khata.foreground),
           ),
         ),
       ],
@@ -323,13 +433,14 @@ class _HeroSupportingMetric extends StatelessWidget {
   }
 }
 
-/// Consistent KPI stat tile: one outline terracotta icon, one value, one label.
-/// Uses intrinsic height so system text scaling never clips.
+/// Compact KPI tile with configurable accent tone.
 class KhataStatTile extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
   final Color? valueColor;
+  final Color? accentColor;
+  final Color? accentBg;
 
   const KhataStatTile({
     super.key,
@@ -337,6 +448,8 @@ class KhataStatTile extends StatelessWidget {
     required this.value,
     required this.icon,
     this.valueColor,
+    this.accentColor,
+    this.accentBg,
   });
 
   @override
@@ -354,11 +467,15 @@ class KhataStatTile extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: khata.primarySoft,
+              color: accentBg ?? khata.primarySoft,
               borderRadius: BorderRadius.circular(KhataRadius.control),
             ),
             child: ExcludeSemantics(
-              child: Icon(icon, size: 18, color: khata.primaryInk),
+              child: Icon(
+                icon,
+                size: 18,
+                color: accentColor ?? khata.primaryInk,
+              ),
             ),
           ),
           const SizedBox(height: KhataSpace.md),
@@ -385,12 +502,13 @@ class KhataStatTile extends StatelessWidget {
   }
 }
 
-/// Compact summary strip placed above lists (Expenses, Deposits, Contributions).
+/// Compact summary strip placed above focused lists.
 class KhataSummaryStrip extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
   final Color? valueColor;
+  final Color? iconColor;
   final Widget? trailing;
 
   const KhataSummaryStrip({
@@ -399,6 +517,7 @@ class KhataSummaryStrip extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueColor,
+    this.iconColor,
     this.trailing,
   });
 
@@ -417,7 +536,7 @@ class KhataSummaryStrip extends StatelessWidget {
       child: Row(
         children: [
           ExcludeSemantics(
-            child: Icon(icon, size: 20, color: khata.primaryInk),
+            child: Icon(icon, size: 20, color: iconColor ?? khata.primaryInk),
           ),
           const SizedBox(width: KhataSpace.sm),
           Expanded(
@@ -449,20 +568,24 @@ class KhataSummaryStrip extends StatelessWidget {
   }
 }
 
-/// Member ledger row showing avatar initial, name, meal/cost/paid breakdown,
-/// and accessible status chip. Adapts cleanly under large system text scales.
+/// Member ledger row (flush or card-framed) showing monogram, name, breakdown,
+/// optional inline meal share progress, and accessible status chip.
 class KhataMemberRow extends StatelessWidget {
   final String name;
   final String subtitle;
   final double balance;
+  final double? mealShare;
   final VoidCallback? onTap;
+  final bool framed;
 
   const KhataMemberRow({
     super.key,
     required this.name,
     required this.subtitle,
     required this.balance,
+    this.mealShare,
     this.onTap,
+    this.framed = true,
   });
 
   @override
@@ -470,16 +593,25 @@ class KhataMemberRow extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
     final bool isLargeText = MediaQuery.textScalerOf(context).scale(14) >= 18;
+    final status = KhataBalanceStatus.fromBalance(balance);
 
-    return KhataCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(KhataSpace.md),
+    final KhataBadgeTone avatarTone = switch (status) {
+      KhataBalanceStatus.due => KhataBadgeTone.due,
+      KhataBalanceStatus.advance => KhataBadgeTone.advance,
+      KhataBalanceStatus.settled => KhataBadgeTone.neutral,
+    };
+
+    final Widget inner = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: KhataSpace.lg,
+        vertical: KhataSpace.md,
+      ),
       child: Row(
         crossAxisAlignment: isLargeText
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          KhataAvatar(name: name, radius: 20),
+          KhataAvatar(name: name, radius: 19, tone: avatarTone),
           const SizedBox(width: KhataSpace.md),
           Expanded(
             child: Column(
@@ -498,6 +630,15 @@ class KhataMemberRow extends StatelessWidget {
                     color: khata.mutedForeground,
                   ),
                 ),
+                if (mealShare != null && mealShare! > 0) ...[
+                  const SizedBox(height: 6),
+                  KhataProportionBar(
+                    fraction: mealShare!,
+                    fillColor: khata.meal,
+                    trackColor: khata.muted,
+                    height: 4,
+                  ),
+                ],
                 if (isLargeText) ...[
                   const SizedBox(height: KhataSpace.sm),
                   KhataStatusChip(balance: balance),
@@ -507,18 +648,31 @@ class KhataMemberRow extends StatelessWidget {
           ),
           if (!isLargeText) ...[
             const SizedBox(width: KhataSpace.sm),
-            Flexible(
-              flex: 0,
-              child: KhataStatusChip(balance: balance),
-            ),
+            Flexible(flex: 0, child: KhataStatusChip(balance: balance)),
           ],
         ],
       ),
     );
+
+    if (!framed) {
+      return Material(
+        color: Colors.transparent,
+        child: onTap == null
+            ? inner
+            : InkWell(
+                onTap: onTap,
+                splashColor: khata.primaryInk.withValues(alpha: 0.06),
+                child: inner,
+              ),
+      );
+    }
+
+    return KhataCard(onTap: onTap, padding: EdgeInsets.zero, child: inner);
   }
 }
 
-/// Ledger entry row for Expenses and Contributions/Deposits.
+/// Ledger entry row for Expenses and Contributions/Deposits. Supports both
+/// flush-inside-sheet mode and standalone card mode.
 class KhataEntryRow extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -529,6 +683,7 @@ class KhataEntryRow extends StatelessWidget {
   final Color? iconBg;
   final Widget? trailingActions;
   final VoidCallback? onTap;
+  final bool framed;
 
   const KhataEntryRow({
     super.key,
@@ -541,6 +696,7 @@ class KhataEntryRow extends StatelessWidget {
     this.iconBg,
     this.trailingActions,
     this.onTap,
+    this.framed = true,
   });
 
   @override
@@ -548,24 +704,23 @@ class KhataEntryRow extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
 
-    return KhataCard(
-      onTap: onTap,
+    final Widget inner = Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: KhataSpace.md,
+        horizontal: KhataSpace.lg,
         vertical: KhataSpace.md,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
-              color: iconBg ?? khata.primarySoft,
+              color: iconBg ?? khata.expenseBg,
               borderRadius: BorderRadius.circular(KhataRadius.control),
             ),
             child: ExcludeSemantics(
-              child: Icon(icon, size: 20, color: iconColor ?? khata.primaryInk),
+              child: Icon(icon, size: 19, color: iconColor ?? khata.expense),
             ),
           ),
           const SizedBox(width: KhataSpace.md),
@@ -597,7 +752,7 @@ class KhataEntryRow extends StatelessWidget {
               Text(
                 amount,
                 style: context.khataAmountStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: amountColor ?? khata.foreground,
                 ),
@@ -611,5 +766,20 @@ class KhataEntryRow extends StatelessWidget {
         ],
       ),
     );
+
+    if (!framed) {
+      return Material(
+        color: Colors.transparent,
+        child: onTap == null
+            ? inner
+            : InkWell(
+                onTap: onTap,
+                splashColor: khata.primaryInk.withValues(alpha: 0.06),
+                child: inner,
+              ),
+      );
+    }
+
+    return KhataCard(onTap: onTap, padding: EdgeInsets.zero, child: inner);
   }
 }

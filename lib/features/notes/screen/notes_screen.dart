@@ -9,6 +9,7 @@ import '../../../core/widgets/khata_widgets.dart';
 import '../../../data/models/note_model.dart';
 import '../controller/notes_controller.dart';
 
+/// 2-column editorial pinboard grid for bazaar lists and kitchen reminders.
 class NotesScreen extends StatelessWidget {
   const NotesScreen({super.key});
 
@@ -36,23 +37,35 @@ class NotesScreen extends StatelessWidget {
                   );
                 }
 
-                return ListView.separated(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    KhataSpace.sm,
-                    gutter,
-                    KhataSpace.xl,
-                  ),
-                  itemCount: notes.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: KhataSpace.md),
-                  itemBuilder: (context, index) {
-                    final note = notes[index];
-                    return _NoteCard(
-                      key: ValueKey(note.id),
-                      note: note,
-                      onTap: () => _showEditor(context, controller, note: note),
-                      onDelete: () => _confirmDelete(context, controller, note),
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 560 ? 3 : 2;
+                    return GridView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        gutter,
+                        KhataSpace.sm,
+                        gutter,
+                        KhataSpace.xl,
+                      ),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: KhataSpace.md,
+                        crossAxisSpacing: KhataSpace.md,
+                        childAspectRatio: 0.92,
+                      ),
+                      itemCount: notes.length,
+                      itemBuilder: (context, index) {
+                        final note = notes[index];
+                        return _PinboardNoteTile(
+                          key: ValueKey(note.id),
+                          note: note,
+                          accentIndex: index,
+                          onTap: () =>
+                              _showEditor(context, controller, note: note),
+                          onDelete: () =>
+                              _confirmDelete(context, controller, note),
+                        );
+                      },
                     );
                   },
                 );
@@ -102,14 +115,16 @@ class NotesScreen extends StatelessWidget {
   }
 }
 
-class _NoteCard extends StatelessWidget {
+class _PinboardNoteTile extends StatelessWidget {
   final Note note;
+  final int accentIndex;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
-  const _NoteCard({
+  const _PinboardNoteTile({
     super.key,
     required this.note,
+    required this.accentIndex,
     required this.onTap,
     required this.onDelete,
   });
@@ -120,59 +135,80 @@ class _NoteCard extends StatelessWidget {
     final textTheme = context.khataText;
     final preview = note.content.trim().isEmpty
         ? 'No content'
-        : note.content.trim().replaceAll('\n', ' ');
+        : note.content.trim();
+
+    final accentColors = [khata.meal, khata.expense, khata.advance];
+    final accent = accentColors[accentIndex % accentColors.length];
 
     return KhataCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(
-        KhataSpace.lg,
-        KhataSpace.md,
-        KhataSpace.xs,
-        KhataSpace.md,
-      ),
+      padding: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  note.title,
-                  style: textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          Container(height: 4, color: accent),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KhataSpace.md,
+                KhataSpace.sm,
+                KhataSpace.xs,
+                KhataSpace.md,
               ),
-              KhataIconButton(
-                icon: Icons.delete_outline,
-                tooltip: 'Delete note',
-                iconSize: 20,
-                color: khata.destructiveInk,
-                onPressed: onDelete,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            note.title,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      KhataIconButton(
+                        icon: Icons.delete_outline,
+                        tooltip: 'Delete note',
+                        iconSize: 18,
+                        color: khata.destructiveInk,
+                        onPressed: onDelete,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: KhataSpace.sm),
+                      child: Text(
+                        preview,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: khata.mutedForeground,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: KhataSpace.xs),
+                  Text(
+                    DateFormat('dd MMM · hh:mm a').format(note.updatedAt),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: khata.mutedForeground,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: KhataSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  preview,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: khata.mutedForeground,
-                  ),
-                ),
-                const SizedBox(height: KhataSpace.sm),
-                Text(
-                  'Updated ${DateFormat('dd MMM yyyy · hh:mm a').format(note.updatedAt)}',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: khata.mutedForeground,
-                  ),
-                ),
-              ],
             ),
           ),
         ],

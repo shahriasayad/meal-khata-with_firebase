@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../theme/khata_colors.dart';
 
-/// Responsive horizontal padding & centered column constraint (720dp max on
+/// Responsive horizontal padding & centered column constraint (760dp max on
 /// wide screens, 16dp gutter on phones, 24dp gutter on >=600dp).
 class KhataConstrainedBody extends StatelessWidget {
   final Widget child;
@@ -32,8 +32,8 @@ class KhataConstrainedBody extends StatelessWidget {
   }
 }
 
-/// Soft UI Evolution surface card: subtle warm elevation in light mode,
-/// crisp 1px border in dark mode, zero layout shift on tap.
+/// Deliberate surface container for featured bento blocks and grouped panels.
+/// Crisp 1px hairline border with whisper-light shadow in light mode.
 class KhataCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -79,8 +79,8 @@ class KhataCard extends StatelessWidget {
             : InkWell(
                 onTap: onTap,
                 borderRadius: borderRadius,
-                splashColor: khata.primary.withValues(alpha: 0.08),
-                highlightColor: khata.primary.withValues(alpha: 0.04),
+                splashColor: khata.primaryInk.withValues(alpha: 0.08),
+                highlightColor: khata.primaryInk.withValues(alpha: 0.04),
                 child: content,
               ),
       ),
@@ -88,15 +88,148 @@ class KhataCard extends StatelessWidget {
   }
 }
 
-/// Section header with title, optional meta subtitle or trailing action.
+/// Editorial hairline-ruled sheet container that groups multiple ledger rows
+/// inside a single continuous plane separated by crisp 1px rules instead of
+/// repeating heavy floating cards for every item.
+class KhataLedgerSheet extends StatelessWidget {
+  final List<Widget> children;
+  final double dividerIndent;
+  final double dividerEndIndent;
+  final Color? backgroundColor;
+  final double radius;
+
+  const KhataLedgerSheet({
+    super.key,
+    required this.children,
+    this.dividerIndent = KhataSpace.lg,
+    this.dividerEndIndent = KhataSpace.lg,
+    this.backgroundColor,
+    this.radius = KhataRadius.card,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final borderRadius = BorderRadius.circular(radius);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: backgroundColor ?? khata.card,
+        borderRadius: borderRadius,
+        border: Border.all(color: khata.border, width: 1),
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < children.length; i++) ...[
+              children[i],
+              if (i < children.length - 1)
+                Divider(
+                  color: khata.border,
+                  height: 1,
+                  indent: dividerIndent,
+                  endIndent: dividerEndIndent,
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact, accessible interactive filter pill with optional count badge and
+/// purpose-coded active colors.
+class KhataFilterPill extends StatelessWidget {
+  final String label;
+  final String? count;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color? activeColor;
+  final Color? activeBg;
+
+  const KhataFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+    this.activeColor,
+    this.activeBg,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final fg = selected
+        ? (activeColor ?? khata.primaryInk)
+        : khata.mutedForeground;
+    final bg = selected ? (activeBg ?? khata.primarySoft) : khata.card;
+    final border = selected
+        ? (activeColor ?? khata.primaryInk).withValues(alpha: 0.35)
+        : khata.border;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: bg,
+        shape: StadiumBorder(side: BorderSide(color: border, width: 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 38),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.khataText.labelMedium?.copyWith(
+                      color: fg,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      count!,
+                      style: context.khataAmountStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: fg.withValues(alpha: selected ? 0.95 : 0.75),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Editorial section header with title, optional micro-eyebrow, subtitle, or
+/// trailing action widget.
 class KhataSectionHeader extends StatelessWidget {
   final String title;
+  final String? eyebrow;
   final String? subtitle;
   final Widget? trailing;
 
   const KhataSectionHeader({
     super.key,
     required this.title,
+    this.eyebrow,
     this.subtitle,
     this.trailing,
   });
@@ -107,14 +240,31 @@ class KhataSectionHeader extends StatelessWidget {
     final textTheme = context.khataText;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: textTheme.titleLarge,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (eyebrow != null) ...[
+                Text(
+                  eyebrow!.toUpperCase(),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: khata.mutedForeground,
+                    letterSpacing: 0.9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+              ],
+              Text(
+                title,
+                style: textTheme.titleLarge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ),
         if (trailing != null)
@@ -222,8 +372,8 @@ class KhataSyncBanner extends StatelessWidget {
   }
 }
 
-/// Clean empty state: outline icon inside warm well, one concise message,
-/// and an optional primary action button when role permissions allow.
+/// Clean empty state: outline icon inside subtle geometric frame, one concise
+/// message, and an optional primary action button when role permissions allow.
 class KhataEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -259,7 +409,7 @@ class KhataEmptyState extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: khata.muted,
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: khata.border),
                 ),
                 child: ExcludeSemantics(
@@ -295,11 +445,13 @@ class KhataEmptyState extends StatelessWidget {
 }
 
 /// Compact month switcher with >=48dp touch targets for previous / next month.
+/// Supports standard surface mode as well as `onMasthead` dark-header styling.
 class KhataMonthSwitcher extends StatelessWidget {
   final String label;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final bool compact;
+  final bool onMasthead;
 
   const KhataMonthSwitcher({
     super.key,
@@ -307,6 +459,7 @@ class KhataMonthSwitcher extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     this.compact = false,
+    this.onMasthead = false,
   });
 
   @override
@@ -314,12 +467,17 @@ class KhataMonthSwitcher extends StatelessWidget {
     final khata = context.khata;
     final textTheme = context.khataText;
 
+    final Color bg = onMasthead ? khata.mastheadSurface : khata.card;
+    final Color border = onMasthead ? khata.mastheadBorder : khata.border;
+    final Color fg = onMasthead ? khata.mastheadForeground : khata.foreground;
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: khata.card,
-        borderRadius: BorderRadius.circular(KhataRadius.control),
-        border: Border.all(color: khata.border),
-        boxShadow: khata.cardShadow,
+        color: bg,
+        borderRadius: BorderRadius.circular(
+          compact ? KhataRadius.pill : KhataRadius.control,
+        ),
+        border: Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
@@ -328,17 +486,22 @@ class KhataMonthSwitcher extends StatelessWidget {
             onPressed: onPrevious,
             tooltip: 'Previous month',
             icon: const Icon(Icons.chevron_left_rounded),
-            color: khata.foreground,
+            color: fg,
+            constraints: const BoxConstraints(
+              minWidth: KhataSpace.minTouchTarget,
+              minHeight: KhataSpace.minTouchTarget,
+            ),
           ),
           if (compact)
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 108),
+              constraints: const BoxConstraints(minWidth: 84, maxWidth: 132),
               child: Text(
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.titleSmall?.copyWith(
+                  color: fg,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -351,6 +514,7 @@ class KhataMonthSwitcher extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.titleMedium?.copyWith(
+                  color: fg,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -359,7 +523,11 @@ class KhataMonthSwitcher extends StatelessWidget {
             onPressed: onNext,
             tooltip: 'Next month',
             icon: const Icon(Icons.chevron_right_rounded),
-            color: khata.foreground,
+            color: fg,
+            constraints: const BoxConstraints(
+              minWidth: KhataSpace.minTouchTarget,
+              minHeight: KhataSpace.minTouchTarget,
+            ),
           ),
         ],
       ),
@@ -371,8 +539,13 @@ class KhataMonthSwitcher extends StatelessWidget {
 /// of lists and OS gesture indicators.
 class KhataDockedActionBar extends StatelessWidget {
   final Widget child;
+  final Color? backgroundColor;
 
-  const KhataDockedActionBar({super.key, required this.child});
+  const KhataDockedActionBar({
+    super.key,
+    required this.child,
+    this.backgroundColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +554,7 @@ class KhataDockedActionBar extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: khata.canvas,
+        color: backgroundColor ?? khata.card,
         border: Border(top: BorderSide(color: khata.border)),
       ),
       child: SafeArea(

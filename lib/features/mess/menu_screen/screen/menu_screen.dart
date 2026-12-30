@@ -14,6 +14,7 @@ import '../../invitations_screen/screen/invitations_screen.dart';
 import '../../meal_history_report/screen/meal_history_report_screen.dart';
 import '../../members_screen/screen/members_screen.dart';
 import '../../settings_screen/screen/settings_screen.dart';
+import '../../summary_screen/screen/summary_screen.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -22,95 +23,59 @@ class MenuScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = Get.find<AuthViewModel>();
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Menu & More')),
-      body: KhataConstrainedBody(
-        child: Obx(() {
-          final bool canInvite =
-              auth.hasPermission(AppPermission.manageInvitations) &&
-              auth.hasActiveGroup;
-          final groupName = auth.activeGroup.value?.name;
-          final roleLabel = auth.roleLabel;
+      body: SafeArea(
+        child: KhataConstrainedBody(
+          child: Obx(() {
+            final bool canInvite =
+                auth.hasPermission(AppPermission.manageInvitations) &&
+                auth.hasActiveGroup;
+            final group = auth.activeGroup.value;
+            final groupName = group?.name;
+            final userName =
+                auth.currentUser.value?.displayName.isNotEmpty == true
+                ? auth.currentUser.value!.displayName
+                : 'Mess User';
+            final roleLabel = auth.roleLabel;
+            final isManager = auth.isManager;
 
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              gutter,
-              KhataSpace.sm,
-              gutter,
-              KhataSpace.xl,
-            ),
-            children: [
-              _MenuSectionCard(
-                items: [
-                  _MenuRowData(
-                    title: 'Members',
-                    icon: Icons.people_outline,
-                    onTap: () => Get.to(() => const MembersScreen()),
-                  ),
-                  _MenuRowData(
-                    title: 'Categories',
-                    icon: Icons.label_outline,
-                    onTap: () => Get.to(() => const CategoriesScreen()),
-                  ),
-                  _MenuRowData(
-                    title: 'Meal History',
-                    icon: Icons.table_view_outlined,
-                    onTap: () => Get.to(() => const MealHistoryReportScreen()),
-                  ),
-                  _MenuRowData(
-                    title: 'Contributions',
-                    icon: Icons.history_outlined,
-                    onTap: () =>
-                        Get.to(() => const ContributionHistoryScreen()),
-                  ),
-                  _MenuRowData(
-                    title: 'Notes',
-                    icon: Icons.sticky_note_2_outlined,
-                    onTap: () => Get.to(() => const NotesScreen()),
-                  ),
-                  if (canInvite)
-                    _MenuRowData(
-                      title: 'Invitations',
-                      icon: Icons.vpn_key_outlined,
-                      onTap: () => Get.to(
-                        () => const InvitationsScreen(),
-                        binding: BindingsBuilder(() {
-                          Get.lazyPut<InvitationsScreenController>(
-                            () => InvitationsScreenController(),
-                          );
-                        }),
-                      ),
-                    ),
-                  _MenuRowData(
-                    title: 'Settings',
-                    icon: Icons.settings_outlined,
-                    trailing: KhataBadge(
-                      label: roleLabel,
-                      tone: auth.isManager
-                          ? KhataBadgeTone.primary
-                          : KhataBadgeTone.neutral,
-                    ),
-                    onTap: () => Get.to(() => const SettingsScreen()),
-                  ),
-                ],
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                KhataSpace.md,
+                gutter,
+                KhataSpace.xxl,
               ),
-              if (groupName != null && groupName.isNotEmpty) ...[
-                const SizedBox(height: KhataSpace.md),
-                KhataCard(
-                  color: context.khata.muted,
-                  elevated: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KhataSpace.lg,
-                    vertical: KhataSpace.md,
+              children: [
+                // 1. Editorial Workspace Identity Banner
+                Container(
+                  padding: const EdgeInsets.all(KhataSpace.lg),
+                  decoration: BoxDecoration(
+                    color: khata.masthead,
+                    borderRadius: BorderRadius.circular(KhataRadius.bento),
+                    border: Border.all(color: khata.mastheadBorder),
                   ),
                   child: Row(
                     children: [
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.groups_outlined,
-                          size: 20,
-                          color: context.khata.primaryInk,
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: khata.mastheadSurface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: khata.mastheadBorder),
+                        ),
+                        child: Text(
+                          userName.trim().isNotEmpty
+                              ? userName.trim()[0].toUpperCase()
+                              : 'M',
+                          style: context.khataText.titleLarge?.copyWith(
+                            color: khata.mastheadForeground,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       const SizedBox(width: KhataSpace.md),
@@ -119,50 +84,208 @@ class MenuScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Active Mess Group',
-                              style: context.khataText.labelSmall,
-                            ),
-                            Text(
-                              groupName,
+                              userName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: context.khataText.titleSmall?.copyWith(
+                              style: context.khataText.titleMedium?.copyWith(
+                                color: khata.mastheadForeground,
                                 fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              groupName != null && groupName.isNotEmpty
+                                  ? '$groupName · ${group!.memberCount} members'
+                                  : 'Meal Khata Workspace',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.khataText.bodySmall?.copyWith(
+                                color: khata.mastheadMuted,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: KhataSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isManager
+                              ? AppColors.expenseBgDark
+                              : khata.mastheadSurface,
+                          borderRadius: BorderRadius.circular(KhataRadius.pill),
+                          border: Border.all(color: khata.mastheadBorder),
+                        ),
+                        child: Text(
+                          roleLabel,
+                          style: context.khataText.labelMedium?.copyWith(
+                            color: isManager
+                                ? AppColors.expenseDark
+                                : khata.mastheadMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
+
+                const SizedBox(height: KhataSpace.xl),
+
+                // 2. Reports & Exports Visual Strip
+                const KhataSectionHeader(
+                  eyebrow: 'Reports & Audits',
+                  title: 'Statements',
+                ),
+                const SizedBox(height: KhataSpace.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _FeatureReportTile(
+                        title: 'Summary',
+                        subtitle: 'PDF balance',
+                        icon: Icons.summarize_outlined,
+                        accent: khata.primaryInk,
+                        accentBg: khata.primarySoft,
+                        onTap: () => Get.to(() => const SummaryScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: KhataSpace.sm),
+                    Expanded(
+                      child: _FeatureReportTile(
+                        title: 'Meal History',
+                        subtitle: 'Daily matrix',
+                        icon: Icons.table_view_outlined,
+                        accent: khata.meal,
+                        accentBg: khata.mealBg,
+                        onTap: () =>
+                            Get.to(() => const MealHistoryReportScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: KhataSpace.sm),
+                    Expanded(
+                      child: _FeatureReportTile(
+                        title: 'Contributions',
+                        subtitle: 'Deposit log',
+                        icon: Icons.history_outlined,
+                        accent: khata.advance,
+                        accentBg: khata.advanceBg,
+                        onTap: () =>
+                            Get.to(() => const ContributionHistoryScreen()),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: KhataSpace.xl),
+
+                // 3. Group Directory Section
+                const KhataSectionHeader(
+                  eyebrow: 'Workspace',
+                  title: 'Group Setup',
+                ),
+                const SizedBox(height: KhataSpace.md),
+                KhataLedgerSheet(
+                  dividerIndent: 60,
+                  children: [
+                    _DirectoryRow(
+                      title: 'Members',
+                      subtitle: 'Roster order & participants',
+                      icon: Icons.people_outline,
+                      accent: khata.primaryInk,
+                      accentBg: khata.primarySoft,
+                      onTap: () => Get.to(() => const MembersScreen()),
+                    ),
+                    _DirectoryRow(
+                      title: 'Categories',
+                      subtitle: 'Bazaar & kitchen expense tags',
+                      icon: Icons.label_outline,
+                      accent: khata.expense,
+                      accentBg: khata.expenseBg,
+                      onTap: () => Get.to(() => const CategoriesScreen()),
+                    ),
+                    if (canInvite)
+                      _DirectoryRow(
+                        title: 'Invitations',
+                        subtitle: 'Join codes & pending requests',
+                        icon: Icons.vpn_key_outlined,
+                        accent: khata.meal,
+                        accentBg: khata.mealBg,
+                        onTap: () => Get.to(
+                          () => const InvitationsScreen(),
+                          binding: BindingsBuilder(() {
+                            Get.lazyPut<InvitationsScreenController>(
+                              () => InvitationsScreenController(),
+                            );
+                          }),
+                        ),
+                      ),
+                  ],
+                ),
+
+                const SizedBox(height: KhataSpace.xl),
+
+                // 4. Utilities & Preferences Section
+                const KhataSectionHeader(
+                  eyebrow: 'Preferences',
+                  title: 'Tools & Account',
+                ),
+                const SizedBox(height: KhataSpace.md),
+                KhataLedgerSheet(
+                  dividerIndent: 60,
+                  children: [
+                    _DirectoryRow(
+                      title: 'Notes',
+                      subtitle: 'Bazaar lists & reminders',
+                      icon: Icons.sticky_note_2_outlined,
+                      accent: khata.meal,
+                      accentBg: khata.mealBg,
+                      onTap: () => Get.to(() => const NotesScreen()),
+                    ),
+                    _DirectoryRow(
+                      title: 'Settings',
+                      subtitle: 'Account, group & preferences',
+                      icon: Icons.settings_outlined,
+                      accent: khata.primaryInk,
+                      accentBg: khata.primarySoft,
+                      trailing: KhataBadge(
+                        label: roleLabel,
+                        tone: isManager
+                            ? KhataBadgeTone.primary
+                            : KhataBadgeTone.neutral,
+                      ),
+                      onTap: () => Get.to(() => const SettingsScreen()),
+                    ),
+                  ],
+                ),
               ],
-            ],
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
 }
 
-class _MenuRowData {
+class _FeatureReportTile extends StatelessWidget {
   final String title;
+  final String subtitle;
   final IconData icon;
+  final Color accent;
+  final Color accentBg;
   final VoidCallback onTap;
-  final Widget? trailing;
 
-  const _MenuRowData({
+  const _FeatureReportTile({
     required this.title,
+    required this.subtitle,
     required this.icon,
+    required this.accent,
+    required this.accentBg,
     required this.onTap,
-    this.trailing,
   });
-}
-
-class _MenuSectionCard extends StatelessWidget {
-  final List<_MenuRowData> items;
-
-  const _MenuSectionCard({required this.items});
 
   @override
   Widget build(BuildContext context) {
@@ -170,72 +293,128 @@ class _MenuSectionCard extends StatelessWidget {
     final textTheme = context.khataText;
 
     return KhataCard(
-      padding: EdgeInsets.zero,
+      onTap: onTap,
+      radius: KhataRadius.card,
+      padding: const EdgeInsets.all(KhataSpace.md),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (int i = 0; i < items.length; i++) ...[
-            InkWell(
-              onTap: items[i].onTap,
-              splashColor: khata.primary.withValues(alpha: 0.08),
-              highlightColor: khata.primary.withValues(alpha: 0.04),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 54),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KhataSpace.lg,
-                    vertical: KhataSpace.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: khata.primarySoft,
-                          borderRadius: BorderRadius.circular(
-                            KhataRadius.control,
-                          ),
-                        ),
-                        child: ExcludeSemantics(
-                          child: Icon(
-                            items[i].icon,
-                            size: 19,
-                            color: khata.primaryInk,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: KhataSpace.md),
-                      Expanded(
-                        child: Text(
-                          items[i].title,
-                          style: textTheme.titleMedium,
-                        ),
-                      ),
-                      if (items[i].trailing != null) ...[
-                        items[i].trailing!,
-                        const SizedBox(width: KhataSpace.sm),
-                      ],
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: khata.mutedForeground,
-                        ),
-                      ),
-                    ],
-                  ),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accentBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: ExcludeSemantics(child: Icon(icon, size: 19, color: accent)),
+          ),
+          const SizedBox(height: KhataSpace.md),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelSmall?.copyWith(
+              color: khata.mutedForeground,
+              letterSpacing: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DirectoryRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final Color accentBg;
+  final Widget? trailing;
+  final VoidCallback onTap;
+
+  const _DirectoryRow({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.accentBg,
+    required this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final textTheme = context.khataText;
+
+    return InkWell(
+      onTap: onTap,
+      splashColor: accent.withValues(alpha: 0.06),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KhataSpace.lg,
+            vertical: KhataSpace.md,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: accentBg,
+                  borderRadius: BorderRadius.circular(KhataRadius.control),
+                ),
+                child: ExcludeSemantics(
+                  child: Icon(icon, size: 19, color: accent),
                 ),
               ),
-            ),
-            if (i < items.length - 1)
-              Divider(
-                color: khata.border,
-                height: 1,
-                indent: 62,
-                endIndent: KhataSpace.lg,
+              const SizedBox(width: KhataSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: khata.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-          ],
-        ],
+              if (trailing != null) ...[
+                const SizedBox(width: KhataSpace.sm),
+                trailing!,
+              ],
+              const SizedBox(width: KhataSpace.xs),
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: khata.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

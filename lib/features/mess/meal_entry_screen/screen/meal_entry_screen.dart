@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/khata_colors.dart';
@@ -14,222 +15,525 @@ class MealEntryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = MealEntryScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Meal Entry'),
-        actions: [
-          Obx(() {
-            if (!controller.canManageMeals) return const SizedBox.shrink();
-            return TextButton.icon(
-              onPressed: controller.copyPreviousDay,
-              icon: const Icon(Icons.copy_all_outlined, size: 18),
-              label: const Text('Copy Prev'),
-            );
-          }),
-          const SizedBox(width: KhataSpace.xs),
-        ],
-      ),
-      body: KhataConstrainedBody(
-        child: Obx(() {
-          final canManage = controller.canManageMeals;
-          final isLoading = controller.isLoadingMeals;
-          final syncError = controller.mealsError;
-          final memberList = controller.members;
+      body: Obx(() {
+        final canManage = controller.canManageMeals;
+        final isLoading = controller.isLoadingMeals;
+        final syncError = controller.mealsError;
+        final memberList = controller.members;
+        final dailyTotal = controller.dailyTotalMeals;
+        final activeDiners = controller.activeDinersCount;
+        final estCost = controller.estimatedDayCost;
+        final selectedDate = controller.selectedDate.value;
+        final ribbonDays = controller.ribbonDays;
+        final isToday = controller.isTodaySelected;
 
-          if (memberList.isEmpty) {
-            return const KhataEmptyState(
-              icon: Icons.restaurant_outlined,
-              title: 'No members yet',
-              message: 'Add members from Menu before recording daily meals.',
-            );
-          }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Warm Saffron Kitchen Header & Interactive 7-Day Date Ribbon
+            _KitchenDateRibbonHeader(
+              monthYearLabel: controller.shortMonthYearLabel(),
+              fullDateLabel: controller.formattedDateLabel(),
+              selectedDate: selectedDate,
+              ribbonDays: ribbonDays,
+              isToday: isToday,
+              canManage: canManage,
+              dailyTotal: dailyTotal,
+              activeDiners: activeDiners,
+              memberCount: memberList.length,
+              savedTotalForDate: controller.savedTotalForDate,
+              onSelectDate: controller.selectDate,
+              onPreviousDay: controller.previousDay,
+              onNextDay: controller.nextDay,
+              onJumpToday: controller.jumpToToday,
+              onPickDate: () => controller.pickDate(context),
+              onCopyPrev: controller.copyPreviousDay,
+              onAddAllOne: () => controller.addToAllMembers(1),
+            ),
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  gutter,
-                  KhataSpace.sm,
-                  gutter,
-                  KhataSpace.sm,
-                ),
+            // 2. Continuous Hairline Roster Sheet
+            Expanded(
+              child: KhataConstrainedBody(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _MealDateBar(
-                      dateLabel: controller.formattedDateLabel(),
-                      dailyTotal: controller.dailyTotalMeals,
-                      onPreviousDay: controller.previousDay,
-                      onNextDay: controller.nextDay,
-                      onPickDate: () => controller.pickDate(context),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: gutter),
+                      child: KhataSyncBanner(
+                        isLoading: isLoading,
+                        errorMessage: syncError,
+                        onRetry: controller.retrySync,
+                        margin: const EdgeInsets.only(top: KhataSpace.md),
+                      ),
                     ),
-                    KhataSyncBanner(
-                      isLoading: isLoading,
-                      errorMessage: syncError,
-                      onRetry: controller.retrySync,
-                      margin: const EdgeInsets.only(top: KhataSpace.md),
+                    Expanded(
+                      child: memberList.isEmpty
+                          ? const KhataEmptyState(
+                              icon: Icons.restaurant_outlined,
+                              title: 'No members yet',
+                              message:
+                                  'Add members from Menu before recording daily meals.',
+                            )
+                          : ListView(
+                              padding: EdgeInsets.fromLTRB(
+                                gutter,
+                                KhataSpace.md,
+                                gutter,
+                                KhataSpace.xl,
+                              ),
+                              children: [
+                                KhataLedgerSheet(
+                                  dividerIndent: 0,
+                                  dividerEndIndent: 0,
+                                  children: [
+                                    for (final member in memberList)
+                                      _KitchenRosterRow(
+                                        key: ValueKey(member.id),
+                                        member: member,
+                                        monthlyMeals: controller
+                                            .memberMonthlyMeals(member.id),
+                                        currentMeals: controller.valueFor(
+                                          member.id,
+                                        ),
+                                        canManage: canManage,
+                                        textController: controller
+                                            .controllerFor(member.id),
+                                        onDecrement: () =>
+                                            controller.decrement(member.id, 1),
+                                        onIncrement: () =>
+                                            controller.increment(member.id, 1),
+                                        onHalfStep: () => controller.increment(
+                                          member.id,
+                                          0.5,
+                                        ),
+                                        onPreset: (val) => controller
+                                            .setMemberMeal(member.id, val),
+                                        onChanged: (_) =>
+                                            controller.notifyInputChanged(),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: ListView.separated(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    KhataSpace.xs,
-                    gutter,
-                    KhataSpace.xl,
-                  ),
-                  itemCount: memberList.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: KhataSpace.sm),
-                  itemBuilder: (_, int index) {
-                    final member = memberList[index];
-                    return _MealMemberStepperRow(
-                      key: ValueKey(member.id),
-                      member: member,
-                      canManage: canManage,
-                      textController: controller.controllerFor(member.id),
-                      onDecrement: () => controller.decrement(member.id, 1),
-                      onIncrement: () => controller.increment(member.id, 1),
-                      onChanged: (_) => controller.notifyInputChanged(),
-                    );
-                  },
+            ),
+
+            // 3. Sticky Bottom Kitchen Summary & Save Bar (Manager-only)
+            if (canManage && memberList.isNotEmpty)
+              KhataDockedActionBar(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${dailyTotal.toStringAsFixed(1)} meals',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.khataAmountStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: khata.meal,
+                            ),
+                          ),
+                          Text(
+                            estCost > 0
+                                ? 'Est. ৳${estCost.toStringAsFixed(0)} · $activeDiners/${memberList.length} active'
+                                : '$activeDiners/${memberList.length} active diners',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.khataText.labelSmall?.copyWith(
+                              color: khata.mutedForeground,
+                              letterSpacing: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: KhataSpace.md),
+                    Obx(
+                      () => KhataButton.primary(
+                        label: 'Save Meals',
+                        icon: Icons.check_rounded,
+                        fullWidth: false,
+                        isLoading: controller.isSaving.value,
+                        onPressed: controller.isSaving.value
+                            ? null
+                            : controller.saveMeals,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (canManage)
-                KhataDockedActionBar(
-                  child: Obx(
-                    () => KhataButton.primary(
-                      label: 'Save Meals',
-                      icon: Icons.check_rounded,
-                      isLoading: controller.isSaving.value,
-                      onPressed: controller.isSaving.value
-                          ? null
-                          : controller.saveMeals,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        }),
-      ),
+          ],
+        );
+      }),
     );
   }
 }
 
-class _MealDateBar extends StatelessWidget {
-  final String dateLabel;
+class _KitchenDateRibbonHeader extends StatelessWidget {
+  final String monthYearLabel;
+  final String fullDateLabel;
+  final DateTime selectedDate;
+  final List<DateTime> ribbonDays;
+  final bool isToday;
+  final bool canManage;
   final double dailyTotal;
+  final int activeDiners;
+  final int memberCount;
+  final double Function(DateTime) savedTotalForDate;
+  final ValueChanged<DateTime> onSelectDate;
   final VoidCallback onPreviousDay;
   final VoidCallback onNextDay;
+  final VoidCallback onJumpToday;
   final VoidCallback onPickDate;
+  final VoidCallback onCopyPrev;
+  final VoidCallback onAddAllOne;
 
-  const _MealDateBar({
-    required this.dateLabel,
+  const _KitchenDateRibbonHeader({
+    required this.monthYearLabel,
+    required this.fullDateLabel,
+    required this.selectedDate,
+    required this.ribbonDays,
+    required this.isToday,
+    required this.canManage,
     required this.dailyTotal,
+    required this.activeDiners,
+    required this.memberCount,
+    required this.savedTotalForDate,
+    required this.onSelectDate,
     required this.onPreviousDay,
     required this.onNextDay,
+    required this.onJumpToday,
     required this.onPickDate,
+    required this.onCopyPrev,
+    required this.onAddAllOne,
   });
 
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
 
-    return KhataCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KhataSpace.xs,
-        vertical: KhataSpace.xs,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: khata.card,
+        border: Border(bottom: BorderSide(color: khata.border)),
       ),
-      child: Row(
-        children: [
-          KhataIconButton(
-            icon: Icons.chevron_left_rounded,
-            tooltip: 'Previous day',
-            color: khata.foreground,
-            onPressed: onPreviousDay,
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: onPickDate,
-              borderRadius: BorderRadius.circular(KhataRadius.control),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhataSpace.sm,
-                  vertical: KhataSpace.sm,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+      child: SafeArea(
+        bottom: false,
+        child: KhataConstrainedBody(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              KhataSpace.md,
+              gutter,
+              KhataSpace.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Top row: Title + Kitchen badge + Calendar & Copy Prev
+                Row(
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            Icons.calendar_today_outlined,
-                            size: 15,
-                            color: khata.primaryInk,
-                          ),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: khata.mealBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.restaurant_menu_rounded,
+                          size: 18,
+                          color: khata.meal,
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            dateLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: KhataSpace.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Meal Entry',
+                            style: textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Day total: ${dailyTotal.toStringAsFixed(1)} meals',
-                      style: context.khataAmountStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: khata.primaryInk,
+                          Text(
+                            monthYearLabel,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: khata.meal,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    if (!isToday)
+                      TextButton(
+                        onPressed: onJumpToday,
+                        style: TextButton.styleFrom(
+                          foregroundColor: khata.meal,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: const Text('Today'),
+                      ),
+                    KhataIconButton(
+                      icon: Icons.calendar_month_outlined,
+                      tooltip: 'Pick date',
+                      color: khata.foreground,
+                      onPressed: onPickDate,
                     ),
                   ],
                 ),
-              ),
+
+                const SizedBox(height: KhataSpace.md),
+
+                // 7-Day Interactive Calendar Ribbon
+                Row(
+                  children: [
+                    for (int i = 0; i < ribbonDays.length; i++) ...[
+                      Expanded(
+                        child: _RibbonDayCell(
+                          date: ribbonDays[i],
+                          isSelected:
+                              ribbonDays[i].year == selectedDate.year &&
+                              ribbonDays[i].month == selectedDate.month &&
+                              ribbonDays[i].day == selectedDate.day,
+                          savedTotal: savedTotalForDate(ribbonDays[i]),
+                          onTap: () => onSelectDate(ribbonDays[i]),
+                        ),
+                      ),
+                      if (i < ribbonDays.length - 1) const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
+
+                const SizedBox(height: KhataSpace.md),
+
+                // Selected date context + Manager quick toolbar
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        fullDateLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: khata.mutedForeground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (canManage && memberCount > 0) ...[
+                      const SizedBox(width: KhataSpace.sm),
+                      _KitchenMiniAction(
+                        icon: Icons.exposure_plus_1_rounded,
+                        label: 'All +1',
+                        onTap: onAddAllOne,
+                      ),
+                      const SizedBox(width: 6),
+                      _KitchenMiniAction(
+                        icon: Icons.copy_all_outlined,
+                        label: 'Copy Prev',
+                        onTap: onCopyPrev,
+                      ),
+                    ] else ...[
+                      const SizedBox(width: KhataSpace.sm),
+                      KhataBadge(
+                        label: '${dailyTotal.toStringAsFixed(1)} meals',
+                        tone: KhataBadgeTone.meal,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ),
           ),
-          KhataIconButton(
-            icon: Icons.chevron_right_rounded,
-            tooltip: 'Next day',
-            color: khata.foreground,
-            onPressed: onNextDay,
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _MealMemberStepperRow extends StatelessWidget {
+class _RibbonDayCell extends StatelessWidget {
+  final DateTime date;
+  final bool isSelected;
+  final double savedTotal;
+  final VoidCallback onTap;
+
+  const _RibbonDayCell({
+    required this.date,
+    required this.isSelected,
+    required this.savedTotal,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final dayName = DateFormat('E').format(date).substring(0, 2);
+    final hasData = savedTotal > 0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    final Color bg = isSelected
+        ? khata.meal
+        : hasData
+        ? khata.mealBg.withValues(alpha: khata.isDark ? 0.55 : 0.65)
+        : khata.muted;
+    final Color fg = isSelected
+        ? (khata.isDark ? AppColors.backgroundDark : Colors.white)
+        : khata.foreground;
+    final Color subFg = isSelected
+        ? fg.withValues(alpha: 0.85)
+        : khata.mutedForeground;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label:
+          '${DateFormat('EEEE, d MMM').format(date)}, ${savedTotal.toStringAsFixed(1)} meals',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: reduceMotion ? Duration.zero : KhataMotion.fast,
+            curve: KhataMotion.ease,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(12),
+              border: isSelected
+                  ? null
+                  : Border.all(
+                      color: hasData
+                          ? khata.meal.withValues(alpha: 0.3)
+                          : khata.border,
+                    ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  dayName,
+                  style: context.khataText.labelSmall?.copyWith(
+                    fontSize: 10.5,
+                    letterSpacing: 0,
+                    color: subFg,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${date.day}',
+                  style: context.khataAmountStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: hasData
+                        ? (isSelected ? fg : khata.meal)
+                        : Colors.transparent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KitchenMiniAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _KitchenMiniAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    return Material(
+      color: khata.mealBg,
+      shape: StadiumBorder(
+        side: BorderSide(color: khata.meal.withValues(alpha: 0.25)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: Icon(icon, size: 14, color: khata.meal)),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: context.khataText.labelSmall?.copyWith(
+                  color: khata.meal,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KitchenRosterRow extends StatelessWidget {
   final Member member;
+  final double monthlyMeals;
+  final double currentMeals;
   final bool canManage;
   final TextEditingController textController;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
+  final VoidCallback onHalfStep;
+  final ValueChanged<double> onPreset;
   final ValueChanged<String> onChanged;
 
-  const _MealMemberStepperRow({
+  const _KitchenRosterRow({
     super.key,
     required this.member,
+    required this.monthlyMeals,
+    required this.currentMeals,
     required this.canManage,
     required this.textController,
     required this.onDecrement,
     required this.onIncrement,
+    required this.onHalfStep,
+    required this.onPreset,
     required this.onChanged,
   });
 
@@ -237,68 +541,200 @@ class _MealMemberStepperRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final bool hasMeals = currentMeals > 0;
 
-    return KhataCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KhataSpace.md,
-        vertical: KhataSpace.sm,
-      ),
-      child: Row(
-        children: [
-          KhataAvatar(name: member.name, radius: 19),
-          const SizedBox(width: KhataSpace.md),
-          Expanded(
-            child: Text(
-              member.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleMedium,
-            ),
+    return Container(
+      decoration: BoxDecoration(
+        color: hasMeals
+            ? khata.mealBg.withValues(alpha: khata.isDark ? 0.22 : 0.25)
+            : khata.card,
+        border: Border(
+          left: BorderSide(
+            color: hasMeals ? khata.meal : Colors.transparent,
+            width: 3,
           ),
-          const SizedBox(width: KhataSpace.sm),
-          if (canManage)
-            _StepperActionButton(
-              icon: Icons.remove_rounded,
-              tooltip: 'Decrease meals for ${member.name}',
-              onPressed: onDecrement,
-              isPrimary: false,
-            ),
-          const SizedBox(width: KhataSpace.xs),
-          SizedBox(
-            width: 60,
-            child: TextField(
-              controller: textController,
-              readOnly: !canManage,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        KhataSpace.md,
+        KhataSpace.md,
+        KhataSpace.md,
+        KhataSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              KhataAvatar(
+                name: member.name,
+                radius: 18,
+                tone: hasMeals ? KhataBadgeTone.meal : KhataBadgeTone.neutral,
               ),
-              textAlign: TextAlign.center,
-              style: context.khataAmountStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-              decoration: InputDecoration(
-                hintText: '0',
-                filled: true,
-                fillColor: canManage ? khata.canvas : khata.muted,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: 10,
-                  horizontal: 6,
+              const SizedBox(width: KhataSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Month: ${monthlyMeals.toStringAsFixed(1)} meals',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: khata.mutedForeground,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              onChanged: onChanged,
+              const SizedBox(width: KhataSpace.sm),
+              if (canManage) ...[
+                _StepperActionButton(
+                  icon: Icons.remove_rounded,
+                  tooltip: 'Decrease meals for ${member.name}',
+                  onPressed: onDecrement,
+                  isPrimary: false,
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 56,
+                  child: TextField(
+                    controller: textController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: context.khataAmountStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: hasMeals ? khata.meal : khata.foreground,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      filled: true,
+                      fillColor: khata.card,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 4,
+                      ),
+                    ),
+                    onChanged: onChanged,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _StepperActionButton(
+                  icon: Icons.add_rounded,
+                  tooltip: 'Increase meals for ${member.name}',
+                  onPressed: onIncrement,
+                  isPrimary: true,
+                ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: hasMeals ? khata.mealBg : khata.muted,
+                    borderRadius: BorderRadius.circular(KhataRadius.pill),
+                  ),
+                  child: Text(
+                    hasMeals
+                        ? '${currentMeals.toStringAsFixed(1)} meals'
+                        : '0 meals',
+                    style: context.khataAmountStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: hasMeals ? khata.meal : khata.mutedForeground,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (canManage) ...[
+            const SizedBox(height: KhataSpace.sm),
+            Padding(
+              padding: const EdgeInsets.only(left: 48),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in const [0.0, 1.0, 1.5, 2.0, 3.0])
+                    _QuickPresetChip(
+                      label: preset == preset.truncateToDouble()
+                          ? preset.toInt().toString()
+                          : preset.toString(),
+                      active: (currentMeals - preset).abs() < 0.001,
+                      onTap: () => onPreset(preset),
+                    ),
+                  _QuickPresetChip(
+                    label: '+½',
+                    active: false,
+                    accent: true,
+                    onTap: onHalfStep,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickPresetChip extends StatelessWidget {
+  final String label;
+  final bool active;
+  final bool accent;
+  final VoidCallback onTap;
+
+  const _QuickPresetChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final Color bg = active
+        ? khata.meal
+        : accent
+        ? khata.mealBg
+        : khata.muted;
+    final Color fg = active
+        ? (khata.isDark ? AppColors.backgroundDark : Colors.white)
+        : accent
+        ? khata.meal
+        : khata.mutedForeground;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Text(
+            label,
+            style: context.khataAmountStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: fg,
             ),
           ),
-          const SizedBox(width: KhataSpace.xs),
-          if (canManage)
-            _StepperActionButton(
-              icon: Icons.add_rounded,
-              tooltip: 'Increase meals for ${member.name}',
-              onPressed: onIncrement,
-              isPrimary: true,
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -324,18 +760,18 @@ class _StepperActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: isPrimary ? khata.primarySoft : khata.muted,
+        color: isPrimary ? khata.mealBg : khata.muted,
         borderRadius: BorderRadius.circular(KhataRadius.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: KhataSpace.minTouchTarget,
-            height: KhataSpace.minTouchTarget,
+            width: 44,
+            height: 44,
             child: Icon(
               icon,
               size: 20,
-              color: isPrimary ? khata.primaryInk : khata.foreground,
+              color: isPrimary ? khata.meal : khata.foreground,
             ),
           ),
         ),
