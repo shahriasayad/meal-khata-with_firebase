@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/screen_util.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/forgot_password_screen_controller.dart';
 
@@ -16,9 +17,9 @@ class ForgotPasswordScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24.w),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420.w),
               child: Form(
                 key: controller.formKey,
                 child: Column(
@@ -30,7 +31,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                           'Enter your email address and we will send you a password reset link.',
                       icon: Icons.mark_email_read_outlined,
                     ),
-                    const SizedBox(height: 24),
+                    24.vSpace,
                     TextFormField(
                       controller: controller.emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -43,26 +44,26 @@ class ForgotPasswordScreen extends StatelessWidget {
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    20.vSpace,
                     Obx(() {
                       final loading = controller.isLoading.value;
                       return SizedBox(
-                        height: 48,
+                        height: 48.h,
                         child: ElevatedButton(
                           onPressed: loading
                               ? null
                               : controller.submitResetRequest,
-                          child: const Text(
+                          child: Text(
                             'Send Reset Link',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       );
                     }),
-                    const SizedBox(height: 12),
+                    12.vSpace,
                     TextButton(
                       onPressed: controller.goBackToLogin,
                       child: const Text('Back to Sign In'),

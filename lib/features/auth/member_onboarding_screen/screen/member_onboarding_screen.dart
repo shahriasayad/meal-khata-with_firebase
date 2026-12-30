@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/screen_util.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/member_onboarding_screen_controller.dart';
 
@@ -25,9 +26,9 @@ class MemberOnboardingScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24.w),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420.w),
               child: Obx(() {
                 final busy = controller.isBusy.value;
                 if (controller.isPendingApproval) {
@@ -40,9 +41,9 @@ class MemberOnboardingScreen extends StatelessWidget {
                             'Your invitation was redeemed and your membership request is pending approval from your Mess Manager.',
                         icon: Icons.hourglass_top_rounded,
                       ),
-                      const SizedBox(height: 24),
+                      24.vSpace,
                       SizedBox(
-                        height: 48,
+                        height: 48.h,
                         child: ElevatedButton.icon(
                           onPressed: busy
                               ? null
@@ -86,15 +87,15 @@ class MemberOnboardingScreen extends StatelessWidget {
                           prefixIcon: Icon(Icons.key_outlined),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      20.vSpace,
                       SizedBox(
-                        height: 48,
+                        height: 48.h,
                         child: ElevatedButton(
                           onPressed: busy ? null : controller.redeemCode,
-                          child: const Text(
+                          child: Text(
                             'Join Group',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

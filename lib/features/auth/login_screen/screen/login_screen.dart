@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/screen_util.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/login_screen_controller.dart';
 
@@ -15,9 +16,9 @@ class LoginScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24.w),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420.w),
               child: Form(
                 key: controller.formKey,
                 child: Column(
@@ -27,7 +28,7 @@ class LoginScreen extends StatelessWidget {
                       title: 'Welcome to Meal Khata',
                       subtitle: 'Sign in to manage your mess meals & expenses',
                     ),
-                    const SizedBox(height: 28),
+                    28.vSpace,
                     TextFormField(
                       controller: controller.emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -39,7 +40,7 @@ class LoginScreen extends StatelessWidget {
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    14.vSpace,
                     Obx(
                       () => TextFormField(
                         controller: controller.passwordController,
@@ -71,24 +72,24 @@ class LoginScreen extends StatelessWidget {
                         child: const Text('Forgot password?'),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    8.vSpace,
                     Obx(() {
                       final loading = controller.isLoading.value;
                       return SizedBox(
-                        height: 48,
+                        height: 48.h,
                         child: ElevatedButton(
                           onPressed: loading ? null : controller.submitLogin,
-                          child: const Text(
+                          child: Text(
                             'Sign In',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       );
                     }),
-                    const SizedBox(height: 18),
+                    18.vSpace,
                     Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,

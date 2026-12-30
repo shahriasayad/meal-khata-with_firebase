@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/utils/screen_util.dart';
 import '../../../../data/models/membership_model.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/register_screen_controller.dart';
@@ -17,9 +18,9 @@ class RegisterScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(24.w),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(maxWidth: 420.w),
               child: Form(
                 key: controller.formKey,
                 child: Column(
@@ -164,11 +165,11 @@ class RegisterScreen extends StatelessWidget {
                               ),
                             ),
                     ),
-                    const SizedBox(height: 22),
+                    22.vSpace,
                     Obx(() {
                       final loading = controller.isLoading.value;
                       return SizedBox(
-                        height: 48,
+                        height: 48.h,
                         child: ElevatedButton(
                           onPressed: loading
                               ? null
@@ -177,15 +178,15 @@ class RegisterScreen extends StatelessWidget {
                             controller.isManagerSelected
                                 ? 'Create Manager Account'
                                 : 'Create Account',
-                            style: const TextStyle(
-                              fontSize: 16,
+                            style: TextStyle(
+                              fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       );
                     }),
-                    const SizedBox(height: 16),
+                    16.vSpace,
                     Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,

@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../utils/screen_util.dart';
 import '../../data/models/mess_models.dart';
 
 class AppEmptyHint extends StatelessWidget {
@@ -39,13 +40,13 @@ class SectionHeader extends StatelessWidget {
     children: [
       Text(
         title,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold),
       ),
       const Spacer(),
       if (subtitle != null)
         Text(
           subtitle!,
-          style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+          style: TextStyle(fontSize: 12.sp, color: Colors.grey[500]),
         ),
     ],
   );
@@ -120,7 +121,7 @@ class MiniStatCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(14.r),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.06),
@@ -129,32 +130,32 @@ class MiniStatCard extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(14.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 34.w,
+            height: 34.h,
             decoration: BoxDecoration(
               color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(8.r),
             ),
-            child: Icon(icon, color: color, size: 18),
+            child: Icon(icon, color: color, size: 18.w),
           ),
           const Spacer(),
           Text(
             value,
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 18.sp,
               fontWeight: FontWeight.bold,
               color: isDark ? Colors.white : Colors.grey[900],
             ),
           ),
-          const SizedBox(height: 2),
+          2.vSpace,
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+            style: TextStyle(fontSize: 11.sp, color: Colors.grey[500]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

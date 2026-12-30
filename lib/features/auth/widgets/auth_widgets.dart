@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/screen_util.dart';
 
 class AuthBrandHeader extends StatelessWidget {
   final String title;
@@ -21,23 +22,23 @@ class AuthBrandHeader extends StatelessWidget {
     return Column(
       children: [
         Container(
-          width: 68,
-          height: 68,
+          width: 68.w,
+          height: 68.h,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [AppColors.primary, AppColors.accent],
             ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(18.r),
           ),
           child: Icon(
             icon,
             color: colorScheme.onPrimary,
-            size: 34,
+            size: 34.w,
           ),
         ),
-        const SizedBox(height: 16),
+        16.vSpace,
         Text(
           title,
           textAlign: TextAlign.center,
@@ -45,7 +46,7 @@ class AuthBrandHeader extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        const SizedBox(height: 6),
+        6.vSpace,
         Text(
           subtitle,
           textAlign: TextAlign.center,
