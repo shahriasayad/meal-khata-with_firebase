@@ -96,11 +96,6 @@ class RegisterScreenController extends GetxController {
     }
 
     isLoading.value = true;
-    unawaited(
-      AppEasyLoading.showLoading(
-        isManagerSelected ? 'Creating mess group...' : 'Creating account...',
-      ),
-    );
     try {
       if (isManagerSelected) {
         await _authViewModel.registerAsManagerWithGroup(

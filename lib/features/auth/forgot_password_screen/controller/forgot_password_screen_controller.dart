@@ -43,7 +43,6 @@ class ForgotPasswordScreenController extends GetxController {
 
     final targetEmail = emailController.text.trim();
     isLoading.value = true;
-    unawaited(AppEasyLoading.showLoading('Sending reset link...'));
     try {
       await _authViewModel.sendPasswordResetEmail(email: targetEmail);
       unawaited(

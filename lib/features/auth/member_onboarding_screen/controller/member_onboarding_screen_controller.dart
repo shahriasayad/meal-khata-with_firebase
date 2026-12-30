@@ -46,7 +46,6 @@ class MemberOnboardingScreenController extends GetxController {
     }
 
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Validating invitation...'));
     try {
       final membership = await _authViewModel.redeemInvitationForCurrentUser(
         codeController.text,
@@ -81,7 +80,6 @@ class MemberOnboardingScreenController extends GetxController {
   Future<void> refreshApprovalStatus() async {
     if (isBusy.value) return;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Checking status...'));
     try {
       await _authViewModel.refreshRoleContext();
       if (_authViewModel.canEnterProtectedApp) {

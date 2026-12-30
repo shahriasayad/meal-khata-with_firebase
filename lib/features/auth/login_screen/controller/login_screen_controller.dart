@@ -64,7 +64,6 @@ class LoginScreenController extends GetxController {
     }
 
     isLoading.value = true;
-    unawaited(AppEasyLoading.showLoading('Signing in...'));
     try {
       await _authViewModel.signIn(
         email: emailController.text,
