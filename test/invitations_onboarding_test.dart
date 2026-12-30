@@ -135,13 +135,6 @@ class SerializedInvitationStore implements RoleDataSource, GroupDataSource {
           );
         }
 
-        invitationsById[codeHash] = valid.copyWith(
-          status: InvitationStatus.redeemed,
-          redeemedByUid: redeemingUser.uid,
-          redeemedByName: redeemingUser.displayName,
-          redeemedAt: now,
-        );
-
         final membership = MembershipModel(
           id: redeemingUser.uid,
           groupId: valid.groupId,
@@ -379,36 +372,25 @@ void main() {
       expect(payload['status'], 'active');
       expect(payload['redeemedByUid'], isNull);
 
-      // 2. Concurrent redemption by two users -> only ONE succeeds
+      // 2. Multiple members can reuse the same active invitation code until Manager revokes it
       final userA = _user(uid: 'user_a', name: 'Alice', email: 'alice@example.com');
       final userB = _user(uid: 'user_b', name: 'Bob', email: 'bob@example.com');
 
-      final results = await Future.wait<Object>(<Future<Object>>[
-        roleRepo
-            .redeemInvitationCode(
-              rawCode: generated.plainTextCode,
-              redeemingUser: userA,
-            )
-            .then<Object>((value) => value, onError: (Object e) => e),
-        roleRepo
-            .redeemInvitationCode(
-              rawCode: generated.plainTextCode,
-              redeemingUser: userB,
-            )
-            .then<Object>((value) => value, onError: (Object e) => e),
-      ]);
-
-      final successes = results.whereType<MembershipModel>().toList();
-      final failures = results.whereType<RoleAuthorizationException>().toList();
-      expect(successes.length, 1);
-      expect(failures.length, 1);
-      expect(failures.first.code, 'invitation-already-used');
-      expect(successes.first.role, MemberRole.member);
-      expect(successes.first.status, MembershipStatus.pending);
+      final membershipA = await roleRepo.redeemInvitationCode(
+        rawCode: generated.plainTextCode,
+        redeemingUser: userA,
+      );
+      final membershipB = await roleRepo.redeemInvitationCode(
+        rawCode: generated.plainTextCode,
+        redeemingUser: userB,
+      );
+      expect(membershipA.role, MemberRole.member);
+      expect(membershipA.status, MembershipStatus.pending);
+      expect(membershipB.role, MemberRole.member);
+      expect(membershipB.status, MembershipStatus.pending);
 
       final storedInv = await store.fetchInvitation(generated.invitation.id);
-      expect(storedInv?.status, InvitationStatus.redeemed);
-      expect(storedInv?.redeemedByUid, successes.first.userId);
+      expect(storedInv?.status, InvitationStatus.active);
 
       // 3. Revoked invitation cannot be redeemed
       final revocable = await roleRepo.generateInvitationCode(

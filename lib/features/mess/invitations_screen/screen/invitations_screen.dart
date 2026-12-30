@@ -121,19 +121,6 @@ class InvitationsScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Obx(
-                () => DropdownButtonFormField<int>(
-                  initialValue: controller.selectedValidityHours.value,
-                  decoration: const InputDecoration(labelText: 'Expires In'),
-                  items: const [
-                    DropdownMenuItem<int>(value: 24, child: Text('24 Hours')),
-                    DropdownMenuItem<int>(value: 168, child: Text('7 Days')),
-                    DropdownMenuItem<int>(value: 720, child: Text('30 Days')),
-                  ],
-                  onChanged: controller.setValidityHours,
-                ),
-              ),
-              const SizedBox(height: 12),
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -234,7 +221,7 @@ class InvitationsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Expires: $expiryText',
+              'Active until you revoke or change it.',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
@@ -418,7 +405,7 @@ class _InvitationCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Expires: $expiresLabel  •  ${invitation.requiresApproval ? 'Approval Required' : 'Direct Join'}',
+              invitation.requiresApproval ? 'Approval Required' : 'Direct Join',
               style: TextStyle(
                 fontSize: 12,
                 color: colorScheme.onSurfaceVariant,

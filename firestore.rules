@@ -75,11 +75,8 @@ service cloud.firestore {
         && exists(invitationDocPath(invId))
         && get(invitationDocPath(invId)).data.groupId == groupId
         && get(invitationDocPath(invId)).data.status == 'active'
-        && get(invitationDocPath(invId)).data.redeemedByUid == null
         && request.time < get(invitationDocPath(invId)).data.expiresAt
         && matchesOptionalInviteeEmail(get(invitationDocPath(invId)).data)
-        && getAfter(invitationDocPath(invId)).data.status == 'redeemed'
-        && getAfter(invitationDocPath(invId)).data.redeemedByUid == request.auth.uid
         && request.resource.data.userId == memberUid
         && request.resource.data.groupId == groupId
         && request.resource.data.role == 'member'

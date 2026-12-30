@@ -162,7 +162,6 @@ class FirestoreRoleDataSource implements RoleDataSource {
     required DateTime now,
   }) async {
     final invRef = _firebaseService.typedInvitationDoc(codeHash);
-    final rawInvRef = _firebaseService.invitationDoc(codeHash);
 
     return _firebaseService.runTransaction<MembershipModel>((
       transaction,
@@ -209,12 +208,6 @@ class FirestoreRoleDataSource implements RoleDataSource {
         updatedAt: now,
       );
 
-      transaction.update(rawInvRef, <String, dynamic>{
-        FirebaseConstants.fieldStatus: InvitationStatus.redeemed.value,
-        'redeemedByUid': redeemingUser.uid,
-        'redeemedByName': redeemingUser.displayName,
-        'redeemedAt': Timestamp.fromDate(now),
-      });
       transaction.set(memberRef, membership);
       transaction.update(
         _firebaseService.userDoc(redeemingUser.uid),

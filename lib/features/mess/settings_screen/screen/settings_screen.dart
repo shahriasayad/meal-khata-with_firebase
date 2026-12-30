@@ -21,7 +21,6 @@ class SettingsScreen extends StatelessWidget {
         final roleLabel = controller.userRoleLabel;
         final isManager = controller.isManager;
         final canManageGroups = controller.canManageGroups;
-        final canManageData = controller.canManageData;
         final activeGroup = controller.activeGroup;
         final groupSettings = controller.activeGroupSettings;
         final groups = controller.userGroups;
@@ -240,84 +239,16 @@ class SettingsScreen extends StatelessWidget {
                               label: const Text('Invitations & Approvals'),
                             ),
                           ],
-                          if (canManageData) ...[
-                            const SizedBox(height: 10),
-                            OutlinedButton.icon(
-                              onPressed: busy
-                                  ? null
-                                  : () => _showMigrationConfirm(
-                                      context,
-                                      controller,
-                                    ),
-                              icon: const Icon(Icons.cloud_upload_outlined),
-                              label: const Text('Migrate Local Data to Cloud'),
-                            ),
-                          ],
                         ],
                       ],
                     ),
             ),
-            if (canManageData) ...[
-              const SizedBox(height: 16),
-              _SectionCard(
-                title: 'Backup & Restore',
-                subtitle: 'Keep an offline copy of every saved record.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: busy ? null : controller.exportBackup,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('Save Backup'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            onPressed: busy ? null : controller.shareBackup,
-                            icon: const Icon(Icons.share_outlined),
-                            label: const Text('Share Backup'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: busy ? null : controller.restoreBackup,
-                      icon: const Icon(Icons.restore_outlined),
-                      label: const Text('Restore Backup'),
-                    ),
-                    if (busy) ...[
-                      const SizedBox(height: 12),
-                      const LinearProgressIndicator(minHeight: 2),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _SectionCard(
-                title: 'Danger Zone',
-                subtitle: 'Reset everything stored on this device.',
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                    foregroundColor: Theme.of(context).colorScheme.onError,
-                  ),
-                  onPressed: () => _showWipeConfirm(context, controller),
-                  icon: const Icon(Icons.delete_forever_outlined),
-                  label: const Text('Wipe All Data'),
-                ),
-              ),
-            ],
             const SizedBox(height: 48),
             Center(
               child: Column(
                 children: [
                   Text(
-                    'Developed by Shahria Sayad Oishorjo',
+                    'Developed by Shahria',
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -359,16 +290,12 @@ class SettingsScreen extends StatelessWidget {
               TextField(
                 controller: nameController,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Group Name',
-                ),
+                decoration: const InputDecoration(labelText: 'Group Name'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: currencyController,
-                decoration: const InputDecoration(
-                  labelText: 'Currency Symbol',
-                ),
+                decoration: const InputDecoration(labelText: 'Currency Symbol'),
               ),
             ],
           ),
@@ -475,34 +402,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showMigrationConfirm(
-    BuildContext context,
-    SettingsScreenController controller,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Migrate Local Data to Firestore?'),
-        content: const Text(
-          'A verified backup of your Hive data will be created first, then records will be uploaded to your active Mess Group and verified. Original local Hive data will not be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              controller.migrateLocalHiveToFirestore();
-            },
-            child: const Text('Start Migration'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showSignOutConfirm(
     BuildContext context,
     SettingsScreenController controller,
@@ -525,38 +424,6 @@ class SettingsScreen extends StatelessWidget {
               controller.signOut();
             },
             child: const Text('Sign Out'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showWipeConfirm(
-    BuildContext context,
-    SettingsScreenController controller,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Wipe All Data?'),
-        content: const Text(
-          'This will permanently delete all members, meals, expenses, payments, categories, and notes. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-            ),
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              controller.wipeAllData();
-            },
-            child: const Text('Wipe'),
           ),
         ],
       ),

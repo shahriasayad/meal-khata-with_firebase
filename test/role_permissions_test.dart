@@ -809,7 +809,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Manager'), findsOneWidget);
-      expect(find.text('Wipe All Data'), findsOneWidget);
+      expect(find.text('Create Mess Group'), findsOneWidget);
     });
   });
 }

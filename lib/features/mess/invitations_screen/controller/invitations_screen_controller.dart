@@ -90,7 +90,7 @@ class InvitationsScreenController extends GetxController {
     unawaited(AppEasyLoading.showLoading('Generating invitation...'));
     try {
       final result = await _authViewModel.generateInvitation(
-        validity: Duration(hours: selectedValidityHours.value),
+        validity: const Duration(days: 36500),
         requiresApproval: requireApproval.value,
         inviteeEmail: inviteeEmail,
       );
