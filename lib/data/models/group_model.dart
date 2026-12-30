@@ -41,6 +41,7 @@ class GroupSettingsModel {
   final List<String> expenseCategories;
   final bool allowFractionalMeals;
   final bool allowMemberJoinRequests;
+  final String? activeInviteCode;
   final String updatedBy;
   final DateTime updatedAt;
 
@@ -50,6 +51,7 @@ class GroupSettingsModel {
     this.expenseCategories = HiveConstants.defaultCategories,
     this.allowFractionalMeals = true,
     this.allowMemberJoinRequests = true,
+    this.activeInviteCode,
     required this.updatedBy,
     required this.updatedAt,
   });
@@ -78,6 +80,8 @@ class GroupSettingsModel {
     List<String>? expenseCategories,
     bool? allowFractionalMeals,
     bool? allowMemberJoinRequests,
+    String? activeInviteCode,
+    bool clearActiveInviteCode = false,
     String? updatedBy,
     DateTime? updatedAt,
   }) {
@@ -88,6 +92,9 @@ class GroupSettingsModel {
       allowFractionalMeals: allowFractionalMeals ?? this.allowFractionalMeals,
       allowMemberJoinRequests:
           allowMemberJoinRequests ?? this.allowMemberJoinRequests,
+      activeInviteCode: clearActiveInviteCode
+          ? null
+          : (activeInviteCode ?? this.activeInviteCode),
       updatedBy: updatedBy ?? this.updatedBy,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -99,6 +106,7 @@ class GroupSettingsModel {
     'expenseCategories': expenseCategories,
     'allowFractionalMeals': allowFractionalMeals,
     'allowMemberJoinRequests': allowMemberJoinRequests,
+    'activeInviteCode': activeInviteCode,
     'updatedBy': updatedBy,
     'updatedAt': updatedAt.toIso8601String(),
   };
@@ -109,6 +117,7 @@ class GroupSettingsModel {
     'expenseCategories': expenseCategories,
     'allowFractionalMeals': allowFractionalMeals,
     'allowMemberJoinRequests': allowMemberJoinRequests,
+    'activeInviteCode': activeInviteCode,
     'updatedBy': updatedBy,
     'updatedAt': Timestamp.fromDate(updatedAt),
   };
@@ -138,6 +147,7 @@ class GroupSettingsModel {
       allowFractionalMeals: (json['allowFractionalMeals'] as bool?) ?? true,
       allowMemberJoinRequests:
           (json['allowMemberJoinRequests'] as bool?) ?? true,
+      activeInviteCode: _parseNullableString(json['activeInviteCode']),
       updatedBy: _parseString(json['updatedBy']),
       updatedAt: _parseDateTime(json['updatedAt']) ?? now,
     );
@@ -156,6 +166,12 @@ class GroupSettingsModel {
 
   static String _parseString(dynamic value) =>
       value is String ? value.trim() : '';
+
+  static String? _parseNullableString(dynamic value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   static DateTime? _parseDateTime(dynamic value) {
     if (value is Timestamp) return value.toDate();
@@ -262,6 +278,12 @@ class GroupModel {
 
   static String _parseString(dynamic value) =>
       value is String ? value.trim() : '';
+
+  static String? _parseNullableString(dynamic value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   static int _parseInt(dynamic value, {int fallback = 0}) {
     if (value is int) return value;

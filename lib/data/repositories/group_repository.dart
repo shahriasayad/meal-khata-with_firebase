@@ -398,6 +398,8 @@ class GroupRepository {
     List<String>? expenseCategories,
     bool? allowFractionalMeals,
     bool? allowMemberJoinRequests,
+    String? activeInviteCode,
+    bool clearActiveInviteCode = false,
   }) async {
     await _requireGroupManager(groupId: groupId, userId: managerUid);
 
@@ -422,6 +424,8 @@ class GroupRepository {
           : existing.expenseCategories,
       allowFractionalMeals: allowFractionalMeals,
       allowMemberJoinRequests: allowMemberJoinRequests,
+      activeInviteCode: activeInviteCode,
+      clearActiveInviteCode: clearActiveInviteCode,
       updatedBy: managerUid,
       updatedAt: now,
     );

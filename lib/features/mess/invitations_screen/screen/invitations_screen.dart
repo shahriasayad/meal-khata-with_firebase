@@ -337,7 +337,7 @@ class _InvitationCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  invitation.codeHint,
+                  invitation.code ?? invitation.codeHint,
                   style: context.khataAmountStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,

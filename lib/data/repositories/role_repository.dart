@@ -543,7 +543,8 @@ class RoleRepository {
     final invitation = InvitationModel(
       id: codeHash,
       codeHash: codeHash,
-      codeHint: codeHint,
+      code: plainTextCode,
+      codeHint: plainTextCode,
       groupId: groupId,
       groupName: groupName.trim(),
       createdBy: manager.uid,

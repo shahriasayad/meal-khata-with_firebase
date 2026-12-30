@@ -345,7 +345,7 @@ class AuthViewModel extends GetxController {
       );
     }
 
-    return _roleRepository.generateInvitationCode(
+    final result = await _roleRepository.generateInvitationCode(
       groupId: group.id,
       groupName: group.name,
       manager: profile,
@@ -353,6 +353,15 @@ class AuthViewModel extends GetxController {
       requiresApproval: requiresApproval,
       inviteeEmail: inviteeEmail,
     );
+    try {
+      final updatedSettings = await _groupRepository.updateGroupSettings(
+        groupId: group.id,
+        managerUid: profile.uid,
+        activeInviteCode: result.plainTextCode,
+      );
+      activeGroupSettings.value = updatedSettings;
+    } catch (_) {}
+    return result;
   }
 
   Future<List<InvitationModel>> fetchActiveGroupInvitations() async {
@@ -369,11 +378,28 @@ class AuthViewModel extends GetxController {
 
   Future<void> revokeGroupInvitation(String invitationId) async {
     final uid = currentUser.value?.uid;
+    final group = activeGroup.value;
     if (uid == null) return;
-    await _roleRepository.revokeInvitation(
+    final revoked = await _roleRepository.revokeInvitation(
       invitationId: invitationId,
       managerUid: uid,
     );
+    if (group != null &&
+        activeGroupSettings.value?.activeInviteCode != null &&
+        (revoked.code == activeGroupSettings.value?.activeInviteCode ||
+            revoked.codeHash ==
+                InvitationCodeSecurity.hashCodeValue(
+                  activeGroupSettings.value!.activeInviteCode!,
+                ))) {
+      try {
+        final updatedSettings = await _groupRepository.updateGroupSettings(
+          groupId: group.id,
+          managerUid: uid,
+          clearActiveInviteCode: true,
+        );
+        activeGroupSettings.value = updatedSettings;
+      } catch (_) {}
+    }
   }
 
   Future<List<MembershipModel>> fetchPendingMembershipRequests() async {

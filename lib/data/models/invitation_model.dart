@@ -54,6 +54,7 @@ class GeneratedInvitationResult {
 class InvitationModel {
   final String id;
   final String codeHash;
+  final String? code;
   final String codeHint;
   final String groupId;
   final String groupName;
@@ -71,6 +72,7 @@ class InvitationModel {
   const InvitationModel({
     required this.id,
     required this.codeHash,
+    this.code,
     this.codeHint = '••••',
     required this.groupId,
     this.groupName = '',
@@ -111,6 +113,7 @@ class InvitationModel {
     return InvitationModel(
       id: id,
       codeHash: codeHash,
+      code: code,
       codeHint: codeHint,
       groupId: groupId,
       groupName: groupName,
@@ -130,6 +133,7 @@ class InvitationModel {
   Map<String, dynamic> toJson() => {
     'id': id,
     'codeHash': codeHash,
+    'code': code,
     'codeHint': codeHint,
     'groupId': groupId,
     'groupName': groupName,
@@ -148,6 +152,7 @@ class InvitationModel {
   Map<String, dynamic> toFirestore() => {
     'id': id,
     'codeHash': codeHash,
+    'code': code,
     'codeHint': codeHint,
     'groupId': groupId,
     'groupName': groupName,
@@ -179,6 +184,7 @@ class InvitationModel {
     return InvitationModel(
       id: resolvedId,
       codeHash: resolvedHash,
+      code: _parseNullableString(json['code']),
       codeHint: _parseString(json['codeHint']).isNotEmpty
           ? _parseString(json['codeHint'])
           : '••••',

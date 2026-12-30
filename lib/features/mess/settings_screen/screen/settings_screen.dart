@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+
+import '../../../../core/utils/app_easy_loading.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/khata_colors.dart';
@@ -168,6 +171,62 @@ class SettingsScreen extends StatelessWidget {
                               color: khata.mutedForeground,
                             ),
                           ),
+                          if (groupSettings?.activeInviteCode != null &&
+                              groupSettings!.activeInviteCode!.isNotEmpty) ...[
+                            const SizedBox(height: KhataSpace.md),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: KhataSpace.md,
+                                vertical: KhataSpace.sm,
+                              ),
+                              decoration: BoxDecoration(
+                                color: khata.primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: khata.primary.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.vpn_key_outlined,
+                                    size: 18,
+                                    color: khata.primary,
+                                  ),
+                                  const SizedBox(width: KhataSpace.sm),
+                                  Expanded(
+                                    child: Text(
+                                      'Invite Code: ${groupSettings.activeInviteCode}',
+                                      style: textTheme.labelLarge?.copyWith(
+                                        color: khata.primary,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () async {
+                                      await Clipboard.setData(
+                                        ClipboardData(
+                                          text: groupSettings.activeInviteCode!,
+                                        ),
+                                      );
+                                      await AppEasyLoading.showSuccess(
+                                        'Invitation code copied.',
+                                      );
+                                    },
+                                    tooltip: 'Copy Invite Code',
+                                    icon: Icon(
+                                      Icons.copy,
+                                      size: 18,
+                                      color: khata.primary,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (canManageGroups) ...[
                             const SizedBox(height: KhataSpace.lg),
                             KhataButton.secondary(

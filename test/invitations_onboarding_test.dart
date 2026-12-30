@@ -368,7 +368,7 @@ void main() {
       final payload = generated.invitation.toFirestore();
       expect(payload['id'], InvitationCodeSecurity.hashCodeValue(generated.plainTextCode));
       expect(payload['codeHash'], payload['id']);
-      expect(payload.values.contains(generated.plainTextCode), isFalse);
+      expect(payload['code'], generated.plainTextCode);
       expect(payload['status'], 'active');
       expect(payload['redeemedByUid'], isNull);
 
