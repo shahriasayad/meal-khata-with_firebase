@@ -40,35 +40,32 @@ class _AuthLoadingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final logoAsset = isDark
+        ? 'assets/logo/splash_dark.jpg'
+        : 'assets/logo/splash_light.jpg';
 
     return Scaffold(
-      backgroundColor: khata.masthead,
+      backgroundColor: isDark ? khata.canvas : khata.card,
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: khata.mastheadSurface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: khata.mastheadBorder),
-                ),
-                child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.menu_book_rounded,
-                    color: khata.mastheadForeground,
-                    size: 32,
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  logoAsset,
+                  width: 112,
+                  height: 112,
+                  fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(height: KhataSpace.lg),
               Text(
                 'Meal Khata',
                 style: textTheme.headlineSmall?.copyWith(
-                  color: khata.mastheadForeground,
+                  color: khata.foreground,
                 ),
               ),
               const SizedBox(height: KhataSpace.xl),
@@ -77,7 +74,7 @@ class _AuthLoadingScreen extends StatelessWidget {
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: khata.mastheadForeground,
+                  color: khata.primaryInk,
                 ),
               ),
             ],

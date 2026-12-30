@@ -1,4 +1,4 @@
 flutter_launcher_icons:
-  image_path: "assets/llogo/logo.jpg"
+  image_path: "assets/logo/app_logo.jpg"
   android: true
   ios: true
