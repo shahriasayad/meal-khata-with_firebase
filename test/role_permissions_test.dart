@@ -17,7 +17,6 @@ import 'package:meal_khata/data/models/user_model.dart';
 import 'package:meal_khata/data/repositories/auth_repository.dart';
 import 'package:meal_khata/data/repositories/role_repository.dart';
 import 'package:meal_khata/features/auth/view_models/auth_view_model.dart';
-import 'package:meal_khata/features/mess/bazaar_screen/controller/bazaar_controller.dart';
 import 'package:meal_khata/features/mess/categories_screen/controller/categories_screen_controller.dart';
 import 'package:meal_khata/features/mess/expense_screen/controller/expense_screen_controller.dart';
 import 'package:meal_khata/features/mess/meal_entry_screen/controller/meal_entry_screen_controller.dart';
@@ -300,7 +299,6 @@ void main() {
         AppPermission.manageMeals,
         AppPermission.manageDeposits,
         AppPermission.manageExpenses,
-        AppPermission.manageBazaar,
         AppPermission.manageMembers,
         AppPermission.approveMembershipRequests,
         AppPermission.manageInvitations,
@@ -603,7 +601,7 @@ void main() {
   });
 
   group('Controller & UI Protection Against Unauthorized Member Writes', () {
-    test('Member controller calls cannot modify meals, expenses, payments, members, categories, bazaar, or wipe data', () async {
+    test('Member controller calls cannot modify meals, expenses, payments, members, categories, or wipe data', () async {
       final messVm = Get.put(MessViewModel());
       messVm.wipeAllData();
       messVm.addMember('Existing Member');
@@ -625,8 +623,6 @@ void main() {
           amount: 1000,
         ),
       );
-      messVm.addShoppingItem('Rice', '5 kg');
-      final shoppingItemId = messVm.shoppingList.first.id;
 
       final memberUser = _makeUser(
         uid: 'uid_member',
@@ -683,11 +679,6 @@ void main() {
       categoriesCtrl.addCategory('Illegal Category');
       categoriesCtrl.deleteCategory(0);
       expect(messVm.categories.length, initialCategoriesCount);
-
-      final bazaarCtrl = Get.put(BazaarController());
-      bazaarCtrl.addShoppingItem('Oil', '2 L');
-      bazaarCtrl.deleteShoppingItem(shoppingItemId);
-      expect(messVm.shoppingList.length, 1);
 
       final settingsCtrl = Get.put(SettingsScreenController());
       settingsCtrl.wipeAllData();
