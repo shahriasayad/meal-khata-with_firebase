@@ -21,6 +21,7 @@ class MealEntryScreenController extends GetxController {
   final AuthViewModel _authViewModel;
   final selectedDate = DateTime.now().obs;
   final isSaving = false.obs;
+  final inputRevision = 0.obs;
   final Map<String, TextEditingController> textControllers = {};
 
   Worker? _mealsSyncWorker;
@@ -83,6 +84,7 @@ class MealEntryScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     final double current = valueFor(memberId);
     textControllers[memberId]!.text = formatValue(current + step);
+    inputRevision.value++;
   }
 
   void decrement(String memberId, double step) {
@@ -91,6 +93,34 @@ class MealEntryScreenController extends GetxController {
     final double next = current - step;
     if (next < 0) return;
     textControllers[memberId]!.text = formatValue(next);
+    inputRevision.value++;
+  }
+
+  void notifyInputChanged() {
+    inputRevision.value++;
+  }
+
+  double get dailyTotalMeals {
+    inputRevision.value;
+    double total = 0;
+    for (final member in _viewModel.members) {
+      total += textControllers.containsKey(member.id)
+          ? valueFor(member.id)
+          : _viewModel.getMeal(member.id, dateStr);
+    }
+    return total;
+  }
+
+  void previousDay() {
+    selectedDate.value = selectedDate.value.subtract(const Duration(days: 1));
+    _syncControllersForSelectedDate();
+    inputRevision.value++;
+  }
+
+  void nextDay() {
+    selectedDate.value = selectedDate.value.add(const Duration(days: 1));
+    _syncControllersForSelectedDate();
+    inputRevision.value++;
   }
 
   Future<void> pickDate(BuildContext context) async {
@@ -103,6 +133,7 @@ class MealEntryScreenController extends GetxController {
     if (picked != null) {
       selectedDate.value = picked;
       _syncControllersForSelectedDate();
+      inputRevision.value++;
     }
   }
 
@@ -124,6 +155,7 @@ class MealEntryScreenController extends GetxController {
         textControllers[entry.memberId]!.text = formatValue(entry.meals);
       }
     }
+    inputRevision.value++;
     AppEasyLoading.showSuccess('Copied meals from previous day.');
   }
 

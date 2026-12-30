@@ -16,8 +16,8 @@ class AppEasyLoading {
       ..displayDuration = const Duration(milliseconds: 2000)
       ..indicatorType = EasyLoadingIndicatorType.fadingCircle
       ..loadingStyle = EasyLoadingStyle.custom
-      ..indicatorSize = 40.0
-      ..radius = 12.0
+      ..indicatorSize = 36.0
+      ..radius = KhataRadius.card
       ..backgroundColor = AppColors.primary
       ..indicatorColor = AppColors.onPrimary
       ..textColor = AppColors.onPrimary

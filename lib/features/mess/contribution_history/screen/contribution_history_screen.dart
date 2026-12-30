@@ -3,7 +3,8 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/mess_widgets.dart';
+import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/contribution_history_controller.dart';
 
 class ContributionHistoryScreen extends StatelessWidget {
@@ -12,250 +13,321 @@ class ContributionHistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = ContributionHistoryController.instance;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Contribution History'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () => _showFilterBottomSheet(context, controller),
-          ),
+          Obx(() {
+            final hasFilters =
+                controller.selectedMemberId.value != null ||
+                controller.selectedMonth.value != null ||
+                controller.selectedYear.value != null ||
+                controller.dateRange.value != null;
+            return KhataIconButton(
+              icon: hasFilters
+                  ? Icons.filter_alt_outlined
+                  : Icons.filter_list_rounded,
+              tooltip: 'Filter contributions',
+              color: hasFilters
+                  ? context.khata.primaryInk
+                  : context.khata.foreground,
+              onPressed: () => _showFilterBottomSheet(context, controller),
+            );
+          }),
         ],
       ),
-      body: Obx(() {
-        final list = controller.filteredContributions;
-        final total = controller.totalContribution;
-        final isLoading = controller.isLoadingDeposits;
-        final syncError = controller.depositsError;
-        final bool hasActiveFilters = controller.selectedMemberId.value != null ||
-            controller.selectedMonth.value != null ||
-            controller.selectedYear.value != null ||
-            controller.dateRange.value != null;
+      body: KhataConstrainedBody(
+        child: Obx(() {
+          final list = controller.filteredContributions;
+          final total = controller.totalContribution;
+          final isLoading = controller.isLoadingDeposits;
+          final syncError = controller.depositsError;
+          final khata = context.khata;
 
-        return Column(
-          children: [
-            if (isLoading) const LinearProgressIndicator(minHeight: 2),
-            if (syncError != null)
-              Container(
-                width: double.infinity,
-                color: Colors.red.withValues(alpha: 0.10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+          final selectedMember = controller.selectedMemberId.value;
+          final selectedMonth = controller.selectedMonth.value;
+          final selectedYear = controller.selectedYear.value;
+          final dateRange = controller.dateRange.value;
+          final bool hasActiveFilters =
+              selectedMember != null ||
+              selectedMonth != null ||
+              selectedYear != null ||
+              dateRange != null;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  KhataSpace.sm,
+                  gutter,
+                  KhataSpace.sm,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 18,
-                      color: Colors.red,
+                    KhataSyncBanner(
+                      isLoading: isLoading,
+                      errorMessage: syncError,
+                      onRetry: controller.retrySync,
+                      margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        syncError,
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                    KhataSummaryStrip(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label: 'Total Contribution',
+                      value: '৳${total.toStringAsFixed(2)}',
+                      valueColor: khata.advance,
+                    ),
+                    if (hasActiveFilters) ...[
+                      const SizedBox(height: KhataSpace.sm),
+                      Wrap(
+                        spacing: KhataSpace.sm,
+                        runSpacing: KhataSpace.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (selectedMember != null)
+                            InputChip(
+                              label: Text(
+                                controller.getMemberName(selectedMember),
+                              ),
+                              onDeleted: () =>
+                                  controller.selectedMemberId.value = null,
+                            ),
+                          if (selectedMonth != null)
+                            InputChip(
+                              label: Text(selectedMonth),
+                              onDeleted: () =>
+                                  controller.selectedMonth.value = null,
+                            ),
+                          if (selectedYear != null)
+                            InputChip(
+                              label: Text(selectedYear),
+                              onDeleted: () =>
+                                  controller.selectedYear.value = null,
+                            ),
+                          if (dateRange != null)
+                            InputChip(
+                              label: Text(
+                                '${DateFormat('dd MMM').format(dateRange.start)} – ${DateFormat('dd MMM yyyy').format(dateRange.end)}',
+                              ),
+                              onDeleted: () =>
+                                  controller.dateRange.value = null,
+                            ),
+                          TextButton(
+                            onPressed: controller.clearFilters,
+                            child: const Text('Clear Filters'),
+                          ),
+                        ],
                       ),
-                    ),
-                    TextButton(
-                      onPressed: controller.retrySync,
-                      child: const Text('Retry'),
-                    ),
+                    ],
                   ],
                 ),
               ),
-            Container(
-              color: AppColors.primary.withOpacity(0.08),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
+              Expanded(
+                child: list.isEmpty
+                    ? KhataEmptyState(
+                        icon: Icons.history_outlined,
+                        title: hasActiveFilters
+                            ? 'No matching contributions'
+                            : 'No contributions yet',
+                        message: hasActiveFilters
+                            ? 'Try clearing or adjusting your active filters.'
+                            : 'Recorded member deposits will appear here.',
+                        action: hasActiveFilters
+                            ? KhataButton.secondary(
+                                label: 'Clear Filters',
+                                onPressed: controller.clearFilters,
+                              )
+                            : null,
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          gutter,
+                          KhataSpace.xs,
+                          gutter,
+                          KhataSpace.xxl,
+                        ),
+                        itemCount: list.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: KhataSpace.sm),
+                        itemBuilder: (_, int index) {
+                          final payment = list[index];
+                          final memberName = controller.getMemberName(
+                            payment.memberId,
+                          );
+                          final dateStr = DateFormat(
+                            'dd MMM yyyy · hh:mm a',
+                          ).format(payment.date);
+                          final subtitle = payment.note.isNotEmpty
+                              ? '$dateStr\n${payment.note}'
+                              : dateStr;
+
+                          return KhataEntryRow(
+                            key: ValueKey(payment.id),
+                            icon: Icons.payments_outlined,
+                            iconColor: khata.advance,
+                            iconBg: khata.advanceBg,
+                            title: memberName,
+                            subtitle: subtitle,
+                            amount: '৳${payment.amount.toStringAsFixed(2)}',
+                            amountColor: khata.advance,
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  void _showFilterBottomSheet(
+    BuildContext context,
+    ContributionHistoryController controller,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(ctx).bottom + KhataSpace.lg,
+            left: 20,
+            right: 20,
+            top: 4,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const KhataSheetHeader(
+                title: 'Filter Contributions',
+                subtitle: 'Narrow deposits by member, month, year, or range.',
+              ),
+              const SizedBox(height: KhataSpace.lg),
+              Obx(
+                () => DropdownButtonFormField<String?>(
+                  initialValue: controller.selectedMemberId.value,
+                  decoration: const InputDecoration(labelText: 'Member'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('All Members'),
+                    ),
+                    ...controller.members.map(
+                      (m) => DropdownMenuItem<String?>(
+                        value: m.id,
+                        child: Text(m.name),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) => controller.selectedMemberId.value = val,
+                ),
+              ),
+              const SizedBox(height: KhataSpace.md),
+              Row(
                 children: [
-                  const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    color: AppColors.primary,
-                    size: 20,
+                  Expanded(
+                    child: Obx(
+                      () => DropdownButtonFormField<String?>(
+                        initialValue: controller.selectedMonth.value,
+                        decoration: const InputDecoration(labelText: 'Month'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All Months'),
+                          ),
+                          ...controller.availableMonths.map(
+                            (m) => DropdownMenuItem<String?>(
+                              value: m,
+                              child: Text(m),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) =>
+                            controller.selectedMonth.value = val,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  const Text('Total Contribution', style: TextStyle(fontSize: 14)),
-                  const Spacer(),
-                  Text(
-                    '৳${total.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                  const SizedBox(width: KhataSpace.md),
+                  Expanded(
+                    child: Obx(
+                      () => DropdownButtonFormField<String?>(
+                        initialValue: controller.selectedYear.value,
+                        decoration: const InputDecoration(labelText: 'Year'),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All Years'),
+                          ),
+                          ...controller.availableYears.map(
+                            (y) => DropdownMenuItem<String?>(
+                              value: y,
+                              child: Text(y),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) => controller.selectedYear.value = val,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            if (hasActiveFilters)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Row(
-                  children: [
-                    const Text('Filters applied', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: controller.clearFilters,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                      ),
-                      child: const Text('Clear Filters', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(
-              child: list.isEmpty
-                  ? AppEmptyHint(
-                      message: hasActiveFilters 
-                        ? 'No contributions found for the selected filters.'
-                        : 'No contributions recorded yet.',
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 80),
-                      itemCount: list.length,
-                      itemBuilder: (_, int index) {
-                        final payment = list[index];
-                        final memberName = controller.getMemberName(payment.memberId);
-                        final dateStr = DateFormat('dd MMM yyyy, hh:mm a').format(payment.date);
+              const SizedBox(height: KhataSpace.md),
+              Obx(() {
+                final range = controller.dateRange.value;
+                final text = range == null
+                    ? 'Select Date Range'
+                    : '${DateFormat('dd MMM').format(range.start)} – ${DateFormat('dd MMM yyyy').format(range.end)}';
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: Colors.teal.withOpacity(0.15),
-                              child: const Icon(
-                                Icons.payments_outlined,
-                                color: Colors.teal,
-                                size: 20,
-                              ),
-                            ),
-                            title: Text(
-                              memberName,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(
-                              '$dateStr${payment.note.isNotEmpty ? '\nNote: ${payment.note}' : ''}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            isThreeLine: payment.note.isNotEmpty,
-                            trailing: Text(
-                              '৳${payment.amount.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: Colors.teal,
-                              ),
-                            ),
-                          ),
-                        );
+                return KhataButton.secondary(
+                  label: text,
+                  icon: Icons.date_range_outlined,
+                  fullWidth: true,
+                  onPressed: () async {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                      initialDateRange: controller.dateRange.value,
+                    );
+                    if (picked != null) {
+                      controller.dateRange.value = picked;
+                      controller.selectedMonth.value = null;
+                      controller.selectedYear.value = null;
+                    }
+                  },
+                );
+              }),
+              const SizedBox(height: KhataSpace.xl),
+              Row(
+                children: [
+                  Expanded(
+                    child: KhataButton.secondary(
+                      label: 'Reset',
+                      onPressed: () {
+                        controller.clearFilters();
+                        Navigator.pop(ctx);
                       },
                     ),
-            ),
-          ],
-        );
-      }),
-    );
-  }
-
-  void _showFilterBottomSheet(BuildContext context, ContributionHistoryController controller) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Filter Contributions',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            Obx(() => DropdownButtonFormField<String>(
-                  value: controller.selectedMemberId.value,
-                  decoration: const InputDecoration(labelText: 'Member', border: OutlineInputBorder()),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All Members')),
-                    ...controller.members.map((m) => DropdownMenuItem(value: m.id, child: Text(m.name))),
-                  ],
-                  onChanged: (val) => controller.selectedMemberId.value = val,
-                )),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Obx(() => DropdownButtonFormField<String>(
-                        value: controller.selectedMonth.value,
-                        decoration: const InputDecoration(labelText: 'Month', border: OutlineInputBorder()),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('All Months')),
-                          ...controller.availableMonths.map((m) => DropdownMenuItem(value: m, child: Text(m))),
-                        ],
-                        onChanged: (val) => controller.selectedMonth.value = val,
-                      )),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Obx(() => DropdownButtonFormField<String>(
-                        value: controller.selectedYear.value,
-                        decoration: const InputDecoration(labelText: 'Year', border: OutlineInputBorder()),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('All Years')),
-                          ...controller.availableYears.map((y) => DropdownMenuItem(value: y, child: Text(y))),
-                        ],
-                        onChanged: (val) => controller.selectedYear.value = val,
-                      )),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Obx(() {
-              final range = controller.dateRange.value;
-              final text = range == null 
-                ? 'Select Date Range' 
-                : '${DateFormat('dd MMM').format(range.start)} - ${DateFormat('dd MMM yyyy').format(range.end)}';
-              
-              return OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2030),
-                    initialDateRange: controller.dateRange.value,
-                  );
-                  if (picked != null) {
-                    controller.dateRange.value = picked;
-                    controller.selectedMonth.value = null; // Clear individual month/year when range is picked
-                    controller.selectedYear.value = null;
-                  }
-                },
-                icon: const Icon(Icons.date_range),
-                label: Text(text),
-              );
-            }),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  const SizedBox(width: KhataSpace.md),
+                  Expanded(
+                    child: KhataButton.primary(
+                      label: 'Apply Filters',
+                      fullWidth: false,
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ),
+                ],
               ),
-              child: const Text('Apply Filters'),
-            ),
-            const SizedBox(height: 24),
-          ],
+            ],
+          ),
         ),
       ),
     );

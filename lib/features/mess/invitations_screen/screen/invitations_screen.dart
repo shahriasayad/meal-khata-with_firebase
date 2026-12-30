@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/mess_widgets.dart';
+import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/invitation_model.dart';
 import '../../../../data/models/membership_model.dart';
 import '../controller/invitations_screen_controller.dart';
@@ -14,94 +14,129 @@ class InvitationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = InvitationsScreenController.instance;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Invitations & Approvals'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
+          KhataIconButton(
+            icon: Icons.refresh_rounded,
             tooltip: 'Refresh',
+            color: context.khata.foreground,
             onPressed: controller.loadData,
           ),
         ],
       ),
-      floatingActionButton: Obx(
-        () => controller.canManageInvitations
-            ? FloatingActionButton.extended(
-                onPressed: controller.isActionBusy.value
-                    ? null
-                    : () => _showGenerateDialog(context, controller),
-                icon: const Icon(Icons.vpn_key_outlined),
-                label: const Text('New Invite'),
-              )
-            : const SizedBox.shrink(),
-      ),
-      body: Obx(() {
-        if (!controller.canManageInvitations) {
-          return const AppEmptyHint(
-            message: 'Only Managers can manage invitations and approvals.',
-          );
-        }
+      body: KhataConstrainedBody(
+        child: Obx(() {
+          if (!controller.canManageInvitations) {
+            return const KhataEmptyState(
+              icon: Icons.lock_outline,
+              title: 'Manager access required',
+              message: 'Only Managers can manage invitations and approvals.',
+            );
+          }
 
-        if (controller.isLoading.value) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          );
-        }
+          if (controller.isLoading.value) {
+            return Center(
+              child: CircularProgressIndicator(color: context.khata.primaryInk),
+            );
+          }
 
-        final pending = controller.pendingRequests;
-        final invites = controller.invitations;
+          final pending = controller.pendingRequests;
+          final invites = controller.invitations;
+          final busy = controller.isActionBusy.value;
 
-        return RefreshIndicator(
-          onRefresh: controller.loadData,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SectionHeader(
-                title: 'Pending Approvals',
-                subtitle: '${pending.length} waiting',
-              ),
-              const SizedBox(height: 10),
-              if (pending.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No pending membership requests.'),
-                  ),
-                )
-              else
-                ...pending.map(
-                  (member) => _PendingApprovalCard(
-                    member: member,
-                    busy: controller.isActionBusy.value,
-                    onApprove: () => controller.approveRequest(member.userId),
-                    onReject: () => controller.rejectRequest(member.userId),
+              Expanded(
+                child: RefreshIndicator(
+                  color: context.khata.primaryInk,
+                  onRefresh: controller.loadData,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      KhataSpace.sm,
+                      gutter,
+                      KhataSpace.xl,
+                    ),
+                    children: [
+                      KhataSectionHeader(
+                        title: 'Pending Approvals',
+                        subtitle: '${pending.length} waiting',
+                      ),
+                      const SizedBox(height: KhataSpace.md),
+                      if (pending.isEmpty)
+                        KhataCard(
+                          color: context.khata.muted,
+                          elevated: false,
+                          padding: const EdgeInsets.all(KhataSpace.lg),
+                          child: Text(
+                            'No pending membership requests.',
+                            style: context.khataText.bodySmall?.copyWith(
+                              color: context.khata.mutedForeground,
+                            ),
+                          ),
+                        )
+                      else
+                        for (int i = 0; i < pending.length; i++) ...[
+                          _PendingApprovalCard(
+                            key: ValueKey(pending[i].userId),
+                            member: pending[i],
+                            busy: busy,
+                            onApprove: () =>
+                                controller.approveRequest(pending[i].userId),
+                            onReject: () =>
+                                controller.rejectRequest(pending[i].userId),
+                          ),
+                          if (i < pending.length - 1)
+                            const SizedBox(height: KhataSpace.sm),
+                        ],
+                      const SizedBox(height: KhataSpace.xl),
+                      KhataSectionHeader(
+                        title: 'Invitation Codes',
+                        subtitle: '${invites.length} total',
+                      ),
+                      const SizedBox(height: KhataSpace.md),
+                      if (invites.isEmpty)
+                        const KhataEmptyState(
+                          icon: Icons.vpn_key_outlined,
+                          title: 'No invitations yet',
+                          message:
+                              'Generate a 4-digit code below to invite new members to your group.',
+                        )
+                      else
+                        for (int i = 0; i < invites.length; i++) ...[
+                          _InvitationCard(
+                            key: ValueKey(invites[i].id),
+                            invitation: invites[i],
+                            busy: busy,
+                            onRevoke: () =>
+                                controller.revokeInvitation(invites[i].id),
+                          ),
+                          if (i < invites.length - 1)
+                            const SizedBox(height: KhataSpace.sm),
+                        ],
+                    ],
                   ),
                 ),
-              const SizedBox(height: 20),
-              SectionHeader(
-                title: 'Invitation Codes',
-                subtitle: '${invites.length} total',
               ),
-              const SizedBox(height: 10),
-              if (invites.isEmpty)
-                const AppEmptyHint(
-                  message:
-                      'No invitations generated yet.\nTap "New Invite" to create one.',
-                )
-              else
-                ...invites.map(
-                  (invitation) => _InvitationCard(
-                    invitation: invitation,
-                    busy: controller.isActionBusy.value,
-                    onRevoke: () => controller.revokeInvitation(invitation.id),
-                  ),
+              KhataDockedActionBar(
+                child: KhataButton.primary(
+                  label: 'New Invite',
+                  icon: Icons.vpn_key_outlined,
+                  isLoading: busy,
+                  onPressed: busy
+                      ? null
+                      : () => _showGenerateDialog(context, controller),
                 ),
+              ),
             ],
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 
@@ -109,73 +144,13 @@ class InvitationsScreen extends StatelessWidget {
     BuildContext context,
     InvitationsScreenController controller,
   ) async {
-    final emailController = TextEditingController();
-    GeneratedInvitationResult? generatedResult;
-
-    await showDialog<void>(
+    final generatedResult = await showDialog<GeneratedInvitationResult?>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Generate Invitation Code'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Restrict to Email (optional)',
-                  hintText: 'member@example.com',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Obx(
-                () => SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Require Manager Approval',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'New member stays pending until approved.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  value: controller.requireApproval.value,
-                  onChanged: controller.setRequireApproval,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              FocusScope.of(dialogContext).unfocus();
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              FocusScope.of(dialogContext).unfocus();
-              final result = await controller.generateInvitation(
-                inviteeEmail: emailController.text,
-              );
-              if (result != null && dialogContext.mounted) {
-                generatedResult = result;
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('Generate'),
-          ),
-        ],
-      ),
+      builder: (_) => _GenerateInviteDialog(controller: controller),
     );
 
     if (generatedResult != null && context.mounted) {
-      await _showGeneratedCodeDialog(context, controller, generatedResult!);
+      await _showGeneratedCodeDialog(context, controller, generatedResult);
     }
   }
 
@@ -184,63 +159,62 @@ class InvitationsScreen extends StatelessWidget {
     InvitationsScreenController controller,
     GeneratedInvitationResult result,
   ) async {
-    final expiryText = DateFormat(
-      'dd MMM yyyy, hh:mm a',
-    ).format(result.invitation.expiresAt);
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Invitation Code Ready'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Share this one-time code with your new member. For security, only its SHA-256 hash is stored in Firestore.',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.primary),
+      builder: (dialogContext) {
+        final khata = dialogContext.khata;
+        return AlertDialog(
+          title: const Text('Invitation Code Ready'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Share this one-time code with your new member. Only its SHA-256 hash is stored in Firestore.',
+                style: dialogContext.khataText.bodySmall,
               ),
-              child: SelectableText(
-                result.plainTextCode,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
-                  color: AppColors.primary,
+              const SizedBox(height: KhataSpace.lg),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 16,
+                  horizontal: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: khata.primarySoft,
+                  borderRadius: BorderRadius.circular(KhataRadius.control),
+                  border: Border.all(color: khata.primaryInk),
+                ),
+                child: SelectableText(
+                  result.plainTextCode,
+                  textAlign: TextAlign.center,
+                  style: dialogContext.khataAmountStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: khata.primaryInk,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Active until you revoke or change it.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+              const SizedBox(height: KhataSpace.sm),
+              Text(
+                'Active until you revoke or change it.',
+                textAlign: TextAlign.center,
+                style: dialogContext.khataText.labelSmall,
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+            KhataButton(
+              label: 'Copy Code',
+              icon: Icons.copy_outlined,
+              onPressed: () => controller.copyCode(result.plainTextCode),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-          ElevatedButton.icon(
-            onPressed: () => controller.copyCode(result.plainTextCode),
-            icon: const Icon(Icons.copy, size: 18),
-            label: const Text('Copy Code'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -252,6 +226,7 @@ class _PendingApprovalCard extends StatelessWidget {
   final VoidCallback onReject;
 
   const _PendingApprovalCard({
+    super.key,
     required this.member,
     required this.busy,
     required this.onApprove,
@@ -260,73 +235,63 @@ class _PendingApprovalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = member.displayName.isNotEmpty
-        ? member.displayName[0].toUpperCase()
-        : '?';
+    final khata = context.khata;
+    final textTheme = context.khataText;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                  child: Text(initial),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+    return KhataCard(
+      padding: const EdgeInsets.all(KhataSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              KhataAvatar(name: member.displayName, radius: 20),
+              const SizedBox(width: KhataSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      member.displayName,
+                      style: textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (member.email != null && member.email!.isNotEmpty)
                       Text(
-                        member.displayName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                        member.email!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: khata.mutedForeground,
                         ),
                       ),
-                      if (member.email != null && member.email!.isNotEmpty)
-                        Text(
-                          member.email!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: busy ? null : onReject,
-                    icon: const Icon(Icons.close, size: 18),
-                    label: const Text('Reject'),
-                  ),
+              ),
+              const KhataBadge(label: 'Pending', tone: KhataBadgeTone.due),
+            ],
+          ),
+          const SizedBox(height: KhataSpace.md),
+          Row(
+            children: [
+              Expanded(
+                child: KhataButton.secondary(
+                  label: 'Reject',
+                  icon: Icons.close_rounded,
+                  onPressed: busy ? null : onReject,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: busy ? null : onApprove,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text('Approve'),
-                  ),
+              ),
+              const SizedBox(width: KhataSpace.md),
+              Expanded(
+                child: KhataButton.primary(
+                  label: 'Approve',
+                  icon: Icons.check_rounded,
+                  fullWidth: false,
+                  onPressed: busy ? null : onApprove,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -338,6 +303,7 @@ class _InvitationCard extends StatelessWidget {
   final VoidCallback onRevoke;
 
   const _InvitationCard({
+    super.key,
     required this.invitation,
     required this.busy,
     required this.onRevoke,
@@ -345,114 +311,168 @@ class _InvitationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final khata = context.khata;
+    final textTheme = context.khataText;
     final status = invitation.effectiveStatus();
     final isActive = status.isActive;
-    final expiresLabel = DateFormat(
-      'dd MMM yyyy, hh:mm a',
-    ).format(invitation.expiresAt);
 
-    final Color badgeColor;
+    final KhataBadgeTone tone;
     switch (status) {
       case InvitationStatus.active:
-        badgeColor = AppColors.primary;
+        tone = KhataBadgeTone.advance;
       case InvitationStatus.redeemed:
-        badgeColor = colorScheme.tertiary;
+        tone = KhataBadgeTone.primary;
       case InvitationStatus.expired:
-        badgeColor = colorScheme.outline;
+        tone = KhataBadgeTone.neutral;
       case InvitationStatus.revoked:
-        badgeColor = colorScheme.error;
+        tone = KhataBadgeTone.destructive;
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    invitation.codeHint,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      letterSpacing: 0.8,
-                    ),
+    return KhataCard(
+      padding: const EdgeInsets.all(KhataSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  invitation.codeHint,
+                  style: context.khataAmountStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    status.label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: badgeColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
+              ),
+              KhataBadge(label: status.label, tone: tone),
+            ],
+          ),
+          const SizedBox(height: KhataSpace.xs),
+          Text(
+            invitation.requiresApproval ? 'Approval Required' : 'Direct Join',
+            style: textTheme.bodySmall?.copyWith(color: khata.mutedForeground),
+          ),
+          if (invitation.inviteeEmail != null &&
+              invitation.inviteeEmail!.isNotEmpty) ...[
+            const SizedBox(height: KhataSpace.xs),
             Text(
-              invitation.requiresApproval ? 'Approval Required' : 'Direct Join',
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.onSurfaceVariant,
+              'Restricted to: ${invitation.inviteeEmail}',
+              style: textTheme.bodySmall?.copyWith(
+                color: khata.mutedForeground,
               ),
             ),
-            if (invitation.inviteeEmail != null &&
-                invitation.inviteeEmail!.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Restricted to: ${invitation.inviteeEmail}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+          ],
+          if (invitation.redeemedByUid != null) ...[
+            const SizedBox(height: KhataSpace.xs),
+            Text(
+              'Redeemed by: ${invitation.redeemedByName?.isNotEmpty == true ? invitation.redeemedByName : invitation.redeemedByUid}',
+              style: textTheme.bodySmall?.copyWith(
+                color: khata.mutedForeground,
               ),
-            ],
-            if (invitation.redeemedByUid != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Redeemed by: ${invitation.redeemedByName?.isNotEmpty == true ? invitation.redeemedByName : invitation.redeemedByUid}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
+            ),
+          ],
+          if (isActive) ...[
+            const SizedBox(height: KhataSpace.sm),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: busy ? null : onRevoke,
+                style: TextButton.styleFrom(
+                  foregroundColor: khata.destructiveInk,
                 ),
+                icon: const Icon(Icons.block_outlined, size: 18),
+                label: const Text('Revoke'),
               ),
-            ],
-            if (isActive) ...[
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: busy ? null : onRevoke,
-                  icon: Icon(
-                    Icons.block_outlined,
-                    size: 18,
-                    color: colorScheme.error,
-                  ),
-                  label: Text(
-                    'Revoke',
-                    style: TextStyle(color: colorScheme.error),
-                  ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GenerateInviteDialog extends StatefulWidget {
+  final InvitationsScreenController controller;
+
+  const _GenerateInviteDialog({required this.controller});
+
+  @override
+  State<_GenerateInviteDialog> createState() => _GenerateInviteDialogState();
+}
+
+class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
+  late final TextEditingController _emailController;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Generate Invitation Code'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Restrict to Email (optional)',
+                hintText: 'member@example.com',
+              ),
+            ),
+            const SizedBox(height: KhataSpace.sm),
+            Obx(
+              () => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Require Manager Approval',
+                  style: context.khataText.titleSmall,
                 ),
+                subtitle: Text(
+                  'New member stays pending until approved.',
+                  style: context.khataText.bodySmall,
+                ),
+                value: widget.controller.requireApproval.value,
+                onChanged: widget.controller.setRequireApproval,
               ),
-            ],
+            ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.pop(context);
+          },
+          child: const Text('Cancel'),
+        ),
+        KhataButton(
+          label: 'Generate',
+          onPressed: () async {
+            FocusScope.of(context).unfocus();
+            final result = await widget.controller.generateInvitation(
+              inviteeEmail: _emailController.text,
+            );
+            if (result != null && context.mounted) {
+              Navigator.pop(context, result);
+            }
+          },
+        ),
+      ],
     );
   }
 }

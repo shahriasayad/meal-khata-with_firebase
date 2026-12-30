@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/group_model.dart';
 import '../controller/settings_screen_controller.dart';
 
@@ -11,264 +13,214 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = SettingsScreenController.instance;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: Obx(() {
-        final busy = controller.isBusy.value;
-        final displayName = controller.userDisplayName;
-        final email = controller.userEmail;
-        final roleLabel = controller.userRoleLabel;
-        final isManager = controller.isManager;
-        final canManageGroups = controller.canManageGroups;
-        final activeGroup = controller.activeGroup;
-        final groupSettings = controller.activeGroupSettings;
-        final groups = controller.userGroups;
-        final hasMultipleGroups = controller.hasMultipleGroups;
-        final initial = displayName.isNotEmpty
-            ? displayName[0].toUpperCase()
-            : '?';
+      body: KhataConstrainedBody(
+        child: Obx(() {
+          final busy = controller.isBusy.value;
+          final displayName = controller.userDisplayName;
+          final email = controller.userEmail;
+          final roleLabel = controller.userRoleLabel;
+          final isManager = controller.isManager;
+          final canManageGroups = controller.canManageGroups;
+          final activeGroup = controller.activeGroup;
+          final groupSettings = controller.activeGroupSettings;
+          final groups = controller.userGroups;
+          final hasMultipleGroups = controller.hasMultipleGroups;
+          final khata = context.khata;
+          final textTheme = context.khataText;
 
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            _SectionCard(
-              title: 'Account',
-              subtitle: 'Signed in with Firebase Authentication.',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary,
-                        child: Text(
-                          initial,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayName,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (email.isNotEmpty) ...[
-                              const SizedBox(height: 2),
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              KhataSpace.sm,
+              gutter,
+              KhataSpace.xxl,
+            ),
+            children: [
+              _SettingsSectionCard(
+                title: 'Account',
+                subtitle: 'Signed in with Firebase Authentication.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        KhataAvatar(name: displayName, radius: 22),
+                        const SizedBox(width: KhataSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                email,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                displayName,
+                                style: textTheme.titleMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (email.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  email,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: khata.mutedForeground,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: KhataSpace.sm),
+                        KhataBadge(
+                          label: roleLabel,
+                          tone: isManager
+                              ? KhataBadgeTone.primary
+                              : KhataBadgeTone.neutral,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: KhataSpace.lg),
+                    KhataButton.secondary(
+                      label: 'Sign Out',
+                      icon: Icons.logout_outlined,
+                      fullWidth: true,
+                      onPressed: busy
+                          ? null
+                          : () => _showSignOutConfirm(context, controller),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: KhataSpace.md),
+              _SettingsSectionCard(
+                title: 'Mess Group',
+                subtitle: activeGroup == null
+                    ? (canManageGroups
+                          ? 'Create your cloud mess group to manage members and settings.'
+                          : 'You are not assigned to an active mess group yet.')
+                    : 'Cloud group details and membership context.',
+                child: activeGroup == null
+                    ? (canManageGroups
+                          ? KhataButton.primary(
+                              label: 'Create Mess Group',
+                              icon: Icons.group_add_outlined,
+                              onPressed: busy
+                                  ? null
+                                  : () => _showCreateGroupDialog(
+                                      context,
+                                      controller,
+                                    ),
+                            )
+                          : Text(
+                              'Ask your Mess Manager to invite or approve your account.',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: khata.mutedForeground,
+                              ),
+                            ))
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (hasMultipleGroups) ...[
+                            DropdownButtonFormField<String>(
+                              initialValue: activeGroup.id,
+                              decoration: const InputDecoration(
+                                labelText: 'Active Group',
+                              ),
+                              items: groups
+                                  .map(
+                                    (group) => DropdownMenuItem<String>(
+                                      value: group.id,
+                                      child: Text(group.name),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: busy ? null : controller.switchGroup,
+                            ),
+                            const SizedBox(height: KhataSpace.md),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  activeGroup.name,
+                                  style: textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: KhataSpace.sm),
+                              KhataBadge(
+                                label: activeGroup.status.label,
+                                tone: activeGroup.isActive
+                                    ? KhataBadgeTone.advance
+                                    : KhataBadgeTone.neutral,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: KhataSpace.xs),
+                          Text(
+                            'Members: ${activeGroup.memberCount} · Currency: ${groupSettings?.currencySymbol ?? '৳'}',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: khata.mutedForeground,
+                            ),
+                          ),
+                          if (canManageGroups) ...[
+                            const SizedBox(height: KhataSpace.lg),
+                            KhataButton.secondary(
+                              label: 'Edit Group Settings',
+                              icon: Icons.edit_outlined,
+                              fullWidth: true,
+                              onPressed: busy
+                                  ? null
+                                  : () => _showEditGroupDialog(
+                                      context,
+                                      controller,
+                                      activeGroup,
+                                      groupSettings,
+                                    ),
+                            ),
+                            if (controller.canManageInvitations) ...[
+                              const SizedBox(height: KhataSpace.sm),
+                              KhataButton.primary(
+                                label: 'Invitations & Approvals',
+                                icon: Icons.vpn_key_outlined,
+                                onPressed: busy
+                                    ? null
+                                    : controller.openInvitationsScreen,
                               ),
                             ],
                           ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isManager
-                              ? AppColors.primary.withValues(alpha: 0.14)
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          roleLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isManager
-                                ? AppColors.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => _showSignOutConfirm(context, controller),
-                    icon: const Icon(Icons.logout_outlined),
-                    label: const Text('Sign Out'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SectionCard(
-              title: 'Mess Group',
-              subtitle: activeGroup == null
-                  ? (canManageGroups
-                        ? 'Create your cloud mess group to manage members and settings.'
-                        : 'You are not assigned to an active mess group yet.')
-                  : 'Cloud group details and membership context.',
-              child: activeGroup == null
-                  ? (canManageGroups
-                        ? FilledButton.icon(
-                            onPressed: busy
-                                ? null
-                                : () => _showCreateGroupDialog(
-                                    context,
-                                    controller,
-                                  ),
-                            icon: const Icon(Icons.group_add_outlined),
-                            label: const Text('Create Mess Group'),
-                          )
-                        : Text(
-                            'Ask your Mess Manager to invite or approve your account.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ))
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (hasMultipleGroups) ...[
-                          DropdownButtonFormField<String>(
-                            initialValue: activeGroup.id,
-                            decoration: const InputDecoration(
-                              labelText: 'Active Group',
-                            ),
-                            items: groups
-                                .map(
-                                  (group) => DropdownMenuItem<String>(
-                                    value: group.id,
-                                    child: Text(group.name),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: busy ? null : controller.switchGroup,
-                          ),
-                          const SizedBox(height: 12),
                         ],
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                activeGroup.name,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: activeGroup.isActive
-                                    ? AppColors.primary.withValues(alpha: 0.14)
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                activeGroup.status.label,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: activeGroup.isActive
-                                      ? AppColors.primary
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSecondaryContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Members: ${activeGroup.memberCount}  •  Currency: ${groupSettings?.currencySymbol ?? '৳'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (canManageGroups) ...[
-                          const SizedBox(height: 14),
-                          OutlinedButton.icon(
-                            onPressed: busy
-                                ? null
-                                : () => _showEditGroupDialog(
-                                    context,
-                                    controller,
-                                    activeGroup,
-                                    groupSettings,
-                                  ),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text('Edit Group Settings'),
-                          ),
-                          if (controller.canManageInvitations) ...[
-                            const SizedBox(height: 10),
-                            FilledButton.tonalIcon(
-                              onPressed: busy
-                                  ? null
-                                  : controller.openInvitationsScreen,
-                              icon: const Icon(Icons.vpn_key_outlined),
-                              label: const Text('Invitations & Approvals'),
-                            ),
-                          ],
-                        ],
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 48),
-            Center(
-              child: Column(
-                children: [
-                  Text(
-                    'Developed by Shahria',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Version 2.5',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                      ),
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
-        );
-      }),
+              const SizedBox(height: KhataSpace.xxl),
+              Center(
+                child: Column(
+                  children: [
+                    Text(
+                      'Developed by Shahria',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: khata.mutedForeground,
+                      ),
+                    ),
+                    const SizedBox(height: KhataSpace.xs),
+                    Text(
+                      'Version 2.5',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: khata.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
     );
   }
 
@@ -276,53 +228,9 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     SettingsScreenController controller,
   ) async {
-    final nameController = TextEditingController();
-    final currencyController = TextEditingController(text: '৳');
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Create Mess Group'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Group Name'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: currencyController,
-                decoration: const InputDecoration(labelText: 'Currency Symbol'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              FocusScope.of(dialogContext).unfocus();
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              FocusScope.of(dialogContext).unfocus();
-              final created = await controller.createMessGroup(
-                name: nameController.text,
-                currencySymbol: currencyController.text,
-              );
-              if (created && dialogContext.mounted) {
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
+      builder: (_) => _CreateGroupDialog(controller: controller),
     );
   }
 
@@ -332,145 +240,242 @@ class SettingsScreen extends StatelessWidget {
     GroupModel group,
     GroupSettingsModel? settings,
   ) async {
-    final nameController = TextEditingController(text: group.name);
-    final currencyController = TextEditingController(
-      text: settings?.currencySymbol ?? '৳',
-    );
     controller.prepareEditGroupStatus(group.status);
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit Group Settings'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Group Name'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: currencyController,
-                decoration: const InputDecoration(labelText: 'Currency Symbol'),
-              ),
-              const SizedBox(height: 12),
-              Obx(
-                () => DropdownButtonFormField<GroupStatus>(
-                  initialValue: controller.editingGroupStatus.value,
-                  decoration: const InputDecoration(labelText: 'Group Status'),
-                  items: GroupStatus.values
-                      .map(
-                        (status) => DropdownMenuItem<GroupStatus>(
-                          value: status,
-                          child: Text(status.label),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: controller.setEditingGroupStatus,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              FocusScope.of(dialogContext).unfocus();
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              FocusScope.of(dialogContext).unfocus();
-              final saved = await controller.updateMessGroup(
-                name: nameController.text,
-                currencySymbol: currencyController.text,
-                status: controller.editingGroupStatus.value,
-              );
-              if (saved && dialogContext.mounted) {
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _EditGroupDialog(
+        controller: controller,
+        group: group,
+        settings: settings,
       ),
     );
   }
 
-  void _showSignOutConfirm(
+  Future<void> _showSignOutConfirm(
     BuildContext context,
     SettingsScreenController controller,
-  ) {
-    showDialog<void>(
+  ) async {
+    final confirmed = await showKhataConfirmDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign Out?'),
-        content: const Text(
+      title: 'Sign Out?',
+      message:
           'You will be returned to the sign-in screen. Local data stored on this device will remain intact.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              controller.signOut();
-            },
-            child: const Text('Sign Out'),
-          ),
+      confirmLabel: 'Sign Out',
+    );
+    if (confirmed) {
+      await controller.signOut();
+    }
+  }
+}
+
+class _SettingsSectionCard extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  const _SettingsSectionCard({
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final textTheme = context.khataText;
+
+    return KhataCard(
+      padding: const EdgeInsets.all(KhataSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: textTheme.titleLarge),
+          if (subtitle != null) ...[
+            const SizedBox(height: KhataSpace.xs),
+            Text(
+              subtitle!,
+              style: textTheme.bodySmall?.copyWith(
+                color: khata.mutedForeground,
+              ),
+            ),
+          ],
+          const SizedBox(height: KhataSpace.lg),
+          child,
         ],
       ),
     );
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  final Widget child;
+class _CreateGroupDialog extends StatefulWidget {
+  final SettingsScreenController controller;
 
-  const _SectionCard({required this.title, required this.child, this.subtitle});
+  const _CreateGroupDialog({required this.controller});
+
+  @override
+  State<_CreateGroupDialog> createState() => _CreateGroupDialogState();
+}
+
+class _CreateGroupDialogState extends State<_CreateGroupDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _currencyController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController();
+    _currencyController = TextEditingController(text: '৳');
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _currencyController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colorScheme.outlineVariant),
+    return AlertDialog(
+      title: const Text('Create Mess Group'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Group Name'),
+            ),
+            const SizedBox(height: KhataSpace.md),
+            TextField(
+              controller: _currencyController,
+              decoration: const InputDecoration(labelText: 'Currency Symbol'),
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              subtitle!,
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.onSurfaceVariant,
-                height: 1.35,
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.pop(context);
+          },
+          child: const Text('Cancel'),
+        ),
+        KhataButton(
+          label: 'Create',
+          onPressed: () async {
+            FocusScope.of(context).unfocus();
+            final created = await widget.controller.createMessGroup(
+              name: _nameController.text,
+              currencySymbol: _currencyController.text,
+            );
+            if (created && context.mounted) {
+              Navigator.pop(context);
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _EditGroupDialog extends StatefulWidget {
+  final SettingsScreenController controller;
+  final GroupModel group;
+  final GroupSettingsModel? settings;
+
+  const _EditGroupDialog({
+    required this.controller,
+    required this.group,
+    required this.settings,
+  });
+
+  @override
+  State<_EditGroupDialog> createState() => _EditGroupDialogState();
+}
+
+class _EditGroupDialogState extends State<_EditGroupDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _currencyController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.group.name);
+    _currencyController = TextEditingController(
+      text: widget.settings?.currencySymbol ?? '৳',
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _currencyController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Group Settings'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Group Name'),
+            ),
+            const SizedBox(height: KhataSpace.md),
+            TextField(
+              controller: _currencyController,
+              decoration: const InputDecoration(labelText: 'Currency Symbol'),
+            ),
+            const SizedBox(height: KhataSpace.md),
+            Obx(
+              () => DropdownButtonFormField<GroupStatus>(
+                initialValue: widget.controller.editingGroupStatus.value,
+                decoration: const InputDecoration(labelText: 'Group Status'),
+                items: GroupStatus.values
+                    .map(
+                      (status) => DropdownMenuItem<GroupStatus>(
+                        value: status,
+                        child: Text(status.label),
+                      ),
+                    )
+                    .toList(),
+                onChanged: widget.controller.setEditingGroupStatus,
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          child,
-        ],
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            FocusScope.of(context).unfocus();
+            Navigator.pop(context);
+          },
+          child: const Text('Cancel'),
+        ),
+        KhataButton(
+          label: 'Save',
+          onPressed: () async {
+            FocusScope.of(context).unfocus();
+            final saved = await widget.controller.updateMessGroup(
+              name: _nameController.text,
+              currencySymbol: _currencyController.text,
+              status: widget.controller.editingGroupStatus.value,
+            );
+            if (saved && context.mounted) {
+              Navigator.pop(context);
+            }
+          },
+        ),
+      ],
     );
   }
 }

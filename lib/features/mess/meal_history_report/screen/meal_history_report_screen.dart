@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../../core/widgets/mess_widgets.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/meal_history_report_controller.dart';
 import '../widgets/meal_history_report_widgets.dart';
 
@@ -11,75 +13,77 @@ class MealHistoryReportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = MealHistoryReportController.instance;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final khata = context.khata;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Meal History'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined),
+          KhataIconButton(
+            icon: Icons.picture_as_pdf_outlined,
             tooltip: 'Export PDF',
+            color: khata.primaryInk,
             onPressed: controller.exportPdf,
           ),
-          IconButton(
-            icon: const Icon(Icons.share_outlined),
+          KhataIconButton(
+            icon: Icons.share_outlined,
             tooltip: 'Share PDF',
+            color: khata.foreground,
             onPressed: controller.sharePdf,
           ),
         ],
       ),
-      body: Obx(() {
-        final report = controller.reportData.value;
-        final isSyncLoading = controller.isSyncLoading;
-        final syncError = controller.syncError;
+      body: KhataConstrainedBody(
+        child: Obx(() {
+          final report = controller.reportData.value;
+          final isSyncLoading = controller.isSyncLoading;
+          final syncError = controller.syncError;
 
-        return Column(
-          children: [
-            if (isSyncLoading) const LinearProgressIndicator(minHeight: 2),
-            if (syncError != null)
-              Container(
-                width: double.infinity,
-                color: Colors.red.withValues(alpha: 0.10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  KhataSpace.sm,
+                  gutter,
+                  KhataSpace.md,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 18,
-                      color: Colors.red,
+                    KhataSyncBanner(
+                      isLoading: isSyncLoading,
+                      errorMessage: syncError,
+                      onRetry: controller.retrySync,
+                      margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        syncError,
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: controller.retrySync,
-                      child: const Text('Retry'),
+                    MealHistoryMonthBanner(
+                      monthLabel: controller.monthLabel,
+                      onPreviousMonth: controller.prevMonth,
+                      onNextMonth: controller.nextMonth,
                     ),
                   ],
                 ),
               ),
-            MealHistoryMonthBanner(
-              monthLabel: controller.monthLabel,
-              onPreviousMonth: controller.prevMonth,
-              onNextMonth: controller.nextMonth,
-            ),
-            Expanded(
-              child: (report == null || report.rows.isEmpty)
-                  ? const AppEmptyHint(
-                      message: 'No meal records found for this month.',
-                    )
-                  : MealHistorySpreadsheet(reportData: report),
-            ),
-          ],
-        );
-      }),
+              Expanded(
+                child: (report == null || report.rows.isEmpty)
+                    ? const KhataEmptyState(
+                        icon: Icons.table_view_outlined,
+                        title: 'No meal records',
+                        message:
+                            'No meal records were found for this month.',
+                      )
+                    : MealHistorySpreadsheet(
+                        reportData: report,
+                        horizontalPadding: gutter,
+                      ),
+              ),
+            ],
+          );
+        }),
+      ),
     );
   }
 }

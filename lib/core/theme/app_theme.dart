@@ -1,82 +1,426 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../constants/app_colors.dart';
+import 'khata_colors.dart';
 
 class AppTheme {
-  static ThemeData light() => ThemeData(
-    brightness: Brightness.light,
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.light,
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: false,
-    ),
-    cardTheme: CardThemeData(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      surfaceTintColor: Colors.transparent,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      indicatorColor: AppColors.primary.withOpacity(0.15),
-    ),
-  );
+  static const String fontFamily = 'PlusJakartaSans';
 
-  static ThemeData dark() => ThemeData(
-    brightness: Brightness.dark,
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.dark,
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: Colors.grey[900],
-      foregroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: false,
-    ),
-    cardTheme: CardThemeData(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      surfaceTintColor: Colors.transparent,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  static ThemeData light() => _buildTheme(KhataColors.light);
+
+  static ThemeData dark() => _buildTheme(KhataColors.dark);
+
+  static ThemeData _buildTheme(KhataColors tokens) {
+    final bool isDark = tokens.isDark;
+    final Brightness brightness = isDark ? Brightness.dark : Brightness.light;
+
+    final ColorScheme colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: tokens.primary,
+      onPrimary: tokens.onPrimary,
+      primaryContainer: tokens.primarySoft,
+      onPrimaryContainer: tokens.primaryInk,
+      secondary: tokens.secondary,
+      onSecondary: Colors.white,
+      secondaryContainer: tokens.muted,
+      onSecondaryContainer: tokens.foreground,
+      tertiary: tokens.advance,
+      onTertiary: isDark ? AppColors.backgroundDark : Colors.white,
+      tertiaryContainer: tokens.advanceBg,
+      onTertiaryContainer: tokens.advance,
+      error: tokens.destructive,
+      onError: Colors.white,
+      errorContainer: tokens.destructiveBg,
+      onErrorContainer: tokens.destructiveInk,
+      surface: tokens.card,
+      onSurface: tokens.foreground,
+      onSurfaceVariant: tokens.mutedForeground,
+      outline: tokens.border,
+      outlineVariant: tokens.border,
+      shadow: tokens.shadow,
+      scrim: Colors.black,
+      inverseSurface: isDark
+          ? AppColors.backgroundLight
+          : AppColors.backgroundDark,
+      onInverseSurface: isDark
+          ? AppColors.foregroundLight
+          : AppColors.foregroundDark,
+      inversePrimary: tokens.primaryInk,
+      surfaceContainerLowest: tokens.canvas,
+      surfaceContainerLow: tokens.card,
+      surfaceContainer: tokens.card,
+      surfaceContainerHigh: tokens.muted,
+      surfaceContainerHighest: tokens.muted,
+    );
+
+    final TextTheme textTheme = TextTheme(
+      displaySmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 32,
+        fontWeight: FontWeight.w700,
+        height: 1.1,
+        letterSpacing: -0.6,
+        color: tokens.foreground,
       ),
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: AppColors.accent,
-      foregroundColor: Colors.white,
-    ),
-  );
+      headlineMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 28,
+        fontWeight: FontWeight.w800,
+        height: 1.15,
+        letterSpacing: -0.5,
+        color: tokens.foreground,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+        letterSpacing: -0.3,
+        color: tokens.foreground,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        height: 1.25,
+        letterSpacing: -0.2,
+        color: tokens.foreground,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        color: tokens.foreground,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        color: tokens.foreground,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+        color: tokens.foreground,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        height: 1.45,
+        color: tokens.foreground,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        height: 1.4,
+        color: tokens.mutedForeground,
+      ),
+      labelLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: tokens.foreground,
+      ),
+      labelMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: tokens.mutedForeground,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        letterSpacing: 0.2,
+        color: tokens.mutedForeground,
+      ),
+    );
+
+    final BorderRadius controlRadius = BorderRadius.circular(
+      KhataRadius.control,
+    );
+    final BorderRadius cardRadius = BorderRadius.circular(KhataRadius.card);
+    final BorderRadius sheetRadius = BorderRadius.circular(KhataRadius.sheet);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: fontFamily,
+      colorScheme: colorScheme,
+      textTheme: textTheme,
+      scaffoldBackgroundColor: tokens.canvas,
+      canvasColor: tokens.canvas,
+      dividerColor: tokens.border,
+      extensions: [tokens],
+      appBarTheme: AppBarTheme(
+        backgroundColor: tokens.canvas,
+        foregroundColor: tokens.foreground,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0.5,
+        shadowColor: tokens.shadow,
+        elevation: 0,
+        centerTitle: false,
+        titleSpacing: KhataSpace.lg,
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+        ),
+        iconTheme: IconThemeData(color: tokens.foreground, size: 22),
+      ),
+      cardTheme: CardThemeData(
+        color: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 0 : 0.8,
+        shadowColor: tokens.shadow,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: cardRadius,
+          side: BorderSide(color: tokens.border, width: 1),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: tokens.border,
+        thickness: 1,
+        space: 1,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: tokens.card,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        labelStyle: textTheme.bodyMedium?.copyWith(
+          color: tokens.mutedForeground,
+          fontWeight: FontWeight.w500,
+        ),
+        floatingLabelStyle: textTheme.bodySmall?.copyWith(
+          color: tokens.primaryInk,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(
+          color: tokens.mutedForeground.withValues(alpha: 0.8),
+        ),
+        helperStyle: textTheme.bodySmall,
+        errorStyle: textTheme.bodySmall?.copyWith(
+          color: tokens.destructiveInk,
+          fontWeight: FontWeight.w600,
+        ),
+        prefixIconColor: tokens.mutedForeground,
+        suffixIconColor: tokens.mutedForeground,
+        border: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.border, width: 1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.border, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.primaryInk, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.destructiveInk, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.destructiveInk, width: 2),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: controlRadius,
+          borderSide: BorderSide(color: tokens.border.withValues(alpha: 0.6)),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: tokens.primary,
+          foregroundColor: tokens.onPrimary,
+          disabledBackgroundColor: tokens.muted,
+          disabledForegroundColor: tokens.mutedForeground,
+          elevation: 0,
+          minimumSize: const Size(KhataSpace.minTouchTarget, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: controlRadius),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: tokens.primary,
+          foregroundColor: tokens.onPrimary,
+          disabledBackgroundColor: tokens.muted,
+          disabledForegroundColor: tokens.mutedForeground,
+          elevation: 0,
+          minimumSize: const Size(KhataSpace.minTouchTarget, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: controlRadius),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: tokens.card,
+          foregroundColor: tokens.primaryInk,
+          disabledForegroundColor: tokens.mutedForeground,
+          minimumSize: const Size(KhataSpace.minTouchTarget, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          side: BorderSide(color: tokens.border, width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: controlRadius),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: tokens.primaryInk,
+          disabledForegroundColor: tokens.mutedForeground,
+          minimumSize: const Size(KhataSpace.minTouchTarget, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: controlRadius),
+          textStyle: textTheme.labelLarge?.copyWith(fontSize: 14),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(
+            KhataSpace.minTouchTarget,
+            KhataSpace.minTouchTarget,
+          ),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: tokens.primary,
+        foregroundColor: tokens.onPrimary,
+        elevation: isDark ? 0 : 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KhataRadius.card),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return tokens.primarySoft;
+            }
+            return tokens.card;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return tokens.primaryInk;
+            }
+            return tokens.mutedForeground;
+          }),
+          side: WidgetStateProperty.all(
+            BorderSide(color: tokens.border, width: 1),
+          ),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(borderRadius: controlRadius),
+          ),
+          textStyle: WidgetStateProperty.all(
+            textTheme.labelLarge?.copyWith(fontSize: 14),
+          ),
+          minimumSize: WidgetStateProperty.all(const Size(0, 44)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        backgroundColor: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: tokens.primarySoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KhataRadius.pill),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? tokens.primaryInk : tokens.mutedForeground,
+            size: 24,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return textTheme.labelMedium?.copyWith(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? tokens.primaryInk : tokens.mutedForeground,
+          );
+        }),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 0 : 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: sheetRadius,
+          side: BorderSide(color: tokens.border, width: 1),
+        ),
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: tokens.mutedForeground,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.65 : 0.45),
+        showDragHandle: true,
+        dragHandleColor: tokens.border,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(KhataRadius.sheet),
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: tokens.primaryInk,
+        linearTrackColor: tokens.primarySoft,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return tokens.onPrimary;
+          }
+          return tokens.mutedForeground;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return tokens.primary;
+          }
+          return tokens.muted;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(tokens.border),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: isDark ? tokens.card : AppColors.backgroundDark,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.foregroundDark,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: controlRadius),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: tokens.mutedForeground,
+        textColor: tokens.foreground,
+        shape: RoundedRectangleBorder(borderRadius: cardRadius),
+      ),
+    );
+  }
 
   AppTheme._();
 }

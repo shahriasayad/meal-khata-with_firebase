@@ -1,13 +1,11 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/app_easy_loading.dart';
-import '../../../../core/widgets/mess_widgets.dart';
-import '../../../../data/models/mess_models.dart';
+import '../../../../core/theme/khata_colors.dart';
+import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/payment_screen_controller.dart';
+import '../widgets/payment_widgets.dart';
 
 class PaymentScreen extends StatelessWidget {
   const PaymentScreen({super.key});
@@ -15,246 +13,211 @@ class PaymentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = PaymentScreenController.instance;
+    final gutter = KhataConstrainedBody.horizontalGutter(context);
 
-    return Obx(() {
-      final canManage = controller.canManageDeposits;
-      final isLoading = controller.isLoadingDeposits;
-      final syncError = controller.depositsError;
-      final memberList = controller.members;
-      final double totalPaid = controller.totalPaid;
-      final double totalExpenses = controller.totalExpenses;
-      final double netDue = controller.netDue();
+    return Scaffold(
+      appBar: AppBar(
+        title: Obx(() => Text('Payments — ${controller.monthLabel}')),
+      ),
+      body: KhataConstrainedBody(
+        child: Obx(() {
+          final canManage = controller.canManageDeposits;
+          final isLoading = controller.isLoadingDeposits;
+          final syncError = controller.depositsError;
+          final memberList = controller.members;
+          final double totalPaid = controller.totalPaid;
+          final double totalExpenses = controller.totalExpenses;
+          final double netDue = controller.netDue();
 
-      return Scaffold(
-        appBar: AppBar(title: Text('Payments — ${controller.monthLabel}')),
-        floatingActionButton: (!canManage || memberList.isEmpty)
-            ? null
-            : FloatingActionButton.extended(
-                heroTag: 'pay_fab',
-                onPressed: () =>
-                    _showPaymentDialog(context, controller, memberList),
-                icon: const Icon(Icons.add),
-                label: const Text('Add Payment'),
-              ),
-        body: Column(
-          children: [
-            if (isLoading) const LinearProgressIndicator(minHeight: 2),
-            if (syncError != null)
-              Container(
-                width: double.infinity,
-                color: Colors.red.withValues(alpha: 0.10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  KhataSpace.sm,
+                  gutter,
+                  KhataSpace.sm,
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 18,
-                      color: Colors.red,
+                    KhataSyncBanner(
+                      isLoading: isLoading,
+                      errorMessage: syncError,
+                      onRetry: controller.retrySync,
+                      margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        syncError,
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: controller.retrySync,
-                      child: const Text('Retry'),
+                    _PaymentSummaryRow(
+                      totalExpenses: totalExpenses,
+                      totalPaid: totalPaid,
+                      netDue: netDue,
                     ),
                   ],
                 ),
               ),
-            Container(
-              color: AppColors.primary.withOpacity(0.08),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  PayStat(
-                    label: 'Total Expenses',
-                    value: '৳${totalExpenses.toStringAsFixed(2)}',
-                    color: Colors.red,
-                  ),
-                  const SizedBox(width: 12),
-                  PayStat(
-                    label: 'Total Paid',
-                    value: '৳${totalPaid.toStringAsFixed(2)}',
-                    color: Colors.teal,
-                  ),
-                  const SizedBox(width: 12),
-                  PayStat(
-                    label: netDue > 0 ? 'Due' : 'Advance',
-                    value: '৳${netDue.abs().toStringAsFixed(2)}',
-                    color: netDue > 0.01 ? Colors.orange : Colors.green,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: memberList.isEmpty
-                  ? const AppEmptyHint(
-                      message: 'Add members in Settings first.',
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 80),
-                      itemCount: memberList.length,
-                      itemBuilder: (_, int index) {
-                        final member = memberList[index];
-                        final gross = controller.grossCost(member.id);
-                        final paid = controller.paid(member.id);
-                        final balance = controller.balance(member.id);
-                        final memberPayments = controller.paymentsFor(
-                          member.id,
-                        );
-
-                        return MemberPaymentTile(
-                          member: member,
-                          grossCost: gross,
-                          paid: paid,
-                          balance: balance,
-                          payments: memberPayments,
-                          onEdit: canManage
-                              ? (payment) => _showPaymentDialog(
-                                  context,
-                                  controller,
-                                  memberList,
-                                  existing: payment,
-                                )
-                              : null,
-                          onDelete: canManage ? controller.deletePayment : null,
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Future<void> _showPaymentDialog(
-    BuildContext context,
-    PaymentScreenController controller,
-    List<Member> members, {
-    Payment? existing,
-  }) async {
-    String selectedMemberId =
-        existing != null && members.any((m) => m.id == existing.memberId)
-        ? existing.memberId
-        : members.first.id;
-    final TextEditingController amountController = TextEditingController(
-      text: existing != null ? existing.amount.toString() : '',
-    );
-    final TextEditingController noteController = TextEditingController(
-      text: existing?.note ?? '',
-    );
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Record Payment' : 'Edit Payment'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: selectedMemberId,
-                  items: members
-                      .map(
-                        (member) => DropdownMenuItem<String>(
-                          value: member.id,
-                          child: Text(member.name),
-                        ),
+              Expanded(
+                child: memberList.isEmpty
+                    ? const KhataEmptyState(
+                        icon: Icons.payments_outlined,
+                        title: 'No members yet',
+                        message: 'Add members from Menu before recording payments.',
                       )
-                      .toList(),
-                  onChanged: (String? value) =>
-                      setState(() => selectedMemberId = value ?? ''),
-                  decoration: const InputDecoration(labelText: 'Member'),
-                ),
-                const SizedBox(height: 12),
-                if (existing == null)
-                  Obx(() {
-                    final double balance = controller.balance(selectedMemberId);
-                    if (balance <= 0) return const SizedBox.shrink();
-                    return Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          amountController.text = balance.toStringAsFixed(2);
+                    : ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          gutter,
+                          KhataSpace.xs,
+                          gutter,
+                          KhataSpace.xl,
+                        ),
+                        itemCount: memberList.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: KhataSpace.sm),
+                        itemBuilder: (_, int index) {
+                          final member = memberList[index];
+                          return KhataMemberDepositCard(
+                            key: ValueKey(member.id),
+                            member: member,
+                            grossCost: controller.grossCost(member.id),
+                            paid: controller.paid(member.id),
+                            balance: controller.balance(member.id),
+                            payments: controller.paymentsFor(member.id),
+                            onEdit: canManage
+                                ? (payment) => showKhataPaymentDialog(
+                                    context,
+                                    controller,
+                                    memberList,
+                                    existing: payment,
+                                  )
+                                : null,
+                            onDelete:
+                                canManage ? controller.deletePayment : null,
+                          );
                         },
-                        icon: const Icon(Icons.auto_fix_high, size: 16),
-                        label: Text('Fill due: ৳${balance.toStringAsFixed(2)}'),
                       ),
-                    );
-                  }),
-                TextField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (৳)',
-                    prefixText: '৳ ',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: noteController,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
+              ),
+              if (canManage && memberList.isNotEmpty)
+                KhataDockedActionBar(
+                  child: KhataButton.primary(
+                    label: 'Add Payment',
+                    icon: Icons.add_rounded,
+                    onPressed: () => showKhataPaymentDialog(
+                      context,
+                      controller,
+                      memberList,
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final double? amount = double.tryParse(
-                  amountController.text.trim(),
-                );
-                if (selectedMemberId.isEmpty) {
-                  AppEasyLoading.showError('Select a member.');
-                  return;
-                }
-                if (amount == null || amount <= 0) {
-                  AppEasyLoading.showError('Enter a valid amount.');
-                  return;
-                }
-                final payment = Payment(
-                  id:
-                      existing?.id ??
-                      DateTime.now().millisecondsSinceEpoch.toString(),
-                  memberId: selectedMemberId,
-                  month: existing?.month ?? controller.selectedMonth,
-                  amount: amount,
-                  note: noteController.text.trim(),
-                  depositDate: existing?.depositDate ?? DateTime.now(),
-                  createdAt: existing?.createdAt,
-                );
-                final saved = existing == null
-                    ? await controller.addPayment(payment)
-                    : await controller.updatePayment(payment);
-                if (saved && ctx.mounted) {
-                  Navigator.pop(ctx);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+            ],
+          );
+        }),
       ),
     );
+  }
+}
 
-    amountController.dispose();
-    noteController.dispose();
+class _PaymentSummaryRow extends StatelessWidget {
+  final double totalExpenses;
+  final double totalPaid;
+  final double netDue;
+
+  const _PaymentSummaryRow({
+    required this.totalExpenses,
+    required this.totalPaid,
+    required this.netDue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final bool isDue = netDue > 0.01;
+
+    return KhataCard(
+      color: khata.muted,
+      elevated: false,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KhataSpace.lg,
+        vertical: KhataSpace.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _CompactMetric(
+              label: 'Expenses',
+              value: '৳${totalExpenses.toStringAsFixed(0)}',
+              color: khata.foreground,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 28,
+            color: khata.border,
+            margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
+          ),
+          Expanded(
+            child: _CompactMetric(
+              label: 'Paid',
+              value: '৳${totalPaid.toStringAsFixed(0)}',
+              color: khata.advance,
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 28,
+            color: khata.border,
+            margin: const EdgeInsets.symmetric(horizontal: KhataSpace.sm),
+          ),
+          Expanded(
+            child: _CompactMetric(
+              label: isDue ? 'Net Due' : 'Advance',
+              value: '৳${netDue.abs().toStringAsFixed(0)}',
+              color: isDue ? khata.due : khata.advance,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactMetric extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _CompactMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.khataText.labelSmall?.copyWith(
+            color: khata.mutedForeground,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.khataAmountStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    );
   }
 }

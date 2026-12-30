@@ -21,7 +21,7 @@ class MessApp extends StatelessWidget {
     }
 
     return GetMaterialApp(
-      title: 'Mess Manager',
+      title: 'Meal Khata',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
