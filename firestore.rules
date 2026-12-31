@@ -421,10 +421,38 @@ service cloud.firestore {
       match /notes/{noteId} {
         allow read: if isActiveGroupMember(groupId);
 
-        allow create, update: if isGroupManager(groupId)
-          && request.resource.data.groupId == groupId;
+        allow create: if isActiveGroupMember(groupId)
+          && request.resource.data.groupId == groupId
+          && (
+            isGroupManager(groupId)
+            || (
+              request.resource.data.authorId == request.auth.uid
+              && request.resource.data.isPinned == false
+            )
+          );
 
-        allow delete: if isGroupManager(groupId);
+        allow update: if isActiveGroupMember(groupId)
+          && request.resource.data.groupId == resource.data.groupId
+          && (
+            isGroupManager(groupId)
+            || (
+              request.resource.data.authorId == resource.data.authorId
+              && request.resource.data.isPinned == resource.data.isPinned
+              && (
+                resource.data.authorId == request.auth.uid
+                || (
+                  request.resource.data.title == resource.data.title
+                  && request.resource.data.content == resource.data.content
+                )
+              )
+            )
+          );
+
+        allow delete: if isGroupManager(groupId)
+          || (
+            isActiveGroupMember(groupId)
+            && resource.data.authorId == request.auth.uid
+          );
       }
 
       match /bazaarSchedule/{scheduleDate} {

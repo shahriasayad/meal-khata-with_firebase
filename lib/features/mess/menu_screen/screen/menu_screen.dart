@@ -238,9 +238,9 @@ class MenuScreen extends StatelessWidget {
                   dividerIndent: 60,
                   children: [
                     _DirectoryRow(
-                      title: 'Notes',
-                      subtitle: 'Bazaar lists & reminders',
-                      icon: Icons.sticky_note_2_outlined,
+                      title: 'Notice Board',
+                      subtitle: 'Announcements & replies',
+                      icon: Icons.campaign_outlined,
                       accent: khata.meal,
                       accentBg: khata.mealBg,
                       onTap: () => Get.to(() => const NotesScreen()),
