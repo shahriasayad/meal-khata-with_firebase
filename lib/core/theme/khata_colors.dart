@@ -293,12 +293,20 @@ extension KhataThemeContext on BuildContext {
     double height = 1.2,
     double letterSpacing = -0.2,
   }) {
+    final isBangla =
+        Localizations.maybeLocaleOf(this)?.languageCode == 'bn';
     return TextStyle(
       fontFamily: 'PlusJakartaSans',
+      fontFamilyFallback: const [
+        'Noto Sans Bengali',
+        'Kohinoor Bangla',
+        'Bangla Sangam MN',
+        'Hind Siliguri',
+      ],
       fontSize: fontSize,
       fontWeight: fontWeight,
-      height: height,
-      letterSpacing: letterSpacing,
+      height: isBangla && height < 1.3 ? 1.3 : height,
+      letterSpacing: isBangla ? 0 : letterSpacing,
       color: color ?? khata.foreground,
       fontFeatures: const [FontFeature.tabularFigures()],
     );

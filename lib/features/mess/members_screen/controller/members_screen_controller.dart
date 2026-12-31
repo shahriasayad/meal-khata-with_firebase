@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/membership_model.dart';
@@ -87,21 +89,24 @@ class MembersScreenController extends GetxController {
       return false;
     }
     if (isBusy.value) return false;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _viewModel.addMemberAsync(name);
-      unawaited(AppEasyLoading.showSuccess('Member added.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.memberAdded));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to add member right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToAddMember));
       return false;
     } finally {
       isBusy.value = false;
@@ -118,21 +123,24 @@ class MembersScreenController extends GetxController {
       return false;
     }
     if (isBusy.value) return false;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _viewModel.updateMemberAsync(id, name);
-      unawaited(AppEasyLoading.showSuccess('Member updated.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.memberUpdated));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to update member right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToUpdateMember));
       return false;
     } finally {
       isBusy.value = false;
@@ -148,30 +156,29 @@ class MembersScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.manageMembers)) {
       return false;
     }
+    final l10n = LocaleController.currentL10n;
     if (isCurrentUser(id) || isMemberManager(id)) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Transfer the Manager role before removing the Manager.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.transferBeforeRemovingManager));
       return false;
     }
     if (isBusy.value) return false;
     isBusy.value = true;
     try {
       await _viewModel.deleteMemberAsync(id);
-      unawaited(AppEasyLoading.showSuccess('Member removed.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.memberRemoved));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to remove member right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToRemoveMember));
       return false;
     } finally {
       isBusy.value = false;
@@ -183,7 +190,7 @@ class MembersScreenController extends GetxController {
     if (isCurrentUser(id) || isMemberManager(id)) {
       unawaited(
         AppEasyLoading.showError(
-          'Transfer the Manager role before removing the Manager.',
+          LocaleController.currentL10n.transferBeforeRemovingManager,
         ),
       );
       return;
@@ -196,7 +203,9 @@ class MembersScreenController extends GetxController {
     unawaited(
       _viewModel.reorderMembersAsync(oldIndex, newIndex).catchError((_) {
         unawaited(
-          AppEasyLoading.showError('Unable to save new member order.'),
+          AppEasyLoading.showError(
+            LocaleController.currentL10n.unableToSaveMemberOrder,
+          ),
         );
       }),
     );

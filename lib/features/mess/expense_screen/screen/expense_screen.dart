@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
@@ -98,12 +99,18 @@ class _CashflowHeaderDeck extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     final double fundedPct = totalExpenses > 0
         ? (totalPaid / totalExpenses) * 100
         : (totalPaid > 0 ? 100 : 0);
     final bool isShortfall = remainingBalance < -0.01;
+    final formattedExpenseCount = KhataFormatters.formatInt(
+      expenseCount,
+      locale,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -131,15 +138,31 @@ class _CashflowHeaderDeck extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Cashflow',
+                            l10n.cashflowTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
                             isShortfall
-                                ? 'Shortfall $currencySymbol${remainingBalance.abs().toStringAsFixed(0)}'
-                                : 'Net surplus $currencySymbol${remainingBalance.toStringAsFixed(0)}',
+                                ? l10n.shortfallWithAmount(
+                                    currencySymbol,
+                                    KhataFormatters.formatFixed(
+                                      remainingBalance.abs(),
+                                      locale,
+                                    ),
+                                  )
+                                : l10n.netSurplusWithAmount(
+                                    currencySymbol,
+                                    KhataFormatters.formatFixed(
+                                      remainingBalance,
+                                      locale,
+                                    ),
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: textTheme.labelSmall?.copyWith(
                               color: isShortfall ? khata.due : khata.advance,
                               fontWeight: FontWeight.w700,
@@ -165,10 +188,15 @@ class _CashflowHeaderDeck extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _FlowSwitcherTile(
-                        label: 'Spending',
-                        value: '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
-                        meta:
-                            '$expenseCount ${expenseCount == 1 ? 'bill' : 'bills'}',
+                        label: l10n.spending,
+                        value: KhataFormatters.formatCurrency(
+                          totalExpenses,
+                          currencySymbol,
+                          locale,
+                        ),
+                        meta: expenseCount == 1
+                            ? l10n.billCountSingle(formattedExpenseCount)
+                            : l10n.billCountPlural(formattedExpenseCount),
                         icon: Icons.north_east_rounded,
                         selected: activeSegment == 0,
                         accentColor: khata.expense,
@@ -179,9 +207,15 @@ class _CashflowHeaderDeck extends StatelessWidget {
                     const SizedBox(width: KhataSpace.md),
                     Expanded(
                       child: _FlowSwitcherTile(
-                        label: 'Deposits',
-                        value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
-                        meta: '${fundedPct.toStringAsFixed(0)}% funded',
+                        label: l10n.deposits,
+                        value: KhataFormatters.formatCurrency(
+                          totalPaid,
+                          currencySymbol,
+                          locale,
+                        ),
+                        meta: l10n.percentFunded(
+                          KhataFormatters.formatFixed(fundedPct, locale),
+                        ),
                         icon: Icons.south_west_rounded,
                         selected: activeSegment == 1,
                         accentColor: khata.advance,
@@ -312,30 +346,11 @@ class _SpendingTimelineView extends StatelessWidget {
 
   const _SpendingTimelineView({required this.controller, required this.gutter});
 
-  String _formatDateHeading(String rawDate) {
-    try {
-      final parsed = DateFormat('yyyy-MM-dd').parse(rawDate);
-      final now = DateTime.now();
-      final yesterday = now.subtract(const Duration(days: 1));
-      if (parsed.year == now.year &&
-          parsed.month == now.month &&
-          parsed.day == now.day) {
-        return 'Today · ${DateFormat('dd MMM').format(parsed)}';
-      }
-      if (parsed.year == yesterday.year &&
-          parsed.month == yesterday.month &&
-          parsed.day == yesterday.day) {
-        return 'Yesterday · ${DateFormat('dd MMM').format(parsed)}';
-      }
-      return DateFormat('EEE, dd MMM yyyy').format(parsed);
-    } catch (_) {
-      return rawDate;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Obx(() {
       final canManage = controller.canManageExpenses;
@@ -375,8 +390,11 @@ class _SpendingTimelineView extends StatelessWidget {
                     child: Row(
                       children: [
                         KhataFilterPill(
-                          label: 'All Categories',
-                          count: '${controller.monthExpenses.length}',
+                          label: l10n.allCategories,
+                          count: KhataFormatters.formatInt(
+                            controller.monthExpenses.length,
+                            locale,
+                          ),
                           selected: activeCategory == null,
                           activeColor: khata.expense,
                           activeBg: khata.expenseBg,
@@ -385,8 +403,15 @@ class _SpendingTimelineView extends StatelessWidget {
                         const SizedBox(width: KhataSpace.sm),
                         for (final entry in sortedCategories) ...[
                           KhataFilterPill(
-                            label: entry.key,
-                            count: '$currency${entry.value.toStringAsFixed(0)}',
+                            label: KhataL10nMapper.categoryLabel(
+                              entry.key,
+                              l10n,
+                            ),
+                            count: KhataFormatters.formatCurrency(
+                              entry.value,
+                              currency,
+                              locale,
+                            ),
                             selected: activeCategory == entry.key,
                             activeColor: khata.expense,
                             activeBg: khata.expenseBg,
@@ -405,19 +430,19 @@ class _SpendingTimelineView extends StatelessWidget {
                 ? (activeCategory != null
                       ? KhataEmptyState(
                           icon: Icons.filter_alt_off_outlined,
-                          title: 'No "$activeCategory" expenses',
-                          message:
-                              'No expenses match the selected category filter.',
+                          title: l10n.noCategoryExpensesTitle(
+                            KhataL10nMapper.categoryLabel(activeCategory, l10n),
+                          ),
+                          message: l10n.noCategoryExpensesMessage,
                           action: KhataButton.secondary(
-                            label: 'Clear Filter',
+                            label: l10n.clearFilter,
                             onPressed: () => controller.setCategoryFilter(null),
                           ),
                         )
-                      : const KhataEmptyState(
+                      : KhataEmptyState(
                           icon: Icons.receipt_long_outlined,
-                          title: 'No expenses this month',
-                          message:
-                              'Bazaar bills and kitchen expenses recorded for this month will appear here.',
+                          title: l10n.noExpensesThisMonthTitle,
+                          message: l10n.noExpensesThisMonthMessage,
                         ))
                 : ListView.builder(
                     padding: EdgeInsets.fromLTRB(
@@ -433,6 +458,11 @@ class _SpendingTimelineView extends StatelessWidget {
                       final double dayTotal = dayExpenses.fold(
                         0.0,
                         (sum, e) => sum + e.amount,
+                      );
+                      final heading = KhataFormatters.formatExpenseDateHeading(
+                        dateGroup.key,
+                        locale,
+                        l10n,
                       );
 
                       return Padding(
@@ -455,19 +485,25 @@ class _SpendingTimelineView extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      _formatDateHeading(
-                                        dateGroup.key,
-                                      ).toUpperCase(),
+                                      context.isBangla
+                                          ? heading
+                                          : heading.toUpperCase(),
                                       style: context.khataText.labelSmall
                                           ?.copyWith(
                                             color: khata.mutedForeground,
-                                            letterSpacing: 0.7,
+                                            letterSpacing: context.isBangla
+                                                ? 0
+                                                : 0.7,
                                             fontWeight: FontWeight.w700,
                                           ),
                                     ),
                                   ),
                                   Text(
-                                    '$currency${dayTotal.toStringAsFixed(0)}',
+                                    KhataFormatters.formatCurrency(
+                                      dayTotal,
+                                      currency,
+                                      locale,
+                                    ),
                                     style: context.khataAmountStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
@@ -499,10 +535,20 @@ class _SpendingTimelineView extends StatelessWidget {
                                       final confirmed =
                                           await showKhataConfirmDialog(
                                             context: context,
-                                            title: 'Delete expense?',
-                                            message:
-                                                'Remove "${expense.category}" ($currency${expense.amount.toStringAsFixed(2)}) from this month?',
-                                            confirmLabel: 'Delete',
+                                            title: l10n.deleteExpenseTitle,
+                                            message: l10n.deleteExpenseMessage(
+                                              KhataL10nMapper.categoryLabel(
+                                                expense.category,
+                                                l10n,
+                                              ),
+                                              currency,
+                                              KhataFormatters.formatFixed(
+                                                expense.amount,
+                                                locale,
+                                                fractionDigits: 2,
+                                              ),
+                                            ),
+                                            confirmLabel: l10n.delete,
                                             isDestructive: true,
                                           );
                                       if (confirmed) {
@@ -530,7 +576,12 @@ class _SpendingTimelineView extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          activeCategory ?? 'Month Total',
+                          activeCategory != null
+                              ? KhataL10nMapper.categoryLabel(
+                                  activeCategory,
+                                  l10n,
+                                )
+                              : l10n.monthTotal,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.khataText.labelSmall?.copyWith(
@@ -539,7 +590,12 @@ class _SpendingTimelineView extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '$currency${filteredTotal.toStringAsFixed(2)}',
+                          KhataFormatters.formatCurrency(
+                            filteredTotal,
+                            currency,
+                            locale,
+                            fractionDigits: 2,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.khataAmountStyle(
@@ -553,7 +609,7 @@ class _SpendingTimelineView extends StatelessWidget {
                   ),
                   const SizedBox(width: KhataSpace.md),
                   KhataButton.primary(
-                    label: 'Add',
+                    label: l10n.add,
                     icon: Icons.add_rounded,
                     fullWidth: false,
                     onPressed: () => controller.showExpenseDialog(context),
@@ -588,9 +644,11 @@ class _ExpenseTimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final baseSubtitle = memberName.isNotEmpty
-        ? 'Shopped by $memberName'
-        : expense.date;
+        ? l10n.shoppedBy(memberName)
+        : KhataFormatters.formatIsoDateDisplay(expense.date, locale);
     final trimmedNote = expense.note.trim();
     final subtitle = trimmedNote.isNotEmpty
         ? '$baseSubtitle · $trimmedNote'
@@ -601,22 +659,27 @@ class _ExpenseTimelineRow extends StatelessWidget {
       icon: Icons.shopping_bag_outlined,
       iconColor: khata.expense,
       iconBg: khata.expenseBg,
-      title: expense.category,
+      title: KhataL10nMapper.categoryLabel(expense.category, l10n),
       subtitle: subtitle,
-      amount: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
+      amount: KhataFormatters.formatCurrency(
+        expense.amount,
+        currencySymbol,
+        locale,
+        fractionDigits: 2,
+      ),
       trailingActions: canManage
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 KhataIconButton(
                   icon: Icons.edit_outlined,
-                  tooltip: 'Edit expense',
+                  tooltip: l10n.editExpenseTooltip,
                   iconSize: 19,
                   onPressed: onEdit,
                 ),
                 KhataIconButton(
                   icon: Icons.delete_outline,
-                  tooltip: 'Delete expense',
+                  tooltip: l10n.deleteExpenseTooltip,
                   iconSize: 19,
                   color: khata.destructiveInk,
                   onPressed: onDelete,
@@ -640,6 +703,8 @@ class _DepositsCollectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Obx(() {
       final canManage = controller.canManageDeposits;
@@ -678,8 +743,11 @@ class _DepositsCollectionView extends StatelessWidget {
                     child: Row(
                       children: [
                         KhataFilterPill(
-                          label: 'All Members',
-                          count: '${allMembers.length}',
+                          label: l10n.allMembers,
+                          count: KhataFormatters.formatInt(
+                            allMembers.length,
+                            locale,
+                          ),
                           selected: filter == DepositMemberFilter.all,
                           activeColor: khata.advance,
                           activeBg: khata.advanceBg,
@@ -689,8 +757,8 @@ class _DepositsCollectionView extends StatelessWidget {
                         ),
                         const SizedBox(width: KhataSpace.sm),
                         KhataFilterPill(
-                          label: 'Due',
-                          count: '$dueCount',
+                          label: l10n.due,
+                          count: KhataFormatters.formatInt(dueCount, locale),
                           selected: filter == DepositMemberFilter.due,
                           activeColor: khata.due,
                           activeBg: khata.dueBg,
@@ -700,8 +768,11 @@ class _DepositsCollectionView extends StatelessWidget {
                         ),
                         const SizedBox(width: KhataSpace.sm),
                         KhataFilterPill(
-                          label: 'Advance',
-                          count: '$advanceCount',
+                          label: l10n.advance,
+                          count: KhataFormatters.formatInt(
+                            advanceCount,
+                            locale,
+                          ),
                           selected: filter == DepositMemberFilter.advance,
                           activeColor: khata.advance,
                           activeBg: khata.advanceBg,
@@ -717,16 +788,16 @@ class _DepositsCollectionView extends StatelessWidget {
           ),
           Expanded(
             child: allMembers.isEmpty
-                ? const KhataEmptyState(
+                ? KhataEmptyState(
                     icon: Icons.payments_outlined,
-                    title: 'No members yet',
-                    message: 'Add members from Menu before recording deposits.',
+                    title: l10n.noMembersYet,
+                    message: l10n.noMembersDepositsMessage,
                   )
                 : filtered.isEmpty
-                ? const KhataEmptyState(
+                ? KhataEmptyState(
                     icon: Icons.verified_outlined,
-                    title: 'All clear here',
-                    message: 'No members match this deposit status filter.',
+                    title: l10n.allClearHereTitle,
+                    message: l10n.noMembersMatchDepositFilter,
                   )
                 : ListView(
                     padding: EdgeInsets.fromLTRB(
@@ -785,14 +856,19 @@ class _DepositsCollectionView extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Collected',
+                          l10n.collected,
                           style: context.khataText.labelSmall?.copyWith(
                             color: khata.mutedForeground,
                             letterSpacing: 0,
                           ),
                         ),
                         Text(
-                          '$currency${totalPaid.toStringAsFixed(2)}',
+                          KhataFormatters.formatCurrency(
+                            totalPaid,
+                            currency,
+                            locale,
+                            fractionDigits: 2,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.khataAmountStyle(
@@ -806,7 +882,7 @@ class _DepositsCollectionView extends StatelessWidget {
                   ),
                   const SizedBox(width: KhataSpace.md),
                   KhataButton.primary(
-                    label: 'Add Deposit',
+                    label: l10n.addDeposit,
                     icon: Icons.add_rounded,
                     fullWidth: false,
                     onPressed: () =>

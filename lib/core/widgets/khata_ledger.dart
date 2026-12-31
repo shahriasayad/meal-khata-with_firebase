@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import '../localization/khata_formatters.dart';
+import '../localization/l10n_extensions.dart';
 import '../theme/khata_colors.dart';
 import 'khata_surface.dart';
 
@@ -116,6 +118,8 @@ class KhataStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final status = KhataBalanceStatus.fromBalance(balance);
 
     final Color textColor;
@@ -127,18 +131,28 @@ class KhataStatusChip extends StatelessWidget {
         textColor = khata.due;
         bgColor = khata.dueBg;
         label = showAmount
-            ? 'Due $currencySymbol${balance.toStringAsFixed(2)}'
-            : 'Due';
+            ? l10n.dueWithAmount(
+                currencySymbol,
+                KhataFormatters.formatFixed(balance, locale, fractionDigits: 2),
+              )
+            : l10n.due;
       case KhataBalanceStatus.advance:
         textColor = khata.advance;
         bgColor = khata.advanceBg;
         label = showAmount
-            ? 'Advance $currencySymbol${balance.abs().toStringAsFixed(2)}'
-            : 'Advance';
+            ? l10n.advanceWithAmount(
+                currencySymbol,
+                KhataFormatters.formatFixed(
+                  balance.abs(),
+                  locale,
+                  fractionDigits: 2,
+                ),
+              )
+            : l10n.advance;
       case KhataBalanceStatus.settled:
         textColor = khata.settled;
         bgColor = khata.settledBg;
-        label = 'Settled';
+        label = l10n.settled;
     }
 
     return Container(
@@ -331,7 +345,7 @@ class KhataHeroLedgerCard extends StatelessWidget {
               Flexible(
                 flex: 0,
                 child: Text(
-                  'Meal Rate',
+                  context.l10n.mealRateLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.labelMedium?.copyWith(
@@ -362,7 +376,7 @@ class KhataHeroLedgerCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _HeroSupportingMetric(
-                  label: 'Total Meals',
+                  label: context.l10n.totalMeals,
                   value: totalMealsValue,
                   onMasthead: true,
                 ),
@@ -375,7 +389,7 @@ class KhataHeroLedgerCard extends StatelessWidget {
               ),
               Expanded(
                 child: _HeroSupportingMetric(
-                  label: 'Remaining Balance',
+                  label: context.l10n.remainingBalanceLabel,
                   value: messBalanceValue,
                   valueColor: balanceIsNegative ? khata.due : khata.advance,
                   onMasthead: true,

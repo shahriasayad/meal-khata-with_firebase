@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/mess_models.dart';
@@ -259,6 +262,7 @@ class MealEntryScreenController extends GetxController {
 
   Future<void> copyPreviousDay() async {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
+    final l10n = LocaleController.currentL10n;
     final DateTime previousDay = selectedDate.value.subtract(
       const Duration(days: 1),
     );
@@ -274,9 +278,7 @@ class MealEntryScreenController extends GetxController {
     }
 
     if (found.isEmpty) {
-      unawaited(
-        AppEasyLoading.showInfo('No meal records found for previous day.'),
-      );
+      unawaited(AppEasyLoading.showInfo(l10n.noPrevDayMealsFound));
       return;
     }
     for (final member in _viewModel.members) {
@@ -288,12 +290,13 @@ class MealEntryScreenController extends GetxController {
       }
     }
     inputRevision.value++;
-    unawaited(AppEasyLoading.showSuccess('Copied meals from previous day.'));
+    unawaited(AppEasyLoading.showSuccess(l10n.copiedPrevDayMeals));
   }
 
   Future<void> saveMeals() async {
     if (!_authViewModel.guardPermission(AppPermission.manageMeals)) return;
     if (isSaving.value) return;
+    final l10n = LocaleController.currentL10n;
 
     // Ensure the ViewModel is aligned to the selected date's month so diffing
     // against existing day meals is accurate and never duplicates/drops records.
@@ -308,38 +311,44 @@ class MealEntryScreenController extends GetxController {
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreMeals) {
-      unawaited(AppEasyLoading.showLoading('Saving meals...'));
+      unawaited(AppEasyLoading.showLoading(l10n.savingMeals));
     }
     try {
       final changed = await _viewModel.saveDayMealsAsync(dateStr, map);
       if (changed) {
         unawaited(
-          AppEasyLoading.showSuccess('Meals saved for ${savedDateLabel()}.'),
+          AppEasyLoading.showSuccess(l10n.mealsSavedForDate(savedDateLabel())),
         );
       } else {
-        unawaited(AppEasyLoading.showInfo('No meal changes to save.'));
+        unawaited(AppEasyLoading.showInfo(l10n.noMealChangesToSave));
       }
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to save meals. Check your connection and try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToSaveMeals));
     } finally {
       isSaving.value = false;
     }
   }
 
-  String formattedDateLabel() =>
-      DateFormat('EEEE, dd MMMM yyyy').format(selectedDate.value);
-  String shortMonthYearLabel() =>
-      DateFormat('MMMM yyyy').format(selectedDate.value);
-  String savedDateLabel() =>
-      DateFormat('dd MMM yyyy').format(selectedDate.value);
+  String formattedDateLabel() => KhataFormatters.formatDateFull(
+    selectedDate.value,
+    LocaleController.currentLocale,
+  );
+  String shortMonthYearLabel() => KhataFormatters.formatMonthYear(
+    selectedDate.value,
+    LocaleController.currentLocale,
+  );
+  String savedDateLabel() => KhataFormatters.formatDateShort(
+    selectedDate.value,
+    LocaleController.currentLocale,
+  );
 
   @override
   void onClose() {

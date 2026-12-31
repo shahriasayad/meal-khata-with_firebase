@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../view_models/mess_view_model.dart';
 import '../models/meal_history_report_data.dart';
@@ -157,8 +159,8 @@ class MealHistoryReportController extends GetxController {
       if (token != _fetchRequestToken || selectedMonth.value != monthKey) {
         return;
       }
-      monthFetchError.value =
-          'Unable to load meal history for ${_formatMonth(monthKey)}.';
+      monthFetchError.value = LocaleController.currentL10n
+          .unableToLoadMealHistory(_formatMonth(monthKey));
     } finally {
       if (token == _fetchRequestToken) {
         isFetchingMonth.value = false;
@@ -243,20 +245,11 @@ class MealHistoryReportController extends GetxController {
     }
   }
 
-  String _formatMonth(String yyyyMM) {
-    try {
-      final parts = yyyyMM.split('-');
-      if (parts.length < 2) return 'Invalid Month';
-      final year = int.tryParse(parts[0]);
-      final month = int.tryParse(parts[1]);
-      if (year == null || month == null || month < 1 || month > 12) {
-        return 'Invalid Month';
-      }
-      return DateFormat('MMMM yyyy').format(DateTime(year, month));
-    } catch (_) {
-      return 'Invalid Month';
-    }
-  }
+  String _formatMonth(String yyyyMM) => KhataFormatters.formatMonthKey(
+    yyyyMM,
+    LocaleController.currentLocale,
+    LocaleController.currentL10n,
+  );
 
   @override
   void onClose() {

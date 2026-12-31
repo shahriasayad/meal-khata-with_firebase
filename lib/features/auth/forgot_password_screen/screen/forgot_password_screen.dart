@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/forgot_password_screen_controller.dart';
@@ -12,13 +13,13 @@ class ForgotPasswordScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = ForgotPasswordScreenController.instance;
+    final l10n = context.l10n;
 
     return AuthPageShell(
-      appBar: AppBar(title: const Text('Reset Password')),
-      header: const AuthBrandHeader(
-        title: 'Forgot Password?',
-        subtitle:
-            'Enter your email address and we will send you a password reset link.',
+      appBar: AppBar(title: Text(l10n.resetPasswordTitle)),
+      header: AuthBrandHeader(
+        title: l10n.forgotPasswordTitle,
+        subtitle: l10n.forgotPasswordSubtitle,
         icon: Icons.mark_email_read_outlined,
       ),
       cardContent: AutofillGroup(
@@ -35,17 +36,17 @@ class ForgotPasswordScreen extends StatelessWidget {
                 autocorrect: false,
                 onFieldSubmitted: (_) => controller.submitResetRequest(),
                 validator: controller.validateEmail,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.email_outlined),
+                decoration: InputDecoration(
+                  labelText: l10n.emailLabel,
+                  hintText: l10n.emailHint,
+                  prefixIcon: const Icon(Icons.email_outlined),
                 ),
               ),
               const SizedBox(height: KhataSpace.xl),
               Obx(() {
                 final loading = controller.isLoading.value;
                 return KhataButton.primary(
-                  label: 'Send Reset Link',
+                  label: l10n.sendResetLink,
                   isLoading: loading,
                   onPressed: loading ? null : controller.submitResetRequest,
                 );
@@ -57,7 +58,7 @@ class ForgotPasswordScreen extends StatelessWidget {
       footer: Center(
         child: TextButton(
           onPressed: controller.goBackToLogin,
-          child: const Text('Back to Sign In'),
+          child: Text(l10n.backToSignIn),
         ),
       ),
     );

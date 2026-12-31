@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/khata_formatters.dart';
+import '../../../core/localization/l10n_extensions.dart';
 import '../../../core/theme/khata_colors.dart';
 import '../../../core/widgets/khata_widgets.dart';
 import '../../../data/models/note_model.dart';
@@ -16,14 +17,15 @@ class NotesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = NotesController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final l10n = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notice Board'),
+        title: Text(l10n.noticeBoardTitle),
         actions: [
           KhataIconButton(
             icon: Icons.refresh_rounded,
-            tooltip: 'Refresh announcements',
+            tooltip: l10n.refreshAnnouncementsTooltip,
             color: context.khata.foreground,
             onPressed: () => controller.loadNotices(refresh: true),
           ),
@@ -61,13 +63,12 @@ class NotesScreen extends StatelessWidget {
                     onRefresh: () => controller.loadNotices(refresh: true),
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: const [
-                        SizedBox(height: 64),
+                      children: [
+                        const SizedBox(height: 64),
                         KhataEmptyState(
                           icon: Icons.campaign_outlined,
-                          title: 'No announcements yet',
-                          message:
-                              'Post important mess updates, bazaar notices, or house rules for everyone in your group.',
+                          title: l10n.noAnnouncementsYetTitle,
+                          message: l10n.noAnnouncementsYetMessage,
                         ),
                       ],
                     ),
@@ -91,7 +92,7 @@ class NotesScreen extends StatelessWidget {
                     itemBuilder: (context, index) {
                       if (index >= notices.length) {
                         return KhataButton.secondary(
-                          label: 'Load Older Announcements',
+                          label: l10n.loadOlderAnnouncements,
                           icon: Icons.expand_more_rounded,
                           fullWidth: true,
                           isLoading: isLoadingMore,
@@ -124,7 +125,7 @@ class NotesScreen extends StatelessWidget {
             ),
             KhataDockedActionBar(
               child: KhataButton.primary(
-                label: 'Post Announcement',
+                label: l10n.postAnnouncement,
                 icon: Icons.campaign_outlined,
                 onPressed: () => _showComposer(context, controller),
               ),
@@ -167,11 +168,12 @@ class NotesScreen extends StatelessWidget {
     NotesController controller,
     Note notice,
   ) async {
+    final l10n = context.l10n;
     final confirmed = await showKhataConfirmDialog(
       context: context,
-      title: 'Delete announcement?',
-      message: 'This announcement and its replies will be removed.',
-      confirmLabel: 'Delete',
+      title: l10n.deleteAnnouncementTitle,
+      message: l10n.deleteAnnouncementMessage,
+      confirmLabel: l10n.delete,
       isDestructive: true,
     );
     if (confirmed) {
@@ -204,11 +206,16 @@ class _NoticeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final author = notice.authorName.trim().isNotEmpty
         ? notice.authorName.trim()
-        : 'Mess Member';
+        : l10n.messMember;
     final isAuthorManager = notice.authorRole == 'manager';
-    final timeText = DateFormat('dd MMM · hh:mm a').format(notice.updatedAt);
+    final timeText = KhataFormatters.formatShortDateTime(
+      notice.updatedAt,
+      locale,
+    );
 
     return KhataCard(
       padding: EdgeInsets.zero,
@@ -236,14 +243,16 @@ class _NoticeCard extends StatelessWidget {
                             ),
                           ),
                           KhataBadge(
-                            label: isAuthorManager ? 'Manager' : 'Member',
+                            label: isAuthorManager
+                                ? l10n.roleManager
+                                : l10n.roleMember,
                             tone: isAuthorManager
                                 ? KhataBadgeTone.advance
                                 : KhataBadgeTone.neutral,
                           ),
                           if (notice.isPinned)
-                            const KhataBadge(
-                              label: 'Pinned',
+                            KhataBadge(
+                              label: l10n.pinned,
                               tone: KhataBadgeTone.meal,
                             ),
                         ],
@@ -266,20 +275,20 @@ class _NoticeCard extends StatelessWidget {
                               value: 'pin',
                               child: Text(
                                 notice.isPinned
-                                    ? 'Unpin announcement'
-                                    : 'Pin announcement',
+                                    ? l10n.unpinAnnouncement
+                                    : l10n.pinAnnouncement,
                               ),
                             ),
                           if (canManage)
-                            const PopupMenuItem<String>(
+                            PopupMenuItem<String>(
                               value: 'edit',
-                              child: Text('Edit'),
+                              child: Text(l10n.edit),
                             ),
                           if (canManage)
                             PopupMenuItem<String>(
                               value: 'delete',
                               child: Text(
-                                'Delete',
+                                l10n.delete,
                                 style: TextStyle(color: khata.destructiveInk),
                               ),
                             ),
@@ -339,8 +348,13 @@ class _NoticeCard extends StatelessWidget {
                     icon: const Icon(Icons.reply_rounded, size: 18),
                     label: Text(
                       notice.replies.isEmpty
-                          ? 'Reply'
-                          : 'Reply (${notice.replies.length})',
+                          ? l10n.reply
+                          : l10n.replyWithCount(
+                              KhataFormatters.formatInt(
+                                notice.replies.length,
+                                locale,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -362,7 +376,10 @@ class _ReplyTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
-    final timeText = DateFormat('dd MMM · hh:mm a').format(reply.createdAt);
+    final timeText = KhataFormatters.formatShortDateTime(
+      reply.createdAt,
+      context.khataLocale,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,6 +418,7 @@ class _AnnouncementComposerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final isNew = existing == null;
     return SafeArea(
       top: false,
@@ -416,17 +434,17 @@ class _AnnouncementComposerSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             KhataSheetHeader(
-              title: isNew ? 'Post Announcement' : 'Edit Announcement',
-              subtitle: 'Visible to everyone in your Mess Group.',
+              title: isNew ? l10n.postAnnouncement : l10n.editAnnouncement,
+              subtitle: l10n.announcementSheetSubtitle,
             ),
             const SizedBox(height: KhataSpace.lg),
             TextField(
               controller: controller.titleController,
               textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Headline',
-                hintText: 'e.g. Tomorrow lunch menu or gas bill update',
+              decoration: InputDecoration(
+                labelText: l10n.headlineLabel,
+                hintText: l10n.headlineHint,
               ),
             ),
             const SizedBox(height: KhataSpace.md),
@@ -435,8 +453,8 @@ class _AnnouncementComposerSheet extends StatelessWidget {
               minLines: 4,
               maxLines: 8,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Announcement Details',
+              decoration: InputDecoration(
+                labelText: l10n.announcementDetailsLabel,
                 alignLabelWithHint: true,
               ),
             ),
@@ -445,7 +463,7 @@ class _AnnouncementComposerSheet extends StatelessWidget {
               Obx(
                 () => SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Pin to top of board'),
+                  title: Text(l10n.pinToTopOfBoard),
                   value: controller.pinOnSave.value,
                   onChanged: controller.setPinOnSave,
                 ),
@@ -454,7 +472,7 @@ class _AnnouncementComposerSheet extends StatelessWidget {
             const SizedBox(height: KhataSpace.lg),
             Obx(
               () => KhataButton.primary(
-                label: isNew ? 'Post Announcement' : 'Save Changes',
+                label: isNew ? l10n.postAnnouncement : l10n.saveChanges,
                 icon: Icons.send_rounded,
                 isLoading: controller.isBusy.value,
                 onPressed: () async {
@@ -482,6 +500,7 @@ class _ReplySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return SafeArea(
       top: false,
       child: Padding(
@@ -496,7 +515,7 @@ class _ReplySheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             KhataSheetHeader(
-              title: 'Reply to Announcement',
+              title: l10n.replyToAnnouncementTitle,
               subtitle: notice.title,
             ),
             const SizedBox(height: KhataSpace.lg),
@@ -506,16 +525,16 @@ class _ReplySheet extends StatelessWidget {
               maxLines: 5,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Your Reply',
-                hintText: 'Write a reply for the group...',
+              decoration: InputDecoration(
+                labelText: l10n.yourReplyLabel,
+                hintText: l10n.yourReplyHint,
                 alignLabelWithHint: true,
               ),
             ),
             const SizedBox(height: KhataSpace.lg),
             Obx(
               () => KhataButton.primary(
-                label: 'Send Reply',
+                label: l10n.sendReply,
                 icon: Icons.reply_rounded,
                 isLoading: controller.isBusy.value,
                 onPressed: () async {

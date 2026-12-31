@@ -12,12 +12,34 @@ class HiveService {
   static final HiveService instance = HiveService._();
 
   late Box<dynamic> _box;
+  bool _initialized = false;
+
+  bool get isInitialized => _initialized;
 
   Future<void> init() async {
     _box = await Hive.openBox<dynamic>(HiveConstants.boxName);
+    _initialized = true;
     if (rawCategories.isEmpty) {
       rawCategories = HiveConstants.defaultCategories;
     }
+  }
+
+  String get languageCode {
+    if (!_initialized) return 'en';
+    final dynamic value = _box.get(
+      HiveConstants.languageCodeKey,
+      defaultValue: 'en',
+    );
+    if (value is String && (value == 'en' || value == 'bn')) {
+      return value;
+    }
+    return 'en';
+  }
+
+  set languageCode(String value) {
+    if (!_initialized) return;
+    final normalized = value == 'bn' ? 'bn' : 'en';
+    _box.put(HiveConstants.languageCodeKey, normalized);
   }
 
   List<Member> get rawMembers {

@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
@@ -50,11 +52,19 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final bool hasDue = widget.balance > 0.01;
     final bool isAdvance = widget.balance < -0.01;
     final double coverage = widget.grossCost > 0
         ? (widget.paid / widget.grossCost).clamp(0.0, 1.0)
         : (widget.paid > 0 ? 1.0 : 0.0);
+    final formattedPaid = KhataFormatters.formatFixed(widget.paid, locale);
+    final formattedCost = KhataFormatters.formatFixed(widget.grossCost, locale);
+    final formattedCount = KhataFormatters.formatInt(
+      widget.payments.length,
+      locale,
+    );
 
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,7 +104,19 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Paid ${widget.currencySymbol}${widget.paid.toStringAsFixed(0)} of ${widget.currencySymbol}${widget.grossCost.toStringAsFixed(0)} · ${widget.payments.length} ${widget.payments.length == 1 ? 'entry' : 'entries'}',
+                            widget.payments.length == 1
+                                ? l10n.paidOfEntriesSingle(
+                                    widget.currencySymbol,
+                                    formattedPaid,
+                                    formattedCost,
+                                    formattedCount,
+                                  )
+                                : l10n.paidOfEntriesPlural(
+                                    widget.currencySymbol,
+                                    formattedPaid,
+                                    formattedCost,
+                                    formattedCount,
+                                  ),
                             style: textTheme.bodySmall?.copyWith(
                               color: khata.mutedForeground,
                             ),
@@ -148,7 +170,7 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                               vertical: 5,
                             ),
                             child: Text(
-                              '+ Collect',
+                              l10n.quickCollect,
                               style: textTheme.labelSmall?.copyWith(
                                 color: khata.advance,
                                 fontWeight: FontWeight.w700,
@@ -182,7 +204,7 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                       children: [
                         Expanded(
                           child: Text(
-                            'No deposits recorded for this month.',
+                            l10n.noDepositsForMonth,
                             style: textTheme.bodySmall?.copyWith(
                               color: khata.mutedForeground,
                             ),
@@ -191,7 +213,7 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                         if (widget.onQuickDeposit != null)
                           TextButton(
                             onPressed: widget.onQuickDeposit,
-                            child: const Text('Add'),
+                            child: Text(l10n.add),
                           ),
                       ],
                     ),
@@ -242,7 +264,9 @@ class _DepositLineItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
-    final dateText = DateFormat('dd MMM yyyy').format(payment.date);
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
+    final dateText = KhataFormatters.formatDateShort(payment.date, locale);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -274,7 +298,7 @@ class _DepositLineItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '+$currencySymbol${payment.amount.toStringAsFixed(2)}',
+                  '+${KhataFormatters.formatCurrency(payment.amount, currencySymbol, locale, fractionDigits: 2)}',
                   style: context.khataAmountStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -295,23 +319,29 @@ class _DepositLineItem extends StatelessWidget {
           if (onEdit != null)
             KhataIconButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Edit payment',
+              tooltip: l10n.editPaymentTooltip,
               iconSize: 20,
               onPressed: () => onEdit!(payment),
             ),
           if (onDelete != null)
             KhataIconButton(
               icon: Icons.delete_outline,
-              tooltip: 'Delete payment',
+              tooltip: l10n.deletePaymentTooltip,
               iconSize: 20,
               color: khata.destructiveInk,
               onPressed: () async {
                 final confirmed = await showKhataConfirmDialog(
                   context: context,
-                  title: 'Delete payment?',
-                  message:
-                      'Remove this $currencySymbol${payment.amount.toStringAsFixed(2)} payment entry?',
-                  confirmLabel: 'Delete',
+                  title: l10n.deletePaymentTitle,
+                  message: l10n.deletePaymentMessage(
+                    currencySymbol,
+                    KhataFormatters.formatFixed(
+                      payment.amount,
+                      locale,
+                      fractionDigits: 2,
+                    ),
+                  ),
+                  confirmLabel: l10n.delete,
                   isDestructive: true,
                 );
                 if (confirmed) {
@@ -336,7 +366,7 @@ Future<void> showKhataPaymentDialog(
   bool prefillDue = false,
 }) async {
   if (members.isEmpty) {
-    AppEasyLoading.showError('Add members first.');
+    AppEasyLoading.showError(context.l10n.validationAddMembersFirst);
     return;
   }
 
@@ -442,6 +472,8 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final existing = widget.existing;
     final symbol = widget.controller.currencySymbol;
 
@@ -462,17 +494,19 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KhataSheetHeader(
-                  title: existing == null ? 'Record Deposit' : 'Edit Deposit',
-                  subtitle: 'Credit member balance for the open month.',
+                  title: existing == null
+                      ? l10n.recordDeposit
+                      : l10n.editDepositTitle,
+                  subtitle: l10n.depositSheetSubtitle,
                 ),
                 const SizedBox(height: KhataSpace.lg),
 
                 // Member picker (1-tap chips for <= 8 members)
                 Text(
-                  'MEMBER',
+                  l10n.memberLabelUpper,
                   style: textTheme.labelSmall?.copyWith(
                     color: khata.mutedForeground,
-                    letterSpacing: 0.8,
+                    letterSpacing: context.isBangla ? 0 : 0.8,
                   ),
                 ),
                 const SizedBox(height: KhataSpace.sm),
@@ -505,7 +539,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                         .toList(),
                     onChanged: (String? value) =>
                         setState(() => _selectedMemberId = value ?? ''),
-                    decoration: const InputDecoration(labelText: 'Member'),
+                    decoration: InputDecoration(labelText: l10n.memberLabel),
                   ),
 
                 const SizedBox(height: KhataSpace.lg),
@@ -522,7 +556,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                     color: khata.advance,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Amount ($symbol)',
+                    labelText: l10n.amountWithCurrency(symbol),
                     prefixText: '$symbol ',
                     prefixStyle: context.khataAmountStyle(
                       fontSize: 24,
@@ -536,7 +570,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                         !parsed.isFinite ||
                         parsed <= 0 ||
                         parsed > DepositRepository.maxAllowedAmount) {
-                      return 'Enter a valid amount';
+                      return l10n.validationValidAmount;
                     }
                     return null;
                   },
@@ -556,7 +590,14 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                         );
                         if (due <= 0.01) return const SizedBox.shrink();
                         return KhataFilterPill(
-                          label: 'Fill due $symbol${due.toStringAsFixed(2)}',
+                          label: l10n.fillDueLabel(
+                            symbol,
+                            KhataFormatters.formatFixed(
+                              due,
+                              locale,
+                              fractionDigits: 2,
+                            ),
+                          ),
                           selected: true,
                           activeColor: khata.due,
                           activeBg: khata.dueBg,
@@ -567,7 +608,8 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                       }),
                     for (final preset in const [500.0, 1000.0, 2000.0])
                       KhataFilterPill(
-                        label: '+$symbol${preset.toInt()}',
+                        label:
+                            '+${KhataFormatters.formatCurrency(preset.toInt(), symbol, locale)}',
                         selected: false,
                         onTap: () => _addPreset(preset),
                       ),
@@ -579,9 +621,9 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                 TextFormField(
                   controller: _noteController,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                    hintText: 'e.g. bKash transfer or cash',
+                  decoration: InputDecoration(
+                    labelText: l10n.noteOptionalLabel,
+                    hintText: l10n.depositNoteHint,
                   ),
                 ),
 
@@ -593,7 +635,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                     children: [
                       Expanded(
                         child: KhataButton.secondary(
-                          label: 'Cancel',
+                          label: l10n.cancel,
                           onPressed: saving
                               ? null
                               : () => Navigator.pop(context),
@@ -604,8 +646,8 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                         flex: 2,
                         child: KhataButton.primary(
                           label: existing == null
-                              ? 'Save Deposit'
-                              : 'Update Deposit',
+                              ? l10n.saveDeposit
+                              : l10n.updateDeposit,
                           icon: Icons.check_rounded,
                           fullWidth: false,
                           isLoading: saving,
@@ -618,7 +660,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                                   }
                                   if (_selectedMemberId.isEmpty) {
                                     AppEasyLoading.showError(
-                                      'Select a member.',
+                                      l10n.validationSelectMember,
                                     );
                                     return;
                                   }

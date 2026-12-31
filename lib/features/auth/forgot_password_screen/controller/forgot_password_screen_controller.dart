@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../utils/auth_validators.dart';
@@ -29,14 +31,13 @@ class ForgotPasswordScreenController extends GetxController {
 
   Future<void> submitResetRequest() async {
     if (isLoading.value) return;
+    final l10n = LocaleController.currentL10n;
 
     final isValid = formKey.currentState?.validate() ?? false;
     final emailError = validateEmail(emailController.text);
     if (emailError != null || !isValid) {
       unawaited(
-        AppEasyLoading.showError(
-          emailError ?? 'Please enter a valid email address.',
-        ),
+        AppEasyLoading.showError(emailError ?? l10n.validationEmailInvalid),
       );
       return;
     }
@@ -46,18 +47,14 @@ class ForgotPasswordScreenController extends GetxController {
     try {
       await _authViewModel.sendPasswordResetEmail(email: targetEmail);
       unawaited(
-        AppEasyLoading.showSuccess(
-          'Password reset instructions have been sent to $targetEmail.',
-        ),
+        AppEasyLoading.showSuccess(l10n.msgPasswordResetSent(targetEmail)),
       );
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to send password reset email. Please try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.msgPasswordResetFailed));
     } finally {
       isLoading.value = false;
     }

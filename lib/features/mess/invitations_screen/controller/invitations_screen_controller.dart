@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/invitation_model.dart';
@@ -42,7 +44,8 @@ class InvitationsScreenController extends GetxController {
       _authViewModel.hasPermission(AppPermission.approveMembershipRequests);
 
   String get activeGroupName =>
-      _authViewModel.activeGroup.value?.name ?? 'Mess Group';
+      _authViewModel.activeGroup.value?.name ??
+      LocaleController.currentL10n.messGroupDefaultName;
 
   @override
   void onInit() {
@@ -66,6 +69,7 @@ class InvitationsScreenController extends GetxController {
 
   Future<void> loadData() async {
     if (!canManageInvitations || isLoading.value) return;
+    final l10n = LocaleController.currentL10n;
     isLoading.value = true;
     _lastInvitationCursor = null;
     try {
@@ -80,13 +84,15 @@ class InvitationsScreenController extends GetxController {
       hasMoreInvitations.value = page.hasMore;
       pendingRequests.assignAll(fetchedPending);
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to load invitations right now.'),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToLoadInvitations));
     } finally {
       isLoading.value = false;
     }
@@ -99,6 +105,7 @@ class InvitationsScreenController extends GetxController {
         isLoading.value) {
       return;
     }
+    final l10n = LocaleController.currentL10n;
     isLoadingMore.value = true;
     try {
       final page = await _authViewModel.fetchActiveGroupInvitationsPage(
@@ -110,13 +117,15 @@ class InvitationsScreenController extends GetxController {
       _lastInvitationCursor = page.lastCursor;
       hasMoreInvitations.value = page.hasMore;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to load older invitations.'),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToLoadOlderInvitations));
     } finally {
       isLoadingMore.value = false;
     }
@@ -129,6 +138,7 @@ class InvitationsScreenController extends GetxController {
       return null;
     }
     if (isActionBusy.value) return null;
+    final l10n = LocaleController.currentL10n;
 
     final trimmedEmail = inviteeEmail?.trim() ?? '';
     if (trimmedEmail.isNotEmpty) {
@@ -140,7 +150,7 @@ class InvitationsScreenController extends GetxController {
     }
 
     isActionBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Generating invitation...'));
+    unawaited(AppEasyLoading.showLoading(l10n.generatingInvitation));
     try {
       final result = await _authViewModel.generateInvitation(
         validity: const Duration(days: 36500),
@@ -148,16 +158,20 @@ class InvitationsScreenController extends GetxController {
         inviteeEmail: trimmedEmail.isEmpty ? null : trimmedEmail,
       );
       invitations.insert(0, result.invitation);
-      unawaited(AppEasyLoading.showSuccess('Invitation code generated.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.invitationCodeGenerated));
       return result;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return null;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return null;
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to generate invitation.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToGenerateInvitation));
       return null;
     } finally {
       isActionBusy.value = false;
@@ -166,7 +180,11 @@ class InvitationsScreenController extends GetxController {
 
   Future<void> copyCode(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
-    unawaited(AppEasyLoading.showSuccess('Invitation code copied.'));
+    unawaited(
+      AppEasyLoading.showSuccess(
+        LocaleController.currentL10n.invitationCodeCopied,
+      ),
+    );
   }
 
   Future<void> revokeInvitation(String invitationId) async {
@@ -174,9 +192,10 @@ class InvitationsScreenController extends GetxController {
       return;
     }
     if (isActionBusy.value) return;
+    final l10n = LocaleController.currentL10n;
 
     isActionBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Revoking invitation...'));
+    unawaited(AppEasyLoading.showLoading(l10n.revokingInvitation));
     try {
       await _authViewModel.revokeGroupInvitation(invitationId);
       final index = invitations.indexWhere((i) => i.id == invitationId);
@@ -186,13 +205,17 @@ class InvitationsScreenController extends GetxController {
         );
         invitations.refresh();
       }
-      unawaited(AppEasyLoading.showSuccess('Invitation revoked.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.invitationRevoked));
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to revoke invitation.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToRevokeInvitation));
     } finally {
       isActionBusy.value = false;
     }
@@ -205,19 +228,24 @@ class InvitationsScreenController extends GetxController {
       return;
     }
     if (isActionBusy.value) return;
+    final l10n = LocaleController.currentL10n;
 
     isActionBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Approving member...'));
+    unawaited(AppEasyLoading.showLoading(l10n.approvingMember));
     try {
       await _authViewModel.approveMembershipRequest(userId);
       pendingRequests.removeWhere((m) => m.userId == userId);
-      unawaited(AppEasyLoading.showSuccess('Member approved.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.memberApproved));
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to approve member.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToApproveMember));
     } finally {
       isActionBusy.value = false;
     }
@@ -230,19 +258,24 @@ class InvitationsScreenController extends GetxController {
       return;
     }
     if (isActionBusy.value) return;
+    final l10n = LocaleController.currentL10n;
 
     isActionBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Rejecting request...'));
+    unawaited(AppEasyLoading.showLoading(l10n.rejectingRequest));
     try {
       await _authViewModel.rejectMembershipRequest(userId);
       pendingRequests.removeWhere((m) => m.userId == userId);
-      unawaited(AppEasyLoading.showSuccess('Membership request rejected.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.requestRejected));
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to reject request.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToRejectRequest));
     } finally {
       isActionBusy.value = false;
     }

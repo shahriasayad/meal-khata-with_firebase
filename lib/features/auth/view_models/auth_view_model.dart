@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../../../core/localization/locale_controller.dart';
 import '../../../core/permissions/role_permissions.dart';
 import '../../../core/utils/app_easy_loading.dart';
 import '../../../core/utils/invitation_code_security.dart';
@@ -82,7 +83,10 @@ class AuthViewModel extends GetxController {
     return membership != null && membership.isActive;
   }
 
-  String get roleLabel => isManager ? 'Manager' : 'Member';
+  String get roleLabel {
+    final l10n = LocaleController.currentL10n;
+    return isManager ? l10n.roleManager : l10n.roleMember;
+  }
 
   String? get activeGroupId =>
       activeGroup.value?.id ??
@@ -114,12 +118,16 @@ class AuthViewModel extends GetxController {
 
   bool guardPermission(
     AppPermission permission, {
-    String deniedMessage = 'Only Managers can perform this action.',
+    String? deniedMessage,
   }) {
     if (hasPermission(permission)) {
       return true;
     }
-    unawaited(AppEasyLoading.showError(deniedMessage));
+    unawaited(
+      AppEasyLoading.showError(
+        deniedMessage ?? LocaleController.currentL10n.onlyManagersCanPerform,
+      ),
+    );
     return false;
   }
 
@@ -128,7 +136,7 @@ class AuthViewModel extends GetxController {
     if (profileName.isNotEmpty) return profileName;
     final sessionName = currentUser.value?.displayName.trim() ?? '';
     if (sessionName.isNotEmpty) return sessionName;
-    return 'Signed-in User';
+    return LocaleController.currentL10n.signedInUser;
   }
 
   String get email {

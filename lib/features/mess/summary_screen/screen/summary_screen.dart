@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
@@ -15,14 +17,16 @@ class SummaryScreen extends StatelessWidget {
     final controller = SummaryScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       appBar: AppBar(
-        title: Obx(() => Text('Summary — ${controller.monthLabel}')),
+        title: Obx(() => Text(l10n.summaryMonthTitle(controller.monthLabel))),
         actions: [
           KhataIconButton(
             icon: Icons.picture_as_pdf_outlined,
-            tooltip: 'Export PDF',
+            tooltip: l10n.exportPdfTooltip,
             color: khata.primaryInk,
             onPressed: controller.exportPdf,
           ),
@@ -42,6 +46,10 @@ class SummaryScreen extends StatelessWidget {
           final shoppers = memberList
               .where((m) => controller.memberShoppingExpenses(m.id) > 0)
               .toList();
+          final formattedMemberCount = KhataFormatters.formatInt(
+            memberList.length,
+            locale,
+          );
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,11 +84,10 @@ class SummaryScreen extends StatelessWidget {
               ),
               Expanded(
                 child: memberList.isEmpty
-                    ? const KhataEmptyState(
+                    ? KhataEmptyState(
                         icon: Icons.summarize_outlined,
-                        title: 'No data yet',
-                        message:
-                            'Add members, meals, and expenses to generate the monthly summary.',
+                        title: l10n.noDataYetTitle,
+                        message: l10n.noDataSummaryMessage,
                       )
                     : ListView(
                         padding: EdgeInsets.fromLTRB(
@@ -104,9 +111,13 @@ class SummaryScreen extends StatelessWidget {
 
                           // Structured Member Statement Table
                           KhataSectionHeader(
-                            eyebrow: 'Settlement Sheet',
-                            title: 'Per Member Summary',
-                            subtitle: '${memberList.length} members',
+                            eyebrow: l10n.settlementSheetEyebrow,
+                            title: l10n.perMemberSummaryTitle,
+                            subtitle: memberList.length == 1
+                                ? l10n.memberCountSingle(formattedMemberCount)
+                                : l10n.membersCountFormatted(
+                                    formattedMemberCount,
+                                  ),
                           ),
                           const SizedBox(height: KhataSpace.md),
                           KhataLedgerSheet(
@@ -131,9 +142,9 @@ class SummaryScreen extends StatelessWidget {
                           // Visual Category Breakdown with Proportional Bars
                           if (byCategory.isNotEmpty) ...[
                             const SizedBox(height: KhataSpace.xl),
-                            const KhataSectionHeader(
-                              eyebrow: 'Outflow Share',
-                              title: 'Expense by Category',
+                            KhataSectionHeader(
+                              eyebrow: l10n.outflowShareEyebrow,
+                              title: l10n.expenseByCategoryTitle,
                             ),
                             const SizedBox(height: KhataSpace.md),
                             KhataLedgerSheet(
@@ -141,7 +152,10 @@ class SummaryScreen extends StatelessWidget {
                                 for (final entry in byCategory)
                                   _CategoryStatementRow(
                                     currencySymbol: currency,
-                                    category: entry.key,
+                                    category: KhataL10nMapper.categoryLabel(
+                                      entry.key,
+                                      l10n,
+                                    ),
                                     amount: entry.value,
                                     fraction: totalExpenses > 0
                                         ? entry.value / totalExpenses
@@ -154,9 +168,9 @@ class SummaryScreen extends StatelessWidget {
                           // Shopping Expenses per Member
                           if (shoppers.isNotEmpty) ...[
                             const SizedBox(height: KhataSpace.xl),
-                            const KhataSectionHeader(
-                              eyebrow: 'Bazaar Contributions',
-                              title: 'Shopping Expenses per Member',
+                            KhataSectionHeader(
+                              eyebrow: l10n.bazaarContributionsEyebrow,
+                              title: l10n.shoppingExpensesPerMemberTitle,
                             ),
                             const SizedBox(height: KhataSpace.md),
                             KhataLedgerSheet(
@@ -169,8 +183,13 @@ class SummaryScreen extends StatelessWidget {
                                       tone: KhataBadgeTone.expense,
                                     ),
                                     label: shopper.name,
-                                    value:
-                                        '$currency${controller.memberShoppingExpenses(shopper.id).toStringAsFixed(0)}',
+                                    value: KhataFormatters.formatCurrency(
+                                      controller.memberShoppingExpenses(
+                                        shopper.id,
+                                      ),
+                                      currency,
+                                      locale,
+                                    ),
                                   ),
                               ],
                             ),
@@ -207,6 +226,8 @@ class _StatementHeaderBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -233,12 +254,12 @@ class _StatementHeaderBlock extends StatelessWidget {
                     border: Border.all(color: khata.mastheadBorder),
                   ),
                   child: Text(
-                    monthLabel.toUpperCase(),
+                    context.isBangla ? monthLabel : monthLabel.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.labelSmall?.copyWith(
                       color: khata.mastheadForeground,
-                      letterSpacing: 0.7,
+                      letterSpacing: context.isBangla ? 0 : 0.7,
                     ),
                   ),
                 ),
@@ -251,21 +272,26 @@ class _StatementHeaderBlock extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-                label: const Text('PDF'),
+                label: Text(l10n.pdfButtonLabel),
               ),
             ],
           ),
           const SizedBox(height: KhataSpace.md),
           Text(
-            'MEAL RATE (EXACT)',
+            l10n.mealRateExact,
             style: textTheme.labelSmall?.copyWith(
               color: khata.mastheadMuted,
-              letterSpacing: 0.9,
+              letterSpacing: context.isBangla ? 0 : 0.9,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            '$currencySymbol${mealRate.toStringAsFixed(4)}',
+            KhataFormatters.formatCurrency(
+              mealRate,
+              currencySymbol,
+              locale,
+              fractionDigits: 4,
+            ),
             style: context.khataAmountStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -280,8 +306,12 @@ class _StatementHeaderBlock extends StatelessWidget {
             children: [
               Expanded(
                 child: _StatementKpi(
-                  label: 'Total Meals',
-                  value: totalMeals.toStringAsFixed(2),
+                  label: l10n.totalMeals,
+                  value: KhataFormatters.formatFixed(
+                    totalMeals,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.meal,
                 ),
               ),
@@ -293,8 +323,13 @@ class _StatementHeaderBlock extends StatelessWidget {
               ),
               Expanded(
                 child: _StatementKpi(
-                  label: 'Total Expenses',
-                  value: '$currencySymbol${totalExpenses.toStringAsFixed(2)}',
+                  label: l10n.totalExpenses,
+                  value: KhataFormatters.formatCurrency(
+                    totalExpenses,
+                    currencySymbol,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.expense,
                 ),
               ),
@@ -365,6 +400,8 @@ class _StatementMemberRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final status = KhataBalanceStatus.fromBalance(balance);
 
     return Padding(
@@ -404,21 +441,35 @@ class _StatementMemberRow extends StatelessWidget {
             children: [
               Expanded(
                 child: _CellStat(
-                  label: 'Meals',
-                  value: meals.toStringAsFixed(2),
+                  label: l10n.mealsLabel,
+                  value: KhataFormatters.formatFixed(
+                    meals,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.meal,
                 ),
               ),
               Expanded(
                 child: _CellStat(
-                  label: 'Meal Cost',
-                  value: '$currencySymbol${grossCost.toStringAsFixed(2)}',
+                  label: l10n.mealCost,
+                  value: KhataFormatters.formatCurrency(
+                    grossCost,
+                    currencySymbol,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                 ),
               ),
               Expanded(
                 child: _CellStat(
-                  label: 'Paid',
-                  value: '$currencySymbol${paid.toStringAsFixed(2)}',
+                  label: l10n.paidLabel,
+                  value: KhataFormatters.formatCurrency(
+                    paid,
+                    currencySymbol,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.advance,
                 ),
               ),
@@ -446,7 +497,8 @@ class _CategoryStatementRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
-    final pct = (fraction * 100).toStringAsFixed(0);
+    final locale = context.khataLocale;
+    final pct = KhataFormatters.formatFixed(fraction * 100, locale);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -477,7 +529,12 @@ class _CategoryStatementRow extends StatelessWidget {
               ),
               const SizedBox(width: KhataSpace.sm),
               Text(
-                '$currencySymbol${amount.toStringAsFixed(2)}',
+                KhataFormatters.formatCurrency(
+                  amount,
+                  currencySymbol,
+                  locale,
+                  fractionDigits: 2,
+                ),
                 style: context.khataAmountStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

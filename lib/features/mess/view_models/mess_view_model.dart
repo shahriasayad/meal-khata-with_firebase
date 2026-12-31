@@ -6,7 +6,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/localization/khata_formatters.dart';
+import '../../../core/localization/locale_controller.dart';
 import '../../../core/utils/app_easy_loading.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../data/local/hive/hive_constants.dart';
 import '../../../data/models/membership_model.dart';
 import '../../../data/models/mess_models.dart';
@@ -318,7 +321,7 @@ class MessViewModel extends GetxController {
           onError: (Object error) {
             if (_boundMembersGroupId != normalized) return;
             isMembersLoading.value = false;
-            membersError.value = 'Unable to sync members from Firestore.';
+            membersError.value = LocaleController.currentL10n.syncErrorMembers;
           },
         );
   }
@@ -383,7 +386,7 @@ class MessViewModel extends GetxController {
               return;
             }
             isMealsLoading.value = false;
-            mealsError.value = 'Unable to sync meals from Firestore.';
+            mealsError.value = LocaleController.currentL10n.syncErrorMeals;
           },
         );
   }
@@ -441,7 +444,8 @@ class MessViewModel extends GetxController {
               return;
             }
             isDepositsLoading.value = false;
-            depositsError.value = 'Unable to sync deposits from Firestore.';
+            depositsError.value =
+                LocaleController.currentL10n.syncErrorDeposits;
           },
         );
   }
@@ -506,7 +510,8 @@ class MessViewModel extends GetxController {
               return;
             }
             isExpensesLoading.value = false;
-            expensesError.value = 'Unable to sync expenses from Firestore.';
+            expensesError.value =
+                LocaleController.currentL10n.syncErrorExpenses;
           },
         );
   }
@@ -1427,21 +1432,11 @@ class MessViewModel extends GetxController {
     }
   }
 
-  String get monthLabel {
-    try {
-      final parts = selectedMonth.value.split('-');
-      if (parts.length < 2) return 'Invalid Month';
-      final year = int.tryParse(parts[0]);
-      final month = int.tryParse(parts[1]);
-      if (year == null || month == null || month < 1 || month > 12) {
-        return 'Invalid Month';
-      }
-      final date = DateTime(year, month);
-      return DateFormat('MMMM yyyy').format(date);
-    } catch (_) {
-      return 'Invalid Month';
-    }
-  }
+  String get monthLabel => KhataFormatters.formatMonthKey(
+    selectedMonth.value,
+    LocaleController.currentLocale,
+    LocaleController.currentL10n,
+  );
 
   void wipeAllData() {
     members.clear();
@@ -1459,12 +1454,24 @@ class MessViewModel extends GetxController {
     _repository.shoppingList = [];
   }
 
+  String _pdfMonthLabel(String monthKey) {
+    return KhataFormatters.formatMonthKey(
+      monthKey,
+      LocaleController.englishLocale,
+      lookupAppLocalizations(LocaleController.englishLocale),
+    );
+  }
+
   Future<void> generatePdf() async {
     final monthKey = selectedMonth.value;
     final memberList = members.toList();
     final monthExpensesList = expensesForMonth(monthKey);
     if (memberList.isEmpty && monthExpensesList.isEmpty) {
-      unawaited(AppEasyLoading.showInfo('No data available to export for $monthLabel.'));
+      unawaited(
+        AppEasyLoading.showInfo(
+          LocaleController.currentL10n.noDataToExportMonth(monthLabel),
+        ),
+      );
       return;
     }
 
@@ -1473,6 +1480,7 @@ class MessViewModel extends GetxController {
     final totalMealsValue = snap.totalMeals;
     final totalExpensesValue = snap.totalExpenses;
     final currency = pdfCurrencyPrefix;
+    final pdfMonth = _pdfMonthLabel(monthKey);
     final groupName = Get.isRegistered<AuthViewModel>()
         ? (Get.find<AuthViewModel>().activeGroup.value?.name ?? '')
         : '';
@@ -1496,7 +1504,7 @@ class MessViewModel extends GetxController {
                 ),
               ),
               pw.Text(
-                'Month: $monthLabel',
+                'Month: $pdfMonth',
                 style: const pw.TextStyle(
                   fontSize: 12,
                   color: PdfColors.grey700,
@@ -1571,7 +1579,9 @@ class MessViewModel extends GetxController {
       await Printing.layoutPdf(onLayout: (_) async => pdf.save());
     } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to export PDF right now. Please try again.'),
+        AppEasyLoading.showError(
+          LocaleController.currentL10n.unableToExportPdf,
+        ),
       );
     }
   }
@@ -1582,12 +1592,17 @@ class MessViewModel extends GetxController {
   }) async {
     if (reportData.rows.isEmpty) {
       unawaited(
-        AppEasyLoading.showInfo('No meal records available to export for ${reportData.monthLabel}.'),
+        AppEasyLoading.showInfo(
+          LocaleController.currentL10n.noMealRecordsToExportMonth(
+            reportData.monthLabel,
+          ),
+        ),
       );
       return;
     }
 
     final currency = pdfCurrencyPrefix;
+    final pdfMonth = _pdfMonthLabel(reportData.monthKey);
     final groupName = Get.isRegistered<AuthViewModel>()
         ? (Get.find<AuthViewModel>().activeGroup.value?.name ?? '')
         : '';
@@ -1612,7 +1627,7 @@ class MessViewModel extends GetxController {
                 ),
               ),
               pw.Text(
-                'Month: ${reportData.monthLabel}',
+                'Month: $pdfMonth',
                 style: const pw.TextStyle(
                   fontSize: 12,
                   color: PdfColors.grey700,
@@ -1689,7 +1704,9 @@ class MessViewModel extends GetxController {
       }
     } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to export PDF right now. Please try again.'),
+        AppEasyLoading.showError(
+          LocaleController.currentL10n.unableToExportPdf,
+        ),
       );
     }
   }

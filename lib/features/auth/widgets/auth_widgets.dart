@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 
@@ -49,16 +51,18 @@ class AuthBrandHeader extends StatelessWidget {
             const SizedBox(width: KhataSpace.md),
             Expanded(
               child: Text(
-                'MEAL KHATA',
+                context.l10n.appTitleUpper,
                 style: textTheme.labelMedium?.copyWith(
                   color: khata.mastheadMuted,
-                  letterSpacing: 1.4,
+                  letterSpacing: context.isBangla ? 0 : 1.4,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             if (badgeLabel != null)
-              KhataBadge(label: badgeLabel!, tone: badgeTone),
+              KhataBadge(label: badgeLabel!, tone: badgeTone)
+            else
+              _AuthLanguageChip(khata: khata),
           ],
         ),
         const SizedBox(height: KhataSpace.lg),
@@ -167,6 +171,47 @@ class AuthPageShell extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthLanguageChip extends StatelessWidget {
+  final KhataColors khata;
+
+  const _AuthLanguageChip({required this.khata});
+
+  @override
+  Widget build(BuildContext context) {
+    final isBangla = context.isBangla;
+    return Material(
+      color: khata.mastheadSurface,
+      shape: StadiumBorder(side: BorderSide(color: khata.mastheadBorder)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => LocaleController.instance.toggleLanguage(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.language_rounded,
+                size: 15,
+                color: khata.mastheadForeground,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                isBangla ? 'EN' : 'বাংলা',
+                style: context.khataText.labelSmall?.copyWith(
+                  color: khata.mastheadForeground,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
                 ),
               ),
             ],

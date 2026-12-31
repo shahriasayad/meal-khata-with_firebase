@@ -6,12 +6,20 @@ import 'khata_colors.dart';
 
 class AppTheme {
   static const String fontFamily = 'PlusJakartaSans';
+  static const List<String> fontFamilyFallback = <String>[
+    'Noto Sans Bengali',
+    'Kohinoor Bangla',
+    'Bangla Sangam MN',
+    'Hind Siliguri',
+  ];
 
-  static ThemeData light() => _buildTheme(KhataColors.light);
+  static ThemeData light({bool isBangla = false}) =>
+      _buildTheme(KhataColors.light, isBangla: isBangla);
 
-  static ThemeData dark() => _buildTheme(KhataColors.dark);
+  static ThemeData dark({bool isBangla = false}) =>
+      _buildTheme(KhataColors.dark, isBangla: isBangla);
 
-  static ThemeData _buildTheme(KhataColors tokens) {
+  static ThemeData _buildTheme(KhataColors tokens, {bool isBangla = false}) {
     final bool isDark = tokens.isDark;
     final Brightness brightness = isDark ? Brightness.dark : Brightness.light;
 
@@ -57,93 +65,110 @@ class AppTheme {
     final TextTheme textTheme = TextTheme(
       displaySmall: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 34,
         fontWeight: FontWeight.w800,
-        height: 1.08,
-        letterSpacing: -0.9,
+        height: isBangla ? 1.24 : 1.08,
+        letterSpacing: isBangla ? 0 : -0.9,
         color: tokens.foreground,
       ),
       headlineMedium: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 28,
         fontWeight: FontWeight.w800,
-        height: 1.15,
-        letterSpacing: -0.6,
+        height: isBangla ? 1.3 : 1.15,
+        letterSpacing: isBangla ? 0 : -0.6,
         color: tokens.foreground,
       ),
       headlineSmall: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 22,
         fontWeight: FontWeight.w800,
-        height: 1.2,
-        letterSpacing: -0.35,
+        height: isBangla ? 1.32 : 1.2,
+        letterSpacing: isBangla ? 0 : -0.35,
         color: tokens.foreground,
       ),
       titleLarge: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        height: 1.25,
-        letterSpacing: -0.25,
+        height: isBangla ? 1.38 : 1.25,
+        letterSpacing: isBangla ? 0 : -0.25,
         color: tokens.foreground,
       ),
       titleMedium: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 15.5,
         fontWeight: FontWeight.w600,
-        height: 1.3,
-        letterSpacing: -0.1,
+        height: isBangla ? 1.42 : 1.3,
+        letterSpacing: isBangla ? 0 : -0.1,
         color: tokens.foreground,
       ),
       titleSmall: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        height: 1.3,
+        height: isBangla ? 1.42 : 1.3,
+        letterSpacing: 0,
         color: tokens.foreground,
       ),
       bodyLarge: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 15,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: isBangla ? 1.55 : 1.45,
+        letterSpacing: 0,
         color: tokens.foreground,
       ),
       bodyMedium: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 14,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: isBangla ? 1.55 : 1.45,
+        letterSpacing: 0,
         color: tokens.foreground,
       ),
       bodySmall: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 13,
         fontWeight: FontWeight.w500,
-        height: 1.4,
+        height: isBangla ? 1.5 : 1.4,
+        letterSpacing: 0,
         color: tokens.mutedForeground,
       ),
       labelLarge: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 14.5,
         fontWeight: FontWeight.w600,
-        height: 1.2,
+        height: isBangla ? 1.35 : 1.2,
+        letterSpacing: 0,
         color: tokens.foreground,
       ),
       labelMedium: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: 0.1,
+        height: isBangla ? 1.35 : 1.2,
+        letterSpacing: isBangla ? 0 : 0.1,
         color: tokens.mutedForeground,
       ),
       labelSmall: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        height: 1.2,
-        letterSpacing: 0.35,
+        height: isBangla ? 1.35 : 1.2,
+        letterSpacing: isBangla ? 0 : 0.35,
         color: tokens.mutedForeground,
       ),
     );
@@ -158,6 +183,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
       colorScheme: colorScheme,
       textTheme: textTheme,
       scaffoldBackgroundColor: tokens.canvas,
@@ -179,7 +205,7 @@ class AppTheme {
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontSize: 20,
           fontWeight: FontWeight.w800,
-          letterSpacing: -0.4,
+          letterSpacing: isBangla ? 0 : -0.4,
         ),
         iconTheme: IconThemeData(color: tokens.foreground, size: 22),
       ),

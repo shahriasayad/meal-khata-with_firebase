@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import '../localization/l10n_extensions.dart';
 import '../theme/khata_colors.dart';
 import 'khata_buttons.dart';
 
@@ -10,10 +11,11 @@ Future<bool> showKhataConfirmDialog({
   required BuildContext context,
   required String title,
   required String message,
-  String cancelLabel = 'Cancel',
+  String? cancelLabel,
   required String confirmLabel,
   bool isDestructive = false,
 }) async {
+  final effectiveCancel = cancelLabel ?? context.l10n.cancel;
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -23,7 +25,7 @@ Future<bool> showKhataConfirmDialog({
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: Text(cancelLabel),
+          child: Text(effectiveCancel),
         ),
         KhataButton(
           label: confirmLabel,

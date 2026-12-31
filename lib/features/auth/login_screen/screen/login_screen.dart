@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../widgets/auth_widgets.dart';
@@ -14,11 +15,12 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = LoginScreenController.instance;
     final khata = context.khata;
+    final l10n = context.l10n;
 
     return AuthPageShell(
-      header: const AuthBrandHeader(
-        title: 'Welcome to Meal Khata',
-        subtitle: 'Sign in to manage your mess meals & expenses',
+      header: AuthBrandHeader(
+        title: l10n.welcomeTitle,
+        subtitle: l10n.welcomeSubtitle,
         icon: Icons.menu_book_outlined,
       ),
       cardContent: AutofillGroup(
@@ -34,10 +36,10 @@ class LoginScreen extends StatelessWidget {
                 autofillHints: const [AutofillHints.email],
                 autocorrect: false,
                 validator: controller.validateEmail,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.email_outlined),
+                decoration: InputDecoration(
+                  labelText: l10n.emailLabel,
+                  hintText: l10n.emailHint,
+                  prefixIcon: const Icon(Icons.email_outlined),
                 ),
               ),
               const SizedBox(height: KhataSpace.lg),
@@ -50,13 +52,13 @@ class LoginScreen extends StatelessWidget {
                   onFieldSubmitted: (_) => controller.submitLogin(),
                   validator: controller.validatePassword,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: l10n.passwordLabel,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: controller.togglePasswordVisibility,
                       tooltip: controller.isPasswordHidden.value
-                          ? 'Show password'
-                          : 'Hide password',
+                          ? l10n.showPasswordTooltip
+                          : l10n.hidePasswordTooltip,
                       icon: Icon(
                         controller.isPasswordHidden.value
                             ? Icons.visibility_outlined
@@ -71,14 +73,14 @@ class LoginScreen extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: controller.openForgotPassword,
-                  child: const Text('Forgot password?'),
+                  child: Text(l10n.forgotPasswordQuestion),
                 ),
               ),
               const SizedBox(height: KhataSpace.sm),
               Obx(() {
                 final loading = controller.isLoading.value;
                 return KhataButton.primary(
-                  label: 'Sign In',
+                  label: l10n.signIn,
                   isLoading: loading,
                   onPressed: loading ? null : controller.submitLogin,
                 );
@@ -92,14 +94,14 @@ class LoginScreen extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            "Don't have an account?",
+            l10n.dontHaveAccount,
             style: context.khataText.bodyMedium?.copyWith(
               color: khata.mutedForeground,
             ),
           ),
           TextButton(
             onPressed: controller.openRegister,
-            child: const Text('Create Account'),
+            child: Text(l10n.createAccount),
           ),
         ],
       ),

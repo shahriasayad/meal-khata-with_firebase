@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../view_models/mess_view_model.dart';
 
@@ -96,7 +97,8 @@ class ContributionHistoryController extends GetxController {
       _lastCursor = page.lastCursor;
       hasMoreHistory.value = page.hasMore;
     } catch (_) {
-      historyError.value = 'Unable to load contribution history.';
+      historyError.value =
+          LocaleController.currentL10n.unableToLoadContributions;
     } finally {
       isLoadingHistory.value = false;
     }
@@ -132,7 +134,8 @@ class ContributionHistoryController extends GetxController {
       _lastCursor = page.lastCursor;
       hasMoreHistory.value = page.hasMore;
     } catch (_) {
-      historyError.value = 'Unable to load older contributions.';
+      historyError.value =
+          LocaleController.currentL10n.unableToLoadOlderContributions;
     } finally {
       isLoadingMore.value = false;
     }
@@ -237,7 +240,7 @@ class ContributionHistoryController extends GetxController {
 
   String getMemberName(String id) {
     final match = members.firstWhereOrNull((m) => m.id == id);
-    return match?.name ?? 'Former Member';
+    return match?.name ?? LocaleController.currentL10n.formerMember;
   }
 
   void clearFilters() {

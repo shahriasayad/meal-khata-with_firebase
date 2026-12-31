@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/contribution_history_controller.dart';
@@ -17,10 +18,12 @@ class ContributionHistoryScreen extends StatelessWidget {
     final controller = ContributionHistoryController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Contribution History'),
+        title: Text(l10n.contributionHistoryTitle),
         actions: [
           Obx(() {
             final hasFilters =
@@ -32,7 +35,7 @@ class ContributionHistoryScreen extends StatelessWidget {
               icon: hasFilters
                   ? Icons.filter_alt_outlined
                   : Icons.filter_list_rounded,
-              tooltip: 'Filter contributions',
+              tooltip: l10n.filterContributionsTooltip,
               color: hasFilters ? khata.advance : khata.foreground,
               onPressed: () => _showFilterBottomSheet(context, controller),
             );
@@ -60,6 +63,7 @@ class ContributionHistoryScreen extends StatelessWidget {
               selectedMonth != null ||
               selectedYear != null ||
               dateRange != null;
+          final formattedCount = KhataFormatters.formatInt(list.length, locale);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,12 +117,18 @@ class ContributionHistoryScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Total Contribution',
+                                  l10n.totalContribution,
                                   style: context.khataText.labelMedium
                                       ?.copyWith(color: khata.advance),
                                 ),
                                 Text(
-                                  '${list.length} recorded ${list.length == 1 ? 'deposit' : 'deposits'}',
+                                  list.length == 1
+                                      ? l10n.recordedDepositsSingle(
+                                          formattedCount,
+                                        )
+                                      : l10n.recordedDepositsPlural(
+                                          formattedCount,
+                                        ),
                                   style: context.khataText.labelSmall?.copyWith(
                                     color: khata.advance.withValues(
                                       alpha: 0.85,
@@ -130,7 +140,12 @@ class ContributionHistoryScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '$currency${total.toStringAsFixed(2)}',
+                            KhataFormatters.formatCurrency(
+                              total,
+                              currency,
+                              locale,
+                              fractionDigits: 2,
+                            ),
                             style: context.khataAmountStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -154,7 +169,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                             onTap: controller.switchToActiveMonthOnly,
                           ),
                           KhataFilterPill(
-                            label: 'All History',
+                            label: l10n.allHistory,
                             selected: isAllHistory,
                             activeColor: khata.advance,
                             activeBg: khata.advanceBg,
@@ -180,27 +195,37 @@ class ContributionHistoryScreen extends StatelessWidget {
                             ),
                           if (selectedMonth != null)
                             InputChip(
-                              label: Text(selectedMonth),
+                              label: Text(
+                                KhataFormatters.formatMonthNumberName(
+                                  selectedMonth,
+                                  locale,
+                                ),
+                              ),
                               onDeleted: () =>
                                   controller.selectedMonth.value = null,
                             ),
                           if (selectedYear != null)
                             InputChip(
-                              label: Text(selectedYear),
+                              label: Text(
+                                KhataFormatters.localizeDigits(
+                                  selectedYear,
+                                  locale,
+                                ),
+                              ),
                               onDeleted: () =>
                                   controller.selectedYear.value = null,
                             ),
                           if (dateRange != null)
                             InputChip(
                               label: Text(
-                                '${DateFormat('dd MMM').format(dateRange.start)} – ${DateFormat('dd MMM yyyy').format(dateRange.end)}',
+                                '${KhataFormatters.formatDayMonth(dateRange.start, locale)} – ${KhataFormatters.formatDateShort(dateRange.end, locale)}',
                               ),
                               onDeleted: () =>
                                   controller.dateRange.value = null,
                             ),
                           TextButton(
                             onPressed: controller.clearFilters,
-                            child: const Text('Clear Filters'),
+                            child: Text(l10n.clearFilters),
                           ),
                         ],
                       ),
@@ -213,14 +238,14 @@ class ContributionHistoryScreen extends StatelessWidget {
                     ? KhataEmptyState(
                         icon: Icons.history_outlined,
                         title: hasActiveFilters
-                            ? 'No matching contributions'
-                            : 'No contributions yet',
+                            ? l10n.noMatchingContributionsTitle
+                            : l10n.noContributionsYetTitle,
                         message: hasActiveFilters
-                            ? 'Try clearing or adjusting your active filters.'
-                            : 'Recorded member deposits will appear here.',
+                            ? l10n.noMatchingContributionsMessage
+                            : l10n.noContributionsYetMessage,
                         action: hasActiveFilters
                             ? KhataButton.secondary(
-                                label: 'Clear Filters',
+                                label: l10n.clearFilters,
                                 onPressed: controller.clearFilters,
                               )
                             : null,
@@ -257,12 +282,13 @@ class ContributionHistoryScreen extends StatelessWidget {
                                       payment.memberId,
                                     ),
                                     subtitle: payment.note.isNotEmpty
-                                        ? '${DateFormat('dd MMM yyyy · hh:mm a').format(payment.date)}\n${payment.note}'
-                                        : DateFormat(
-                                            'dd MMM yyyy · hh:mm a',
-                                          ).format(payment.date),
+                                        ? '${KhataFormatters.formatDateTime(payment.date, locale)}\n${payment.note}'
+                                        : KhataFormatters.formatDateTime(
+                                            payment.date,
+                                            locale,
+                                          ),
                                     amount:
-                                        '+$currency${payment.amount.toStringAsFixed(2)}',
+                                        '+${KhataFormatters.formatCurrency(payment.amount, currency, locale, fractionDigits: 2)}',
                                     amountColor: khata.advance,
                                   ),
                               ],
@@ -270,7 +296,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                             if (isAllHistory && hasMore) ...[
                               const SizedBox(height: KhataSpace.md),
                               KhataButton.secondary(
-                                label: 'Load Older Contributions',
+                                label: l10n.loadOlderContributions,
                                 icon: Icons.expand_more_rounded,
                                 fullWidth: true,
                                 isLoading: isLoadingMore,
@@ -294,6 +320,8 @@ class ContributionHistoryScreen extends StatelessWidget {
     BuildContext context,
     ContributionHistoryController controller,
   ) {
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -310,19 +338,19 @@ class ContributionHistoryScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const KhataSheetHeader(
-                title: 'Filter Contributions',
-                subtitle: 'Narrow deposits by member, month, year, or range.',
+              KhataSheetHeader(
+                title: l10n.filterContributionsTitle,
+                subtitle: l10n.filterContributionsSubtitle,
               ),
               const SizedBox(height: KhataSpace.lg),
               Obx(
                 () => DropdownButtonFormField<String?>(
                   initialValue: controller.selectedMemberId.value,
-                  decoration: const InputDecoration(labelText: 'Member'),
+                  decoration: InputDecoration(labelText: l10n.memberLabel),
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('All Members'),
+                      child: Text(l10n.allMembers),
                     ),
                     ...controller.members.map(
                       (m) => DropdownMenuItem<String?>(
@@ -341,16 +369,21 @@ class ContributionHistoryScreen extends StatelessWidget {
                     child: Obx(
                       () => DropdownButtonFormField<String?>(
                         initialValue: controller.selectedMonth.value,
-                        decoration: const InputDecoration(labelText: 'Month'),
+                        decoration: InputDecoration(labelText: l10n.monthLabel),
                         items: [
-                          const DropdownMenuItem<String?>(
+                          DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('All Months'),
+                            child: Text(l10n.allMonths),
                           ),
                           ...controller.availableMonths.map(
                             (m) => DropdownMenuItem<String?>(
                               value: m,
-                              child: Text(m),
+                              child: Text(
+                                KhataFormatters.formatMonthNumberName(
+                                  m,
+                                  locale,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -364,16 +397,18 @@ class ContributionHistoryScreen extends StatelessWidget {
                     child: Obx(
                       () => DropdownButtonFormField<String?>(
                         initialValue: controller.selectedYear.value,
-                        decoration: const InputDecoration(labelText: 'Year'),
+                        decoration: InputDecoration(labelText: l10n.yearLabel),
                         items: [
-                          const DropdownMenuItem<String?>(
+                          DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('All Years'),
+                            child: Text(l10n.allYears),
                           ),
                           ...controller.availableYears.map(
                             (y) => DropdownMenuItem<String?>(
                               value: y,
-                              child: Text(y),
+                              child: Text(
+                                KhataFormatters.localizeDigits(y, locale),
+                              ),
                             ),
                           ),
                         ],
@@ -387,8 +422,8 @@ class ContributionHistoryScreen extends StatelessWidget {
               Obx(() {
                 final range = controller.dateRange.value;
                 final text = range == null
-                    ? 'Select Date Range'
-                    : '${DateFormat('dd MMM').format(range.start)} – ${DateFormat('dd MMM yyyy').format(range.end)}';
+                    ? l10n.selectDateRange
+                    : '${KhataFormatters.formatDayMonth(range.start, locale)} – ${KhataFormatters.formatDateShort(range.end, locale)}';
 
                 return KhataButton.secondary(
                   label: text,
@@ -414,7 +449,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: KhataButton.secondary(
-                      label: 'Reset',
+                      label: l10n.reset,
                       onPressed: () {
                         controller.clearFilters();
                         Navigator.pop(ctx);
@@ -424,7 +459,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                   const SizedBox(width: KhataSpace.md),
                   Expanded(
                     child: KhataButton.primary(
-                      label: 'Apply Filters',
+                      label: l10n.applyFilters,
                       fullWidth: false,
                       onPressed: () {
                         controller.ensureHistoryLoadedForFilters();

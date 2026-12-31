@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/membership_model.dart';
@@ -15,17 +16,18 @@ class RegisterScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = RegisterScreenController.instance;
     final khata = context.khata;
+    final l10n = context.l10n;
 
     return AuthPageShell(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(title: Text(l10n.createAccount)),
       header: Obx(
         () => AuthBrandHeader(
           title: controller.isManagerSelected
-              ? 'Create Mess Group'
-              : 'Join Meal Khata',
+              ? l10n.createMessGroup
+              : l10n.joinMealKhata,
           subtitle: controller.isManagerSelected
-              ? 'Register as Manager to create a new Mess Group'
-              : 'Register as Member with your group invitation code',
+              ? l10n.registerManagerSubtitle
+              : l10n.registerMemberSubtitle,
           icon: controller.isManagerSelected
               ? Icons.admin_panel_settings_outlined
               : Icons.person_add_outlined,
@@ -39,16 +41,24 @@ class RegisterScreen extends StatelessWidget {
             children: [
               Obx(
                 () => SegmentedButton<MemberRole>(
-                  segments: const <ButtonSegment<MemberRole>>[
+                  segments: <ButtonSegment<MemberRole>>[
                     ButtonSegment<MemberRole>(
                       value: MemberRole.member,
-                      label: Text('Member'),
-                      icon: Icon(Icons.person_outline),
+                      label: Text(
+                        l10n.roleMember,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      icon: const Icon(Icons.person_outline),
                     ),
                     ButtonSegment<MemberRole>(
                       value: MemberRole.manager,
-                      label: Text('Manager'),
-                      icon: Icon(Icons.admin_panel_settings_outlined),
+                      label: Text(
+                        l10n.roleManager,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      icon: const Icon(Icons.admin_panel_settings_outlined),
                     ),
                   ],
                   selected: <MemberRole>{controller.selectedRole.value},
@@ -66,9 +76,9 @@ class RegisterScreen extends StatelessWidget {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
                 validator: controller.validateName,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  prefixIcon: Icon(Icons.person_outline),
+                decoration: InputDecoration(
+                  labelText: l10n.fullNameLabel,
+                  prefixIcon: const Icon(Icons.person_outline),
                 ),
               ),
               const SizedBox(height: KhataSpace.md),
@@ -79,9 +89,9 @@ class RegisterScreen extends StatelessWidget {
                 autofillHints: const [AutofillHints.email],
                 autocorrect: false,
                 validator: controller.validateEmail,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
+                decoration: InputDecoration(
+                  labelText: l10n.emailLabel,
+                  prefixIcon: const Icon(Icons.email_outlined),
                 ),
               ),
               const SizedBox(height: KhataSpace.md),
@@ -93,13 +103,13 @@ class RegisterScreen extends StatelessWidget {
                   autofillHints: const [AutofillHints.newPassword],
                   validator: controller.validatePassword,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: l10n.passwordLabel,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: controller.togglePasswordVisibility,
                       tooltip: controller.isPasswordHidden.value
-                          ? 'Show password'
-                          : 'Hide password',
+                          ? l10n.showPasswordTooltip
+                          : l10n.hidePasswordTooltip,
                       icon: Icon(
                         controller.isPasswordHidden.value
                             ? Icons.visibility_outlined
@@ -118,13 +128,13 @@ class RegisterScreen extends StatelessWidget {
                   autofillHints: const [AutofillHints.newPassword],
                   validator: controller.validateConfirmPassword,
                   decoration: InputDecoration(
-                    labelText: 'Confirm Password',
+                    labelText: l10n.confirmPasswordLabel,
                     prefixIcon: const Icon(Icons.lock_reset_outlined),
                     suffixIcon: IconButton(
                       onPressed: controller.toggleConfirmPasswordVisibility,
                       tooltip: controller.isConfirmPasswordHidden.value
-                          ? 'Show password'
-                          : 'Hide password',
+                          ? l10n.showPasswordTooltip
+                          : l10n.hidePasswordTooltip,
                       icon: Icon(
                         controller.isConfirmPasswordHidden.value
                             ? Icons.visibility_outlined
@@ -144,10 +154,10 @@ class RegisterScreen extends StatelessWidget {
                         onFieldSubmitted: (_) =>
                             controller.submitRegistration(),
                         validator: controller.validateGroupName,
-                        decoration: const InputDecoration(
-                          labelText: 'Mess Group Name',
-                          hintText: 'e.g. North Mess',
-                          prefixIcon: Icon(Icons.groups_outlined),
+                        decoration: InputDecoration(
+                          labelText: l10n.messGroupNameLabel,
+                          hintText: l10n.messGroupNameHint,
+                          prefixIcon: const Icon(Icons.groups_outlined),
                         ),
                       )
                     : TextFormField(
@@ -158,10 +168,10 @@ class RegisterScreen extends StatelessWidget {
                         onFieldSubmitted: (_) =>
                             controller.submitRegistration(),
                         validator: controller.validateInvitationCode,
-                        decoration: const InputDecoration(
-                          labelText: 'Invitation Code',
-                          hintText: '4-digit code (e.g. 1234)',
-                          prefixIcon: Icon(Icons.vpn_key_outlined),
+                        decoration: InputDecoration(
+                          labelText: l10n.invitationCodeLabel,
+                          hintText: l10n.invitationCodeHint,
+                          prefixIcon: const Icon(Icons.vpn_key_outlined),
                         ),
                       ),
               ),
@@ -170,8 +180,8 @@ class RegisterScreen extends StatelessWidget {
                 final loading = controller.isLoading.value;
                 return KhataButton.primary(
                   label: controller.isManagerSelected
-                      ? 'Create Manager Account'
-                      : 'Create Account',
+                      ? l10n.createManagerAccount
+                      : l10n.createAccount,
                   isLoading: loading,
                   onPressed: loading ? null : controller.submitRegistration,
                 );
@@ -185,14 +195,14 @@ class RegisterScreen extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            'Already have an account?',
+            l10n.alreadyHaveAccount,
             style: context.khataText.bodyMedium?.copyWith(
               color: khata.mutedForeground,
             ),
           ),
           TextButton(
             onPressed: controller.goBackToLogin,
-            child: const Text('Sign In'),
+            child: Text(l10n.signIn),
           ),
         ],
       ),

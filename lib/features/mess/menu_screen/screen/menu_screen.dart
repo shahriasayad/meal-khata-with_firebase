@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
@@ -25,6 +27,8 @@ class MenuScreen extends StatelessWidget {
     final auth = Get.find<AuthViewModel>();
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       body: SafeArea(
@@ -43,8 +47,15 @@ class MenuScreen extends StatelessWidget {
                 ? messVm.members.length
                 : (group?.memberCount ?? 0);
             final userName = auth.displayName;
-            final roleLabel = auth.roleLabel;
             final isManager = auth.isManager;
+            final roleLabel = isManager ? l10n.roleManager : l10n.roleMember;
+            final formattedMemberCount = KhataFormatters.formatInt(
+              liveMemberCount,
+              locale,
+            );
+            final memberCountLabel = liveMemberCount == 1
+                ? l10n.memberCountSingle(formattedMemberCount)
+                : l10n.membersCountFormatted(formattedMemberCount);
 
             return ListView(
               padding: EdgeInsets.fromLTRB(
@@ -101,8 +112,8 @@ class MenuScreen extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               groupName != null && groupName.isNotEmpty
-                                  ? '$groupName · $liveMemberCount ${liveMemberCount == 1 ? 'member' : 'members'}'
-                                  : 'Meal Khata Workspace',
+                                  ? '$groupName · $memberCountLabel'
+                                  : l10n.mealKhataWorkspace,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: context.khataText.bodySmall?.copyWith(
@@ -146,17 +157,17 @@ class MenuScreen extends StatelessWidget {
                 const SizedBox(height: KhataSpace.xl),
 
                 // 2. Reports & Exports Visual Strip
-                const KhataSectionHeader(
-                  eyebrow: 'Reports & Audits',
-                  title: 'Statements',
+                KhataSectionHeader(
+                  eyebrow: l10n.reportsAndAuditsEyebrow,
+                  title: l10n.statementsTitle,
                 ),
                 const SizedBox(height: KhataSpace.md),
                 Row(
                   children: [
                     Expanded(
                       child: _FeatureReportTile(
-                        title: 'Summary',
-                        subtitle: 'PDF balance',
+                        title: l10n.summary,
+                        subtitle: l10n.pdfBalanceSubtitle,
                         icon: Icons.summarize_outlined,
                         accent: khata.primaryInk,
                         accentBg: khata.primarySoft,
@@ -166,8 +177,8 @@ class MenuScreen extends StatelessWidget {
                     const SizedBox(width: KhataSpace.sm),
                     Expanded(
                       child: _FeatureReportTile(
-                        title: 'Meal History',
-                        subtitle: 'Daily matrix',
+                        title: l10n.mealHistoryTitle,
+                        subtitle: l10n.dailyMatrixSubtitle,
                         icon: Icons.table_view_outlined,
                         accent: khata.meal,
                         accentBg: khata.mealBg,
@@ -178,8 +189,8 @@ class MenuScreen extends StatelessWidget {
                     const SizedBox(width: KhataSpace.sm),
                     Expanded(
                       child: _FeatureReportTile(
-                        title: 'Contributions',
-                        subtitle: 'Deposit log',
+                        title: l10n.contributionsTitle,
+                        subtitle: l10n.depositLogSubtitle,
                         icon: Icons.history_outlined,
                         accent: khata.advance,
                         accentBg: khata.advanceBg,
@@ -193,25 +204,25 @@ class MenuScreen extends StatelessWidget {
                 const SizedBox(height: KhataSpace.xl),
 
                 // 3. Group Directory Section
-                const KhataSectionHeader(
-                  eyebrow: 'Workspace',
-                  title: 'Group Setup',
+                KhataSectionHeader(
+                  eyebrow: l10n.workspaceEyebrow,
+                  title: l10n.groupSetupTitle,
                 ),
                 const SizedBox(height: KhataSpace.md),
                 KhataLedgerSheet(
                   dividerIndent: 60,
                   children: [
                     _DirectoryRow(
-                      title: 'Members',
-                      subtitle: 'Roster order & participants',
+                      title: l10n.membersTitle,
+                      subtitle: l10n.membersDirectorySubtitle,
                       icon: Icons.people_outline,
                       accent: khata.primaryInk,
                       accentBg: khata.primarySoft,
                       onTap: () => Get.to(() => const MembersScreen()),
                     ),
                     _DirectoryRow(
-                      title: 'Categories',
-                      subtitle: 'Bazaar & kitchen expense tags',
+                      title: l10n.categoriesTitle,
+                      subtitle: l10n.categoriesDirectorySubtitle,
                       icon: Icons.label_outline,
                       accent: khata.expense,
                       accentBg: khata.expenseBg,
@@ -219,8 +230,8 @@ class MenuScreen extends StatelessWidget {
                     ),
                     if (canInvite)
                       _DirectoryRow(
-                        title: 'Invitations',
-                        subtitle: 'Join codes & pending requests',
+                        title: l10n.invitationsTitle,
+                        subtitle: l10n.invitationsDirectorySubtitle,
                         icon: Icons.vpn_key_outlined,
                         accent: khata.meal,
                         accentBg: khata.mealBg,
@@ -239,25 +250,25 @@ class MenuScreen extends StatelessWidget {
                 const SizedBox(height: KhataSpace.xl),
 
                 // 4. Utilities & Preferences Section
-                const KhataSectionHeader(
-                  eyebrow: 'Preferences',
-                  title: 'Tools & Account',
+                KhataSectionHeader(
+                  eyebrow: l10n.preferencesEyebrow,
+                  title: l10n.toolsAndAccountTitle,
                 ),
                 const SizedBox(height: KhataSpace.md),
                 KhataLedgerSheet(
                   dividerIndent: 60,
                   children: [
                     _DirectoryRow(
-                      title: 'Notice Board',
-                      subtitle: 'Announcements & replies',
+                      title: l10n.noticeBoardTitle,
+                      subtitle: l10n.noticeBoardSubtitle,
                       icon: Icons.campaign_outlined,
                       accent: khata.meal,
                       accentBg: khata.mealBg,
                       onTap: () => Get.to(() => const NotesScreen()),
                     ),
                     _DirectoryRow(
-                      title: 'Settings',
-                      subtitle: 'Account, group & preferences',
+                      title: l10n.settingsTitle,
+                      subtitle: l10n.settingsSubtitle,
                       icon: Icons.settings_outlined,
                       accent: khata.primaryInk,
                       accentBg: khata.primarySoft,

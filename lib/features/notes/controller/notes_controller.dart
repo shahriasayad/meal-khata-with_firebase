@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/localization/l10n_extensions.dart';
+import '../../../core/localization/locale_controller.dart';
 import '../../../core/utils/app_easy_loading.dart';
 import '../../../data/models/note_model.dart';
 import '../../../data/remote/firebase/firebase_auth_error_mapper.dart';
@@ -49,7 +51,8 @@ class NotesController extends GetxController {
   String? get activeGroupId => _authVm?.activeGroup.value?.id;
   bool get isManager => _authVm?.isManager ?? false;
   String get currentUserId => _authVm?.currentUser.value?.uid ?? '';
-  String get currentUserName => _authVm?.displayName ?? 'Member';
+  String get currentUserName =>
+      _authVm?.displayName ?? LocaleController.currentL10n.roleMember;
   String get currentUserRole => isManager ? 'manager' : 'member';
 
   bool get isUsingFirestore =>
@@ -150,10 +153,14 @@ class NotesController extends GetxController {
       hasMore.value = page.hasMore;
     } on AppAuthException catch (error) {
       if (token != _loadToken || _boundGroupId != groupId) return;
-      errorMessage.value = error.message;
+      errorMessage.value = KhataL10nMapper.errorMessage(
+        error,
+        LocaleController.currentL10n,
+      );
     } catch (_) {
       if (token != _loadToken || _boundGroupId != groupId) return;
-      errorMessage.value = 'Unable to load announcements right now.';
+      errorMessage.value =
+          LocaleController.currentL10n.unableToLoadAnnouncements;
     } finally {
       if (token == _loadToken) {
         isLoading.value = false;
@@ -189,7 +196,11 @@ class NotesController extends GetxController {
       _lastCursor = page.lastCursor;
       hasMore.value = page.hasMore;
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to load older announcements.'));
+      unawaited(
+        AppEasyLoading.showError(
+          LocaleController.currentL10n.unableToLoadOlderAnnouncements,
+        ),
+      );
     } finally {
       isLoadingMore.value = false;
     }
@@ -219,24 +230,25 @@ class NotesController extends GetxController {
   }
 
   Future<bool> saveAnnouncement({Note? existing}) async {
+    final l10n = LocaleController.currentL10n;
     final title = titleController.text.trim();
     final content = contentController.text.trim();
     if (title.isEmpty && content.isEmpty) {
       unawaited(
-        AppEasyLoading.showError('Please enter a headline or message.'),
+        AppEasyLoading.showError(l10n.validationEnterHeadlineOrMessage),
       );
       return false;
     }
     if (isBusy.value) return false;
 
-    final resolvedTitle = title.isEmpty ? 'Announcement' : title;
+    final resolvedTitle = title.isEmpty ? l10n.defaultAnnouncementTitle : title;
     final now = DateTime.now();
 
     if (!isUsingFirestore) {
       saveNote(id: existing?.id, title: resolvedTitle, content: content);
       unawaited(
         AppEasyLoading.showSuccess(
-          existing == null ? 'Announcement posted.' : 'Announcement updated.',
+          existing == null ? l10n.announcementPosted : l10n.announcementUpdated,
         ),
       );
       return true;
@@ -261,7 +273,7 @@ class NotesController extends GetxController {
         );
         await _repository.saveNotice(groupId: groupId, notice: notice);
         notes.assignAll(_sortNotices(<Note>[notice, ...notes]));
-        unawaited(AppEasyLoading.showSuccess('Announcement posted.'));
+        unawaited(AppEasyLoading.showSuccess(l10n.announcementPosted));
       } else {
         final updated = existing.copyWith(
           groupId: groupId,
@@ -280,16 +292,16 @@ class NotesController extends GetxController {
             .map((n) => n.id == existing.id ? updated : n)
             .toList();
         notes.assignAll(_sortNotices(nextList));
-        unawaited(AppEasyLoading.showSuccess('Announcement updated.'));
+        unawaited(AppEasyLoading.showSuccess(l10n.announcementUpdated));
       }
       return true;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to save announcement right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToSaveAnnouncement));
       return false;
     } finally {
       isBusy.value = false;
@@ -297,9 +309,10 @@ class NotesController extends GetxController {
   }
 
   Future<bool> submitReply(Note notice) async {
+    final l10n = LocaleController.currentL10n;
     final message = replyController.text.trim();
     if (message.isEmpty) {
-      unawaited(AppEasyLoading.showError('Please write a reply first.'));
+      unawaited(AppEasyLoading.showError(l10n.validationWriteReplyFirst));
       return false;
     }
     if (isBusy.value) return false;
@@ -325,7 +338,7 @@ class NotesController extends GetxController {
         _persistLocal();
       }
       replyController.clear();
-      unawaited(AppEasyLoading.showSuccess('Reply posted.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.replyPosted));
       return true;
     }
 
@@ -345,13 +358,15 @@ class NotesController extends GetxController {
       }).toList();
       notes.assignAll(_sortNotices(nextList));
       replyController.clear();
-      unawaited(AppEasyLoading.showSuccess('Reply posted.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.replyPosted));
       return true;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to post reply right now.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToPostReply));
       return false;
     } finally {
       isBusy.value = false;
@@ -360,6 +375,7 @@ class NotesController extends GetxController {
 
   Future<void> togglePin(Note notice) async {
     if (!isManager || isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
     final nextPinned = !notice.isPinned;
     final now = DateTime.now();
 
@@ -392,13 +408,15 @@ class NotesController extends GetxController {
       notes.assignAll(_sortNotices(nextList));
       unawaited(
         AppEasyLoading.showSuccess(
-          nextPinned ? 'Announcement pinned.' : 'Announcement unpinned.',
+          nextPinned ? l10n.announcementPinned : l10n.announcementUnpinned,
         ),
       );
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
     } catch (_) {
-      unawaited(AppEasyLoading.showError('Unable to update pin status.'));
+      unawaited(AppEasyLoading.showError(l10n.unableToUpdatePinStatus));
     } finally {
       isBusy.value = false;
     }
@@ -406,10 +424,11 @@ class NotesController extends GetxController {
 
   Future<void> deleteAnnouncement(Note notice) async {
     if (!canEditOrDelete(notice) || isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
 
     if (!isUsingFirestore) {
       deleteNote(notice.id);
-      unawaited(AppEasyLoading.showSuccess('Announcement removed.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.announcementRemoved));
       return;
     }
 
@@ -420,20 +439,22 @@ class NotesController extends GetxController {
         noticeId: notice.id,
       );
       notes.removeWhere((n) => n.id == notice.id);
-      unawaited(AppEasyLoading.showSuccess('Announcement removed.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.announcementRemoved));
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to delete announcement right now.'),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToDeleteAnnouncement));
     } finally {
       isBusy.value = false;
     }
   }
 
   void saveNote({String? id, required String title, required String content}) {
-    final trimmedTitle = title.trim().isEmpty ? 'Announcement' : title.trim();
+    final trimmedTitle = title.trim().isEmpty
+        ? LocaleController.currentL10n.defaultAnnouncementTitle
+        : title.trim();
     final trimmedContent = content.trim();
     if (trimmedTitle.isEmpty && trimmedContent.isEmpty) return;
 

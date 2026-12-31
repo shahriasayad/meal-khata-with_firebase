@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/models/membership_model.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
@@ -61,18 +63,20 @@ class RegisterScreenController extends GetxController {
       AuthValidators.validateInvitationCode(value);
 
   String? validateGroupName(String? value) {
+    final l10n = LocaleController.currentL10n;
     final trimmed = (value ?? '').trim();
     if (trimmed.isEmpty) {
-      return 'Mess group name is required.';
+      return l10n.validationGroupNameRequired;
     }
     if (trimmed.length < 2) {
-      return 'Mess group name must be at least 2 characters.';
+      return l10n.validationGroupNameMinLength;
     }
     return null;
   }
 
   Future<void> submitRegistration() async {
     if (isLoading.value) return;
+    final l10n = LocaleController.currentL10n;
 
     final isValid = formKey.currentState?.validate() ?? false;
     final roleSpecificError = isManagerSelected
@@ -89,7 +93,7 @@ class RegisterScreenController extends GetxController {
     if (validationError != null || !isValid) {
       unawaited(
         AppEasyLoading.showError(
-          validationError ?? 'Please complete all required fields.',
+          validationError ?? l10n.validationCompleteRequiredFields,
         ),
       );
       return;
@@ -107,9 +111,7 @@ class RegisterScreenController extends GetxController {
         if (Get.key.currentState?.canPop() ?? false) {
           Get.until((route) => route.isFirst);
         }
-        unawaited(
-          AppEasyLoading.showSuccess('Manager account & mess group created.'),
-        );
+        unawaited(AppEasyLoading.showSuccess(l10n.msgManagerAccountCreated));
       } else {
         final membership = await _authViewModel.registerWithInvitation(
           name: nameController.text,
@@ -121,27 +123,21 @@ class RegisterScreenController extends GetxController {
           Get.until((route) => route.isFirst);
         }
         if (membership.isPending) {
-          unawaited(
-            AppEasyLoading.showInfo(
-              'Account created. Waiting for Manager approval.',
-            ),
-          );
+          unawaited(AppEasyLoading.showInfo(l10n.msgAccountCreatedPending));
         } else {
-          unawaited(
-            AppEasyLoading.showSuccess('Account created successfully.'),
-          );
+          unawaited(AppEasyLoading.showSuccess(l10n.msgAccountCreatedSuccess));
         }
       }
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to create account. Please try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.msgCreateAccountFailed));
     } finally {
       isLoading.value = false;
     }

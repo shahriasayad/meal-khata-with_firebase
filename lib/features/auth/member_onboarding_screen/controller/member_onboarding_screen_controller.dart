@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../data/repositories/role_repository.dart';
@@ -33,14 +35,13 @@ class MemberOnboardingScreenController extends GetxController {
 
   Future<void> redeemCode() async {
     if (isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
 
     final isValid = formKey.currentState?.validate() ?? false;
     final codeError = validateInvitationCode(codeController.text);
     if (codeError != null || !isValid) {
       unawaited(
-        AppEasyLoading.showError(
-          codeError ?? 'Please enter a valid invitation code.',
-        ),
+        AppEasyLoading.showError(codeError ?? l10n.validationInviteCodeRequired),
       );
       return;
     }
@@ -52,26 +53,20 @@ class MemberOnboardingScreenController extends GetxController {
       );
       codeController.clear();
       if (membership.isPending) {
-        unawaited(
-          AppEasyLoading.showInfo(
-            'Invitation redeemed. Waiting for Manager approval.',
-          ),
-        );
+        unawaited(AppEasyLoading.showInfo(l10n.msgInviteRedeemedPending));
       } else {
-        unawaited(
-          AppEasyLoading.showSuccess('Joined mess group successfully.'),
-        );
+        unawaited(AppEasyLoading.showSuccess(l10n.msgJoinedGroupSuccess));
       }
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to redeem invitation code. Please try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.msgRedeemInviteFailed));
     } finally {
       isBusy.value = false;
     }
@@ -79,19 +74,16 @@ class MemberOnboardingScreenController extends GetxController {
 
   Future<void> refreshApprovalStatus() async {
     if (isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _authViewModel.refreshRoleContext();
       if (_authViewModel.canEnterProtectedApp) {
-        unawaited(AppEasyLoading.showSuccess('Membership approved!'));
+        unawaited(AppEasyLoading.showSuccess(l10n.msgMembershipApproved));
       } else if (_authViewModel.isPendingApproval) {
-        unawaited(
-          AppEasyLoading.showInfo('Still awaiting Manager approval.'),
-        );
+        unawaited(AppEasyLoading.showInfo(l10n.msgStillAwaitingApproval));
       } else {
-        unawaited(
-          AppEasyLoading.showError('Membership request was not approved.'),
-        );
+        unawaited(AppEasyLoading.showError(l10n.msgMembershipNotApproved));
       }
     } finally {
       isBusy.value = false;
@@ -100,10 +92,11 @@ class MemberOnboardingScreenController extends GetxController {
 
   Future<void> signOut() async {
     if (isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _authViewModel.signOut();
-      unawaited(AppEasyLoading.showSuccess('Signed out successfully.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.msgSignedOutSuccess));
     } finally {
       isBusy.value = false;
     }

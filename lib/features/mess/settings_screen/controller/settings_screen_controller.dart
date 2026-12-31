@@ -7,6 +7,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/local/hive/hive_backup_service.dart';
@@ -71,48 +73,66 @@ class SettingsScreenController extends GetxController {
 
   bool get canTransferManager => _authViewModel.canTransferManager;
 
+  Future<void> changeLanguage(String languageCode) async {
+    final localeController = LocaleController.instance;
+    if (localeController.languageCode == languageCode) return;
+    await localeController.setLanguageCode(languageCode);
+    final l10n = LocaleController.currentL10n;
+    unawaited(
+      AppEasyLoading.showSuccess(
+        languageCode == 'bn'
+            ? l10n.languageChangedBangla
+            : l10n.languageChangedEnglish,
+      ),
+    );
+  }
+
   Future<List<MembershipModel>> fetchTransferCandidates() async {
     if (!canTransferManager) return <MembershipModel>[];
+    final l10n = LocaleController.currentL10n;
     try {
       return await _authViewModel.fetchTransferCandidates();
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return <MembershipModel>[];
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return <MembershipModel>[];
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to load eligible members right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToLoadEligibleMembers));
       return <MembershipModel>[];
     }
   }
 
   Future<bool> transferManagerRole(MembershipModel target) async {
     if (!canTransferManager || isBusy.value) return false;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Transferring Manager role...'));
+    unawaited(AppEasyLoading.showLoading(l10n.transferringManagerRole));
     try {
       await _authViewModel.transferManagerRole(targetUserId: target.userId);
       unawaited(
         AppEasyLoading.showSuccess(
-          'Manager role transferred to ${target.displayName}.',
+          l10n.managerRoleTransferred(target.displayName),
         ),
       );
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Unable to transfer Manager role. Please try again.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToTransferManager));
       return false;
     } finally {
       isBusy.value = false;
@@ -156,17 +176,16 @@ class SettingsScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.manageGroups)) {
       return false;
     }
+    final l10n = LocaleController.currentL10n;
     final trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      unawaited(
-        AppEasyLoading.showError('Group name must be at least 2 characters.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.groupNameMinLengthError));
       return false;
     }
 
     if (isBusy.value) return false;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Creating mess group...'));
+    unawaited(AppEasyLoading.showLoading(l10n.creatingMessGroup));
     try {
       await _authViewModel.createGroup(
         name: trimmedName,
@@ -174,20 +193,20 @@ class SettingsScreenController extends GetxController {
             ? '৳'
             : currencySymbol.trim(),
       );
-      unawaited(AppEasyLoading.showSuccess('Mess group created successfully.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.messGroupCreated));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Unable to create mess group. Please try again.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToCreateGroup));
       return false;
     } finally {
       isBusy.value = false;
@@ -202,17 +221,16 @@ class SettingsScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.manageGroups)) {
       return false;
     }
+    final l10n = LocaleController.currentL10n;
     final trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      unawaited(
-        AppEasyLoading.showError('Group name must be at least 2 characters.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.groupNameMinLengthError));
       return false;
     }
 
     if (isBusy.value) return false;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Updating group...'));
+    unawaited(AppEasyLoading.showLoading(l10n.updatingGroup));
     try {
       await _authViewModel.updateActiveGroup(
         name: trimmedName,
@@ -221,18 +239,20 @@ class SettingsScreenController extends GetxController {
             ? '৳'
             : currencySymbol.trim(),
       );
-      unawaited(AppEasyLoading.showSuccess('Mess group updated.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.messGroupUpdated));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to update group. Please try again.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToUpdateGroup));
       return false;
     } finally {
       isBusy.value = false;
@@ -241,19 +261,22 @@ class SettingsScreenController extends GetxController {
 
   Future<void> switchGroup(String? groupId) async {
     if (groupId == null || groupId.isEmpty || isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Switching group...'));
+    unawaited(AppEasyLoading.showLoading(l10n.switchingGroup));
     try {
       await _authViewModel.switchActiveGroup(groupId);
-      unawaited(AppEasyLoading.showSuccess('Active group switched.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.activeGroupSwitched));
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Unable to switch group. Please try again.'),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToSwitchGroup));
     } finally {
       isBusy.value = false;
     }
@@ -263,20 +286,17 @@ class SettingsScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
       return null;
     }
+    final l10n = LocaleController.currentL10n;
     final group = activeGroup;
     final uid = _authViewModel.currentUser.value?.uid;
     if (group == null || uid == null) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Create or select a Mess Group before migrating.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.selectGroupBeforeMigrating));
       return null;
     }
     if (isBusy.value) return null;
 
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Backing up & migrating data...'));
+    unawaited(AppEasyLoading.showLoading(l10n.migratingData));
     try {
       final result = await _migrationService.migrateToGroup(
         groupId: group.id,
@@ -286,26 +306,24 @@ class SettingsScreenController extends GetxController {
       lastMigrationStatus.value = result.status;
       if (result.isSuccess) {
         final message = result.skippedBecauseAlreadyCompleted
-            ? 'Already migrated & verified in Firestore.'
-            : 'Migration completed and verified.';
+            ? l10n.alreadyMigrated
+            : l10n.migrationCompleted;
         unawaited(AppEasyLoading.showSuccess(message));
       } else {
         unawaited(
           AppEasyLoading.showError(
-            result.status.lastError ?? 'Migration verification failed.',
+            result.status.lastError ?? l10n.migrationVerificationFailed,
           ),
         );
       }
       return result;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return null;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Migration interrupted. Local Hive data is untouched; you can safely retry.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.migrationInterrupted));
       return null;
     } finally {
       isBusy.value = false;
@@ -314,22 +332,21 @@ class SettingsScreenController extends GetxController {
 
   Future<void> signOut() async {
     if (isBusy.value) return;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
-    unawaited(AppEasyLoading.showLoading('Signing out...'));
+    unawaited(AppEasyLoading.showLoading(l10n.msgSigningOut));
     try {
       await _authViewModel.signOut();
       if (Get.key.currentState?.canPop() ?? false) {
         Get.until((route) => route.isFirst);
       }
-      unawaited(AppEasyLoading.showSuccess('Signed out successfully.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.msgSignedOutSuccess));
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to sign out right now. Please try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.msgSignOutFailed));
     } finally {
       isBusy.value = false;
     }
@@ -341,8 +358,9 @@ class SettingsScreenController extends GetxController {
 
   Future<void> exportBackup() async {
     if (!_authViewModel.guardPermission(AppPermission.exportBackup)) return;
+    final l10n = LocaleController.currentL10n;
     await _runBusyAction(() async {
-      unawaited(AppEasyLoading.showLoading('Preparing backup...'));
+      unawaited(AppEasyLoading.showLoading(l10n.preparingBackup));
       final fileName =
           'meal_khata_backup_${DateTime.now().millisecondsSinceEpoch}.json';
       final bytes = Uint8List.fromList(
@@ -350,7 +368,7 @@ class SettingsScreenController extends GetxController {
       );
       unawaited(AppEasyLoading.dismiss(animation: false));
       final filePath = await FilePicker.saveFile(
-        dialogTitle: 'Save backup file',
+        dialogTitle: l10n.saveBackupFileTitle,
         fileName: fileName,
         allowedExtensions: const ['json'],
         type: FileType.custom,
@@ -361,20 +379,21 @@ class SettingsScreenController extends GetxController {
         return;
       }
 
-      unawaited(AppEasyLoading.showSuccess('Backup exported to $filePath'));
+      unawaited(AppEasyLoading.showSuccess(l10n.backupExportedTo(filePath)));
     });
   }
 
   Future<void> shareBackup() async {
     if (!_authViewModel.guardPermission(AppPermission.exportBackup)) return;
+    final l10n = LocaleController.currentL10n;
     await _runBusyAction(() async {
-      unawaited(AppEasyLoading.showLoading('Preparing backup...'));
+      unawaited(AppEasyLoading.showLoading(l10n.preparingBackup));
       final file = await _backupService.createTempBackupFile();
       unawaited(AppEasyLoading.dismiss(animation: false));
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          text: 'Meal Khata backup',
+          text: l10n.mealKhataBackupText,
         ),
       );
     });
@@ -384,6 +403,7 @@ class SettingsScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
       return;
     }
+    final l10n = LocaleController.currentL10n;
     await _runBusyAction(() async {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -396,22 +416,18 @@ class SettingsScreenController extends GetxController {
         return;
       }
 
-      unawaited(AppEasyLoading.showLoading('Restoring backup...'));
+      unawaited(AppEasyLoading.showLoading(l10n.restoringBackup));
       final file = File(path);
       final backup = _backupService.decodeBackup(await file.readAsString());
       if (!_backupService.isValidBackup(backup)) {
-        unawaited(
-          AppEasyLoading.showError(
-            'The selected file is not a valid Meal Khata backup.',
-          ),
-        );
+        unawaited(AppEasyLoading.showError(l10n.invalidBackupFile));
         return;
       }
 
       _backupService.restoreBackup(backup);
       _viewModel.reload();
       NotesController.reloadIfRegistered();
-      unawaited(AppEasyLoading.showSuccess('Backup restored successfully.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.backupRestoredSuccess));
     });
   }
 
@@ -419,9 +435,10 @@ class SettingsScreenController extends GetxController {
     if (!_authViewModel.guardPermission(AppPermission.restoreOrWipeData)) {
       return;
     }
+    final l10n = LocaleController.currentL10n;
     _viewModel.wipeAllData();
     NotesController.reloadIfRegistered();
-    unawaited(AppEasyLoading.showSuccess('All data has been wiped.'));
+    unawaited(AppEasyLoading.showSuccess(l10n.allDataWiped));
   }
 
   Future<void> _runBusyAction(Future<void> Function() action) async {
@@ -432,7 +449,7 @@ class SettingsScreenController extends GetxController {
     } catch (_) {
       unawaited(
         AppEasyLoading.showError(
-          'Action failed. Please try again with a valid file.',
+          LocaleController.currentL10n.actionFailedValidFile,
         ),
       );
     } finally {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../mess/home_screen/screen/home_screen.dart';
 import '../../login_screen/screen/login_screen.dart';
@@ -63,7 +64,7 @@ class _AuthLoadingScreen extends StatelessWidget {
               ),
               const SizedBox(height: KhataSpace.lg),
               Text(
-                'Meal Khata',
+                context.l10n.appTitle,
                 style: textTheme.headlineSmall?.copyWith(
                   color: khata.foreground,
                 ),

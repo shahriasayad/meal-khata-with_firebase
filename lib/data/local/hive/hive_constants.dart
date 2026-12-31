@@ -8,6 +8,7 @@ class HiveConstants {
   static const String notesKey = 'notes';
   static const String bazaarScheduleKey = 'bazaarSchedule';
   static const String shoppingListKey = 'shoppingList';
+  static const String languageCodeKey = 'languageCode';
 
   static const List<String> defaultCategories = <String>[
     'Groceries',

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/payment_screen_controller.dart';
@@ -15,10 +17,12 @@ class PaymentScreen extends StatelessWidget {
     final controller = PaymentScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       appBar: AppBar(
-        title: Obx(() => Text('Payments — ${controller.monthLabel}')),
+        title: Obx(() => Text(l10n.paymentsMonthTitle(controller.monthLabel))),
       ),
       body: KhataConstrainedBody(
         child: Obx(() {
@@ -65,11 +69,10 @@ class PaymentScreen extends StatelessWidget {
               ),
               Expanded(
                 child: memberList.isEmpty
-                    ? const KhataEmptyState(
+                    ? KhataEmptyState(
                         icon: Icons.payments_outlined,
-                        title: 'No members yet',
-                        message:
-                            'Add members from Menu before recording payments.',
+                        title: l10n.noMembersYet,
+                        message: l10n.noMembersPaymentsMessage,
                       )
                     : ListView(
                         padding: EdgeInsets.fromLTRB(
@@ -128,14 +131,19 @@ class PaymentScreen extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Collected',
+                              l10n.collected,
                               style: context.khataText.labelSmall?.copyWith(
                                 color: khata.mutedForeground,
                                 letterSpacing: 0,
                               ),
                             ),
                             Text(
-                              '$currency${totalPaid.toStringAsFixed(2)}',
+                              KhataFormatters.formatCurrency(
+                                totalPaid,
+                                currency,
+                                locale,
+                                fractionDigits: 2,
+                              ),
                               style: context.khataAmountStyle(
                                 fontSize: 17.5,
                                 fontWeight: FontWeight.w800,
@@ -147,7 +155,7 @@ class PaymentScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: KhataSpace.md),
                       KhataButton.primary(
-                        label: 'Add Payment',
+                        label: l10n.addPayment,
                         icon: Icons.add_rounded,
                         fullWidth: false,
                         onPressed: () => showKhataPaymentDialog(
@@ -185,6 +193,8 @@ class _CollectionHeaderPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final bool isDue = netDue > 0.01;
 
     return KhataCard(
@@ -198,8 +208,12 @@ class _CollectionHeaderPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: _CompactMetric(
-                  label: 'Expenses',
-                  value: '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
+                  label: l10n.expensesLabel,
+                  value: KhataFormatters.formatCurrency(
+                    totalExpenses,
+                    currencySymbol,
+                    locale,
+                  ),
                   color: khata.expense,
                 ),
               ),
@@ -211,8 +225,12 @@ class _CollectionHeaderPanel extends StatelessWidget {
               ),
               Expanded(
                 child: _CompactMetric(
-                  label: 'Paid',
-                  value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
+                  label: l10n.paidLabel,
+                  value: KhataFormatters.formatCurrency(
+                    totalPaid,
+                    currencySymbol,
+                    locale,
+                  ),
                   color: khata.advance,
                 ),
               ),
@@ -224,8 +242,12 @@ class _CollectionHeaderPanel extends StatelessWidget {
               ),
               Expanded(
                 child: _CompactMetric(
-                  label: isDue ? 'Net Due' : 'Surplus',
-                  value: '$currencySymbol${netDue.abs().toStringAsFixed(0)}',
+                  label: isDue ? l10n.netDueLabel : l10n.surplus,
+                  value: KhataFormatters.formatCurrency(
+                    netDue.abs(),
+                    currencySymbol,
+                    locale,
+                  ),
                   color: isDue ? khata.due : khata.advance,
                 ),
               ),

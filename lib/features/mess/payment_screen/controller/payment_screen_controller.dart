@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_ledger.dart';
@@ -93,27 +95,28 @@ class PaymentScreenController extends GetxController {
       return false;
     }
     if (isSaving.value) return false;
+    final l10n = LocaleController.currentL10n;
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreDeposits) {
-      unawaited(AppEasyLoading.showLoading('Saving payment...'));
+      unawaited(AppEasyLoading.showLoading(l10n.savingPayment));
     }
     try {
       await _viewModel.addPaymentAsync(payment);
-      unawaited(AppEasyLoading.showSuccess('Payment recorded.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.paymentRecorded));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Unable to save payment. Check your connection and try again.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToSavePayment));
       return false;
     } finally {
       isSaving.value = false;
@@ -125,27 +128,28 @@ class PaymentScreenController extends GetxController {
       return false;
     }
     if (isSaving.value) return false;
+    final l10n = LocaleController.currentL10n;
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreDeposits) {
-      unawaited(AppEasyLoading.showLoading('Updating payment...'));
+      unawaited(AppEasyLoading.showLoading(l10n.updatingPayment));
     }
     try {
       await _viewModel.updatePaymentAsync(updated);
-      unawaited(AppEasyLoading.showSuccess('Payment updated.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.paymentUpdated));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Unable to update payment. Check your connection and try again.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToUpdatePayment));
       return false;
     } finally {
       isSaving.value = false;
@@ -155,26 +159,27 @@ class PaymentScreenController extends GetxController {
   Future<void> deletePayment(String id) async {
     if (!_authViewModel.guardPermission(AppPermission.manageDeposits)) return;
     if (isSaving.value) return;
+    final l10n = LocaleController.currentL10n;
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreDeposits) {
-      unawaited(AppEasyLoading.showLoading('Deleting payment...'));
+      unawaited(AppEasyLoading.showLoading(l10n.deletingPayment));
     }
     try {
       await _viewModel.deletePaymentAsync(id);
       if (_viewModel.isUsingFirestoreDeposits) {
-        unawaited(AppEasyLoading.showSuccess('Payment deleted.'));
+        unawaited(AppEasyLoading.showSuccess(l10n.paymentDeleted));
       }
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to delete payment. Check your connection and try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToDeletePayment));
     } finally {
       isSaving.value = false;
     }

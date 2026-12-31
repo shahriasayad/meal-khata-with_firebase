@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
@@ -16,9 +18,11 @@ class CategoriesScreen extends StatelessWidget {
     final controller = CategoriesScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
+      appBar: AppBar(title: Text(l10n.categoriesTitle)),
       body: KhataConstrainedBody(
         child: Obx(() {
           final canManage = controller.canManageCategories;
@@ -36,7 +40,9 @@ class CategoriesScreen extends StatelessWidget {
                     KhataSpace.md,
                   ),
                   child: Text(
-                    '${categories.length} expense tags used for bazaar & kitchen bills.',
+                    l10n.categoriesCountSubtitle(
+                      KhataFormatters.formatInt(categories.length, locale),
+                    ),
                     style: context.khataText.bodySmall?.copyWith(
                       color: khata.mutedForeground,
                     ),
@@ -44,11 +50,10 @@ class CategoriesScreen extends StatelessWidget {
                 ),
               Expanded(
                 child: categories.isEmpty
-                    ? const KhataEmptyState(
+                    ? KhataEmptyState(
                         icon: Icons.label_outline,
-                        title: 'No categories yet',
-                        message:
-                            'Create categories like Bazaar, Gas, or Rice to organize mess expenses.',
+                        title: l10n.noCategoriesYetTitle,
+                        message: l10n.noCategoriesYetMessage,
                       )
                     : LayoutBuilder(
                         builder: (context, constraints) {
@@ -71,19 +76,24 @@ class CategoriesScreen extends StatelessWidget {
                                 ),
                             itemCount: categories.length,
                             itemBuilder: (_, int index) {
-                              final name = categories[index];
+                              final rawName = categories[index];
+                              final displayName = KhataL10nMapper.categoryLabel(
+                                rawName,
+                                l10n,
+                              );
                               return _CategoryTagTile(
-                                key: ValueKey('$index-$name'),
-                                name: name,
+                                key: ValueKey('$index-$rawName'),
+                                name: displayName,
                                 canManage: canManage,
                                 onDelete: () async {
                                   final confirmed =
                                       await showKhataConfirmDialog(
                                         context: context,
-                                        title: 'Delete category?',
-                                        message:
-                                            'Remove "$name" from expense categories?',
-                                        confirmLabel: 'Delete',
+                                        title: l10n.deleteCategoryTitle,
+                                        message: l10n.deleteCategoryMessage(
+                                          displayName,
+                                        ),
+                                        confirmLabel: l10n.delete,
                                         isDestructive: true,
                                       );
                                   if (confirmed) {
@@ -99,7 +109,7 @@ class CategoriesScreen extends StatelessWidget {
               if (canManage)
                 KhataDockedActionBar(
                   child: KhataButton.primary(
-                    label: 'Add Category',
+                    label: l10n.addCategory,
                     icon: Icons.add_rounded,
                     onPressed: () => _showAddDialog(context, controller),
                   ),
@@ -137,6 +147,7 @@ class _CategoryTagTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
 
     return KhataCard(
       padding: const EdgeInsets.fromLTRB(
@@ -176,7 +187,7 @@ class _CategoryTagTile extends StatelessWidget {
           if (canManage)
             KhataIconButton(
               icon: Icons.close_rounded,
-              tooltip: 'Delete $name',
+              tooltip: l10n.deleteNamedTooltip(name),
               iconSize: 18,
               color: khata.destructiveInk,
               onPressed: onDelete,
@@ -213,15 +224,16 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Add Category'),
+      title: Text(l10n.addCategory),
       content: TextField(
         controller: _textController,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Category Name',
-          hintText: 'e.g. Daily Bazaar',
+        decoration: InputDecoration(
+          labelText: l10n.categoryNameLabel,
+          hintText: l10n.categoryNameHint,
         ),
       ),
       actions: [
@@ -230,19 +242,21 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
             onPressed: widget.controller.isBusy.value
                 ? null
                 : () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
         ),
         Obx(
           () => KhataButton(
-            label: 'Add',
+            label: l10n.add,
             isLoading: widget.controller.isBusy.value,
             onPressed: widget.controller.isBusy.value
                 ? null
                 : () async {
                     final trimmed = _textController.text.trim();
                     if (trimmed.isEmpty) {
-                      AppEasyLoading.showError('Please enter a category name.');
+                      AppEasyLoading.showError(
+                        l10n.validationEnterCategoryName,
+                      );
                       return;
                     }
                     final added = await widget.controller.addCategoryAsync(

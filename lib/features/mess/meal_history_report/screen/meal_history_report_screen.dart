@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../controller/meal_history_report_controller.dart';
@@ -15,20 +16,21 @@ class MealHistoryReportScreen extends StatelessWidget {
     final controller = MealHistoryReportController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Meal History'),
+        title: Text(l10n.mealHistoryTitle),
         actions: [
           KhataIconButton(
             icon: Icons.picture_as_pdf_outlined,
-            tooltip: 'Export PDF',
+            tooltip: l10n.exportPdfTooltip,
             color: khata.primaryInk,
             onPressed: controller.exportPdf,
           ),
           KhataIconButton(
             icon: Icons.share_outlined,
-            tooltip: 'Share PDF',
+            tooltip: l10n.sharePdfTooltip,
             color: khata.foreground,
             onPressed: controller.sharePdf,
           ),
@@ -69,11 +71,10 @@ class MealHistoryReportScreen extends StatelessWidget {
               ),
               Expanded(
                 child: (report == null || report.rows.isEmpty)
-                    ? const KhataEmptyState(
+                    ? KhataEmptyState(
                         icon: Icons.table_view_outlined,
-                        title: 'No meal records',
-                        message:
-                            'No meal records were found for this month.',
+                        title: l10n.noMealRecordsTitle,
+                        message: l10n.noMealRecordsMessage,
                       )
                     : MealHistorySpreadsheet(
                         reportData: report,

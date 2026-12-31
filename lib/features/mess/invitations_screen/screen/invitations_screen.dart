@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/invitation_model.dart';
@@ -15,14 +17,16 @@ class InvitationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = InvitationsScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Invitations & Approvals'),
+        title: Text(l10n.invitationsAndApprovalsTitle),
         actions: [
           KhataIconButton(
             icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
+            tooltip: l10n.refresh,
             color: context.khata.foreground,
             onPressed: controller.loadData,
           ),
@@ -31,10 +35,10 @@ class InvitationsScreen extends StatelessWidget {
       body: KhataConstrainedBody(
         child: Obx(() {
           if (!controller.canManageInvitations) {
-            return const KhataEmptyState(
+            return KhataEmptyState(
               icon: Icons.lock_outline,
-              title: 'Manager access required',
-              message: 'Only Managers can manage invitations and approvals.',
+              title: l10n.managerAccessRequiredTitle,
+              message: l10n.managerAccessRequiredMessage,
             );
           }
 
@@ -64,8 +68,10 @@ class InvitationsScreen extends StatelessWidget {
                     ),
                     children: [
                       KhataSectionHeader(
-                        title: 'Pending Approvals',
-                        subtitle: '${pending.length} waiting',
+                        title: l10n.pendingApprovalsTitle,
+                        subtitle: l10n.waitingCountSubtitle(
+                          KhataFormatters.formatInt(pending.length, locale),
+                        ),
                       ),
                       const SizedBox(height: KhataSpace.md),
                       if (pending.isEmpty)
@@ -74,7 +80,7 @@ class InvitationsScreen extends StatelessWidget {
                           elevated: false,
                           padding: const EdgeInsets.all(KhataSpace.lg),
                           child: Text(
-                            'No pending membership requests.',
+                            l10n.noPendingRequests,
                             style: context.khataText.bodySmall?.copyWith(
                               color: context.khata.mutedForeground,
                             ),
@@ -96,16 +102,17 @@ class InvitationsScreen extends StatelessWidget {
                         ],
                       const SizedBox(height: KhataSpace.xl),
                       KhataSectionHeader(
-                        title: 'Invitation Codes',
-                        subtitle: '${invites.length} total',
+                        title: l10n.invitationCodesTitle,
+                        subtitle: l10n.totalCountSubtitle(
+                          KhataFormatters.formatInt(invites.length, locale),
+                        ),
                       ),
                       const SizedBox(height: KhataSpace.md),
                       if (invites.isEmpty)
-                        const KhataEmptyState(
+                        KhataEmptyState(
                           icon: Icons.vpn_key_outlined,
-                          title: 'No invitations yet',
-                          message:
-                              'Generate a 4-digit code below to invite new members to your group.',
+                          title: l10n.noInvitationsYetTitle,
+                          message: l10n.noInvitationsYetMessage,
                         )
                       else ...[
                         for (int i = 0; i < invites.length; i++) ...[
@@ -122,7 +129,7 @@ class InvitationsScreen extends StatelessWidget {
                         if (controller.hasMoreInvitations.value) ...[
                           const SizedBox(height: KhataSpace.md),
                           KhataButton.secondary(
-                            label: 'Load Older Invitations',
+                            label: l10n.loadOlderInvitations,
                             icon: Icons.expand_more_rounded,
                             fullWidth: true,
                             isLoading: controller.isLoadingMore.value,
@@ -138,7 +145,7 @@ class InvitationsScreen extends StatelessWidget {
               ),
               KhataDockedActionBar(
                 child: KhataButton.primary(
-                  label: 'New Invite',
+                  label: l10n.newInvite,
                   icon: Icons.vpn_key_outlined,
                   isLoading: busy,
                   onPressed: busy
@@ -176,14 +183,15 @@ class InvitationsScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         final khata = dialogContext.khata;
+        final l10n = dialogContext.l10n;
         return AlertDialog(
-          title: const Text('Invitation Code Ready'),
+          title: Text(l10n.invitationCodeReadyTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Share this 4-digit code with members to join your mess group. It stays active until you revoke it.',
+                l10n.invitationCodeReadyMessage,
                 style: dialogContext.khataText.bodySmall,
               ),
               const SizedBox(height: KhataSpace.lg),
@@ -209,7 +217,7 @@ class InvitationsScreen extends StatelessWidget {
               ),
               const SizedBox(height: KhataSpace.sm),
               Text(
-                'Active until you revoke or change it.',
+                l10n.invitationActiveUntilRevoked,
                 textAlign: TextAlign.center,
                 style: dialogContext.khataText.labelSmall,
               ),
@@ -218,10 +226,10 @@ class InvitationsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Close'),
+              child: Text(l10n.close),
             ),
             KhataButton(
-              label: 'Copy Code',
+              label: l10n.copyCode,
               icon: Icons.copy_outlined,
               onPressed: () => controller.copyCode(result.plainTextCode),
             ),
@@ -250,6 +258,7 @@ class _PendingApprovalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
 
     return KhataCard(
       padding: const EdgeInsets.all(KhataSpace.md),
@@ -280,7 +289,7 @@ class _PendingApprovalCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const KhataBadge(label: 'Pending', tone: KhataBadgeTone.due),
+              KhataBadge(label: l10n.statusPending, tone: KhataBadgeTone.due),
             ],
           ),
           const SizedBox(height: KhataSpace.md),
@@ -288,7 +297,7 @@ class _PendingApprovalCard extends StatelessWidget {
             children: [
               Expanded(
                 child: KhataButton.secondary(
-                  label: 'Reject',
+                  label: l10n.reject,
                   icon: Icons.close_rounded,
                   onPressed: busy ? null : onReject,
                 ),
@@ -296,7 +305,7 @@ class _PendingApprovalCard extends StatelessWidget {
               const SizedBox(width: KhataSpace.md),
               Expanded(
                 child: KhataButton.primary(
-                  label: 'Approve',
+                  label: l10n.approve,
                   icon: Icons.check_rounded,
                   fullWidth: false,
                   onPressed: busy ? null : onApprove,
@@ -326,6 +335,7 @@ class _InvitationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
     final status = invitation.effectiveStatus();
     final isActive = status.isActive;
 
@@ -357,19 +367,21 @@ class _InvitationCard extends StatelessWidget {
                   ),
                 ),
               ),
-              KhataBadge(label: status.label, tone: tone),
+              KhataBadge(label: status.localizedLabel(l10n), tone: tone),
             ],
           ),
           const SizedBox(height: KhataSpace.xs),
           Text(
-            invitation.requiresApproval ? 'Approval Required' : 'Direct Join',
+            invitation.requiresApproval
+                ? l10n.approvalRequired
+                : l10n.directJoin,
             style: textTheme.bodySmall?.copyWith(color: khata.mutedForeground),
           ),
           if (invitation.inviteeEmail != null &&
               invitation.inviteeEmail!.isNotEmpty) ...[
             const SizedBox(height: KhataSpace.xs),
             Text(
-              'Restricted to: ${invitation.inviteeEmail}',
+              l10n.restrictedToEmail(invitation.inviteeEmail!),
               style: textTheme.bodySmall?.copyWith(
                 color: khata.mutedForeground,
               ),
@@ -378,7 +390,11 @@ class _InvitationCard extends StatelessWidget {
           if (invitation.redeemedByUid != null) ...[
             const SizedBox(height: KhataSpace.xs),
             Text(
-              'Redeemed by: ${invitation.redeemedByName?.isNotEmpty == true ? invitation.redeemedByName : invitation.redeemedByUid}',
+              l10n.redeemedByUser(
+                invitation.redeemedByName?.isNotEmpty == true
+                    ? invitation.redeemedByName!
+                    : invitation.redeemedByUid!,
+              ),
               style: textTheme.bodySmall?.copyWith(
                 color: khata.mutedForeground,
               ),
@@ -394,7 +410,7 @@ class _InvitationCard extends StatelessWidget {
                   foregroundColor: khata.destructiveInk,
                 ),
                 icon: const Icon(Icons.block_outlined, size: 18),
-                label: const Text('Revoke'),
+                label: Text(l10n.revoke),
               ),
             ),
           ],
@@ -430,8 +446,9 @@ class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Generate Invitation Code'),
+      title: Text(l10n.generateInviteDialogTitle),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -441,9 +458,9 @@ class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Restrict to Email (optional)',
-                hintText: 'member@example.com',
+              decoration: InputDecoration(
+                labelText: l10n.restrictToEmailOptional,
+                hintText: l10n.inviteeEmailHint,
               ),
             ),
             const SizedBox(height: KhataSpace.sm),
@@ -451,11 +468,11 @@ class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
               () => SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Require Manager Approval',
+                  l10n.requireManagerApproval,
                   style: context.khataText.titleSmall,
                 ),
                 subtitle: Text(
-                  'New member stays pending until approved.',
+                  l10n.requireManagerApprovalSubtitle,
                   style: context.khataText.bodySmall,
                 ),
                 value: widget.controller.requireApproval.value,
@@ -474,12 +491,12 @@ class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
                     FocusScope.of(context).unfocus();
                     Navigator.pop(context);
                   },
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
         ),
         Obx(
           () => KhataButton(
-            label: 'Generate',
+            label: l10n.generate,
             isLoading: widget.controller.isActionBusy.value,
             onPressed: widget.controller.isActionBusy.value
                 ? null

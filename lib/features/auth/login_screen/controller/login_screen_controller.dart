@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../forgot_password_screen/controller/forgot_password_screen_controller.dart';
@@ -46,6 +48,7 @@ class LoginScreenController extends GetxController {
 
   Future<void> submitLogin() async {
     if (isLoading.value) return;
+    final l10n = LocaleController.currentL10n;
 
     final isValid = formKey.currentState?.validate() ?? false;
     final emailError = validateEmail(emailController.text);
@@ -57,7 +60,7 @@ class LoginScreenController extends GetxController {
     if (passwordError != null || !isValid) {
       unawaited(
         AppEasyLoading.showError(
-          passwordError ?? 'Please check your sign-in details.',
+          passwordError ?? l10n.validationCheckSignInDetails,
         ),
       );
       return;
@@ -70,13 +73,13 @@ class LoginScreenController extends GetxController {
         password: passwordController.text,
       );
       passwordController.clear();
-      unawaited(AppEasyLoading.showSuccess('Signed in successfully.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.msgSignedInSuccess));
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError('Authentication failed. Please try again.'),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.errAuthUnknown));
     } finally {
       isLoading.value = false;
     }

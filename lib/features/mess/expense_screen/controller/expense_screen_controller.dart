@@ -5,6 +5,9 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
@@ -105,7 +108,7 @@ class ExpenseScreenController extends GetxController {
 
   String getMemberName(String id) {
     final match = _viewModel.members.firstWhereOrNull((m) => m.id == id);
-    return match?.name ?? 'Former Member';
+    return match?.name ?? LocaleController.currentL10n.formerMember;
   }
 
   Future<bool> saveExpense(Expense expense, {required bool isUpdate}) async {
@@ -113,43 +116,49 @@ class ExpenseScreenController extends GetxController {
       return false;
     }
     if (isSaving.value) return false;
+    final l10n = LocaleController.currentL10n;
+    final locale = LocaleController.currentLocale;
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreExpenses) {
       unawaited(
         AppEasyLoading.showLoading(
-          isUpdate ? 'Updating expense...' : 'Saving expense...',
+          isUpdate ? l10n.updatingExpense : l10n.savingExpense,
         ),
       );
     }
     try {
       if (isUpdate) {
         await _viewModel.updateExpenseAsync(expense);
-        unawaited(AppEasyLoading.showSuccess('Expense updated.'));
+        unawaited(AppEasyLoading.showSuccess(l10n.expenseUpdated));
       } else {
         await _viewModel.addExpenseAsync(expense);
         final savedMonth = expense.monthKey;
         if (savedMonth != _viewModel.selectedMonth.value) {
           unawaited(
-            AppEasyLoading.showSuccess('Expense added to $savedMonth.'),
+            AppEasyLoading.showSuccess(
+              l10n.expenseAddedToMonth(
+                KhataFormatters.formatMonthKey(savedMonth, locale, l10n),
+              ),
+            ),
           );
         } else {
-          unawaited(AppEasyLoading.showSuccess('Expense added.'));
+          unawaited(AppEasyLoading.showSuccess(l10n.expenseAdded));
         }
       }
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError(
-          'Unable to save expense. Check your connection and try again.',
-        ),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToSaveExpense));
       return false;
     } finally {
       isSaving.value = false;
@@ -159,26 +168,27 @@ class ExpenseScreenController extends GetxController {
   Future<void> deleteExpense(String id) async {
     if (!_authViewModel.guardPermission(AppPermission.manageExpenses)) return;
     if (isSaving.value) return;
+    final l10n = LocaleController.currentL10n;
 
     isSaving.value = true;
     if (_viewModel.isUsingFirestoreExpenses) {
-      unawaited(AppEasyLoading.showLoading('Deleting expense...'));
+      unawaited(AppEasyLoading.showLoading(l10n.deletingExpense));
     }
     try {
       await _viewModel.deleteExpenseAsync(id);
       if (_viewModel.isUsingFirestoreExpenses) {
-        unawaited(AppEasyLoading.showSuccess('Expense deleted.'));
+        unawaited(AppEasyLoading.showSuccess(l10n.expenseDeleted));
       }
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
-    } catch (_) {
       unawaited(
-        AppEasyLoading.showError(
-          'Unable to delete expense. Check your connection and try again.',
-        ),
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
       );
+    } on AppAuthException catch (error) {
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
+    } catch (_) {
+      unawaited(AppEasyLoading.showError(l10n.unableToDeleteExpense));
     } finally {
       isSaving.value = false;
     }
@@ -274,6 +284,8 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final existing = widget.existing;
     final members = widget.controller.members;
     final symbol = widget.controller.currencySymbol;
@@ -297,8 +309,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KhataSheetHeader(
-                  title: existing == null ? 'Log Expense' : 'Edit Expense',
-                  subtitle: 'Record bazaar or kitchen spending.',
+                  title: existing == null
+                      ? l10n.logExpenseTitle
+                      : l10n.editExpenseTitle,
+                  subtitle: l10n.expenseSheetSubtitle,
                 ),
                 const SizedBox(height: KhataSpace.lg),
 
@@ -315,7 +329,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                     color: khata.expense,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Amount ($symbol)',
+                    labelText: l10n.amountWithCurrency(symbol),
                     prefixText: '$symbol ',
                     prefixStyle: context.khataAmountStyle(
                       fontSize: 24,
@@ -329,7 +343,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                         !parsed.isFinite ||
                         parsed <= 0 ||
                         parsed > ExpenseRepository.maxAllowedAmount) {
-                      return 'Enter a valid amount';
+                      return l10n.validationValidAmount;
                     }
                     return null;
                   },
@@ -338,10 +352,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
 
                 // Quick Date Row
                 Text(
-                  'DATE',
+                  l10n.dateLabelUpper,
                   style: textTheme.labelSmall?.copyWith(
                     color: khata.mutedForeground,
-                    letterSpacing: 0.8,
+                    letterSpacing: context.isBangla ? 0 : 0.8,
                   ),
                 ),
                 const SizedBox(height: KhataSpace.sm),
@@ -350,21 +364,24 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                   runSpacing: KhataSpace.sm,
                   children: [
                     KhataFilterPill(
-                      label: 'Today',
+                      label: l10n.today,
                       selected: _isSameDay(_selectedDate, today),
                       activeColor: khata.expense,
                       activeBg: khata.expenseBg,
                       onTap: () => setState(() => _selectedDate = today),
                     ),
                     KhataFilterPill(
-                      label: 'Yesterday',
+                      label: l10n.yesterday,
                       selected: _isSameDay(_selectedDate, yesterday),
                       activeColor: khata.expense,
                       activeBg: khata.expenseBg,
                       onTap: () => setState(() => _selectedDate = yesterday),
                     ),
                     KhataFilterPill(
-                      label: DateFormat('dd MMM yyyy').format(_selectedDate),
+                      label: KhataFormatters.formatDateShort(
+                        _selectedDate,
+                        locale,
+                      ),
                       selected:
                           !_isSameDay(_selectedDate, today) &&
                           !_isSameDay(_selectedDate, yesterday),
@@ -389,10 +406,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
 
                 // 1-Tap Category Chips
                 Text(
-                  'CATEGORY',
+                  l10n.categoryLabelUpper,
                   style: textTheme.labelSmall?.copyWith(
                     color: khata.mutedForeground,
-                    letterSpacing: 0.8,
+                    letterSpacing: context.isBangla ? 0 : 0.8,
                   ),
                 ),
                 const SizedBox(height: KhataSpace.sm),
@@ -409,7 +426,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                     children: [
                       for (final item in cats)
                         KhataFilterPill(
-                          label: item,
+                          label: KhataL10nMapper.categoryLabel(item, l10n),
                           selected: _category == item,
                           activeColor: khata.expense,
                           activeBg: khata.expenseBg,
@@ -422,10 +439,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                 if (members.isNotEmpty) ...[
                   const SizedBox(height: KhataSpace.lg),
                   Text(
-                    'SHOPPER / MEMBER',
+                    l10n.shopperMemberLabelUpper,
                     style: textTheme.labelSmall?.copyWith(
                       color: khata.mutedForeground,
-                      letterSpacing: 0.8,
+                      letterSpacing: context.isBangla ? 0 : 0.8,
                     ),
                   ),
                   const SizedBox(height: KhataSpace.sm),
@@ -459,7 +476,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                           .toList(),
                       onChanged: (value) =>
                           setState(() => _memberId = value ?? ''),
-                      decoration: const InputDecoration(labelText: 'Member'),
+                      decoration: InputDecoration(labelText: l10n.memberLabel),
                     ),
                 ],
 
@@ -468,9 +485,9 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                 TextFormField(
                   controller: _noteController,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                    hintText: 'e.g. Fish, rice & vegetables',
+                  decoration: InputDecoration(
+                    labelText: l10n.noteOptionalLabel,
+                    hintText: l10n.expenseNoteHint,
                   ),
                 ),
 
@@ -482,7 +499,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                     children: [
                       Expanded(
                         child: KhataButton.secondary(
-                          label: 'Cancel',
+                          label: l10n.cancel,
                           onPressed: saving
                               ? null
                               : () => Navigator.pop(context),
@@ -493,8 +510,8 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                         flex: 2,
                         child: KhataButton.primary(
                           label: existing == null
-                              ? 'Save Expense'
-                              : 'Update Expense',
+                              ? l10n.saveExpense
+                              : l10n.updateExpense,
                           icon: Icons.check_rounded,
                           fullWidth: false,
                           isLoading: saving,
@@ -510,19 +527,19 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                                   );
                                   if (_category.isEmpty) {
                                     AppEasyLoading.showError(
-                                      'Select a category.',
+                                      l10n.validationSelectCategory,
                                     );
                                     return;
                                   }
                                   if (members.isEmpty) {
                                     AppEasyLoading.showError(
-                                      'Please add members in Menu first.',
+                                      l10n.validationAddMembersInMenuFirst,
                                     );
                                     return;
                                   }
                                   if (_memberId.isEmpty) {
                                     AppEasyLoading.showError(
-                                      'Select a member.',
+                                      l10n.validationSelectMember,
                                     );
                                     return;
                                   }

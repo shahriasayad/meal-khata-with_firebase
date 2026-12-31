@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
@@ -21,6 +23,8 @@ class DashboardScreen extends StatelessWidget {
     final controller = DashboardScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: khata.isDark
@@ -115,18 +119,26 @@ class DashboardScreen extends StatelessWidget {
 
                           // Member Breakdown Hairline Ledger
                           KhataSectionHeader(
-                            eyebrow: 'Monthly Settlement',
-                            title: 'Member Breakdown',
-                            subtitle: '${allMembers.length} members',
+                            eyebrow: l10n.monthlySettlementEyebrow,
+                            title: l10n.memberBreakdownTitle,
+                            subtitle: allMembers.length == 1
+                                ? l10n.memberCountSingle(
+                                    KhataFormatters.formatInt(1, locale),
+                                  )
+                                : l10n.membersCountFormatted(
+                                    KhataFormatters.formatInt(
+                                      allMembers.length,
+                                      locale,
+                                    ),
+                                  ),
                           ),
 
                           if (allMembers.isEmpty) ...[
                             const SizedBox(height: KhataSpace.md),
-                            const KhataEmptyState(
+                            KhataEmptyState(
                               icon: Icons.people_outline,
-                              title: 'No members yet',
-                              message:
-                                  'Add members from Menu to start tracking meals and balances.',
+                              title: l10n.noMembersYet,
+                              message: l10n.noMembersDashboardMessage,
                             ),
                           ] else ...[
                             const SizedBox(height: KhataSpace.md),
@@ -135,8 +147,11 @@ class DashboardScreen extends StatelessWidget {
                               child: Row(
                                 children: [
                                   KhataFilterPill(
-                                    label: 'All',
-                                    count: '${allMembers.length}',
+                                    label: l10n.all,
+                                    count: KhataFormatters.formatInt(
+                                      allMembers.length,
+                                      locale,
+                                    ),
                                     selected:
                                         activeFilter ==
                                         DashboardMemberFilter.all,
@@ -146,8 +161,11 @@ class DashboardScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: KhataSpace.sm),
                                   KhataFilterPill(
-                                    label: 'Due',
-                                    count: '$dueCount',
+                                    label: l10n.due,
+                                    count: KhataFormatters.formatInt(
+                                      dueCount,
+                                      locale,
+                                    ),
                                     selected:
                                         activeFilter ==
                                         DashboardMemberFilter.due,
@@ -159,8 +177,11 @@ class DashboardScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: KhataSpace.sm),
                                   KhataFilterPill(
-                                    label: 'Advance',
-                                    count: '$advanceCount',
+                                    label: l10n.advance,
+                                    count: KhataFormatters.formatInt(
+                                      advanceCount,
+                                      locale,
+                                    ),
                                     selected:
                                         activeFilter ==
                                         DashboardMemberFilter.advance,
@@ -172,8 +193,11 @@ class DashboardScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: KhataSpace.sm),
                                   KhataFilterPill(
-                                    label: 'Settled',
-                                    count: '$settledCount',
+                                    label: l10n.settled,
+                                    count: KhataFormatters.formatInt(
+                                      settledCount,
+                                      locale,
+                                    ),
                                     selected:
                                         activeFilter ==
                                         DashboardMemberFilter.settled,
@@ -191,7 +215,7 @@ class DashboardScreen extends StatelessWidget {
                                 elevated: false,
                                 padding: const EdgeInsets.all(KhataSpace.lg),
                                 child: Text(
-                                  'No members match this settlement filter.',
+                                  l10n.noMembersMatchFilter,
                                   textAlign: TextAlign.center,
                                   style: context.khataText.bodySmall,
                                 ),
@@ -266,6 +290,8 @@ class _EditorialDashboardMasthead extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     final double coverageBase = totalExpenses > 0
@@ -318,13 +344,13 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Meal Khata',
+                            l10n.appTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.titleMedium?.copyWith(
                               color: khata.mastheadForeground,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
+                              letterSpacing: context.isBangla ? 0 : -0.3,
                             ),
                           ),
                           if (groupName != null && groupName!.isNotEmpty)
@@ -343,7 +369,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     ),
                     KhataIconButton(
                       icon: Icons.summarize_outlined,
-                      tooltip: 'Monthly Summary',
+                      tooltip: l10n.monthlySummaryTooltip,
                       color: khata.mastheadForeground,
                       onPressed: onOpenSummary,
                     ),
@@ -377,10 +403,10 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'CURRENT MEAL RATE',
+                            l10n.currentMealRate,
                             style: textTheme.labelSmall?.copyWith(
                               color: khata.mastheadMuted,
-                              letterSpacing: 1.0,
+                              letterSpacing: context.isBangla ? 0 : 1.0,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -393,7 +419,12 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    '$currencySymbol${mealRate.toStringAsFixed(2)}',
+                                    KhataFormatters.formatCurrency(
+                                      mealRate,
+                                      currencySymbol,
+                                      locale,
+                                      fractionDigits: 2,
+                                    ),
                                     style: context.khataAmountStyle(
                                       fontSize: 38,
                                       fontWeight: FontWeight.w800,
@@ -406,7 +437,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                '/ meal',
+                                l10n.perMeal,
                                 style: textTheme.bodySmall?.copyWith(
                                   color: khata.mastheadMuted,
                                 ),
@@ -439,10 +470,10 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                       ),
                       child: Text(
                         isShortfall
-                            ? 'Shortfall'
+                            ? l10n.shortfall
                             : isSurplus
-                            ? 'Surplus'
-                            : 'Balanced',
+                            ? l10n.surplus
+                            : l10n.balanced,
                         style: textTheme.labelMedium?.copyWith(
                           color: isShortfall
                               ? khata.due
@@ -465,20 +496,38 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Collected $currencySymbol${totalPaid.toStringAsFixed(0)}',
-                          style: context.khataAmountStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: khata.advance,
+                        Flexible(
+                          child: Text(
+                            l10n.collectedAmount(
+                              currencySymbol,
+                              KhataFormatters.formatFixed(totalPaid, locale),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.khataAmountStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: khata.advance,
+                            ),
                           ),
                         ),
-                        Text(
-                          'Spent $currencySymbol${totalExpenses.toStringAsFixed(0)}',
-                          style: context.khataAmountStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: khata.mastheadMuted,
+                        const SizedBox(width: KhataSpace.sm),
+                        Flexible(
+                          child: Text(
+                            l10n.spentAmount(
+                              currencySymbol,
+                              KhataFormatters.formatFixed(
+                                totalExpenses,
+                                locale,
+                              ),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.khataAmountStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: khata.mastheadMuted,
+                            ),
                           ),
                         ),
                       ],
@@ -502,8 +551,12 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _MastheadMetricCell(
-                        label: 'Total Meals',
-                        value: totalMeals.toStringAsFixed(1),
+                        label: l10n.totalMeals,
+                        value: KhataFormatters.formatFixed(
+                          totalMeals,
+                          locale,
+                          fractionDigits: 1,
+                        ),
                         valueColor: khata.meal,
                       ),
                     ),
@@ -517,8 +570,12 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     ),
                     Expanded(
                       child: _MastheadMetricCell(
-                        label: 'Total Paid',
-                        value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
+                        label: l10n.totalPaid,
+                        value: KhataFormatters.formatCurrency(
+                          totalPaid,
+                          currencySymbol,
+                          locale,
+                        ),
                         valueColor: khata.mastheadForeground,
                       ),
                     ),
@@ -532,9 +589,9 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     ),
                     Expanded(
                       child: _MastheadMetricCell(
-                        label: 'Mess Fund',
+                        label: l10n.messFund,
                         value:
-                            '${remainingBalance < 0 ? '-' : ''}$currencySymbol${remainingBalance.abs().toStringAsFixed(0)}',
+                            '${remainingBalance < 0 ? '-' : ''}${KhataFormatters.formatCurrency(remainingBalance.abs(), currencySymbol, locale)}',
                         valueColor: isShortfall ? khata.due : khata.advance,
                       ),
                     ),
@@ -620,6 +677,8 @@ class _DashboardBentoMosaic extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final topThree = topCategories.take(3).toList();
     final bool isLargeText = MediaQuery.textScalerOf(context).scale(14) >= 18;
 
@@ -650,7 +709,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
               const SizedBox(width: KhataSpace.sm),
               Expanded(
                 child: Text(
-                  'Spending',
+                  l10n.spending,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.labelMedium?.copyWith(
@@ -673,7 +732,11 @@ class _DashboardBentoMosaic extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
+              KhataFormatters.formatCurrency(
+                totalExpenses,
+                currencySymbol,
+                locale,
+              ),
               style: context.khataAmountStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
@@ -684,7 +747,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
           const SizedBox(height: KhataSpace.md),
           if (topThree.isEmpty)
             Text(
-              'No bills logged this month yet.',
+              l10n.noBillsLoggedThisMonth,
               style: textTheme.bodySmall?.copyWith(
                 color: khata.mutedForeground,
               ),
@@ -693,7 +756,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
             for (int i = 0; i < topThree.length; i++) ...[
               _MiniCategoryBar(
                 currencySymbol: currencySymbol,
-                name: topThree[i].key,
+                name: KhataL10nMapper.categoryLabel(topThree[i].key, l10n),
                 amount: topThree[i].value,
                 fraction: totalExpenses > 0
                     ? topThree[i].value / totalExpenses
@@ -727,7 +790,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Today',
+                  l10n.today,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.labelMedium?.copyWith(
@@ -747,7 +810,13 @@ class _DashboardBentoMosaic extends StatelessWidget {
           ),
           const SizedBox(height: KhataSpace.sm),
           Text(
-            '${todayMeals.toStringAsFixed(1)} meals',
+            l10n.mealsCountLabel(
+              KhataFormatters.formatFixed(
+                todayMeals,
+                locale,
+                fractionDigits: 1,
+              ),
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.khataAmountStyle(
@@ -758,7 +827,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Log daily sheet',
+            l10n.logDailySheet,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.labelSmall?.copyWith(
@@ -792,7 +861,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Deposits',
+                  l10n.deposits,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.labelMedium?.copyWith(
@@ -812,7 +881,11 @@ class _DashboardBentoMosaic extends StatelessWidget {
           ),
           const SizedBox(height: KhataSpace.sm),
           Text(
-            dueCount > 0 ? '$dueCount due' : 'All clear',
+            dueCount > 0
+                ? l10n.dueCountLabel(
+                    KhataFormatters.formatInt(dueCount, locale),
+                  )
+                : l10n.allClear,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: context.khataAmountStyle(
@@ -823,7 +896,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Collect & track',
+            l10n.collectAndTrack,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.labelSmall?.copyWith(
@@ -909,7 +982,11 @@ class _MiniCategoryBar extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              '$currencySymbol${amount.toStringAsFixed(0)}',
+              KhataFormatters.formatCurrency(
+                amount,
+                currencySymbol,
+                context.khataLocale,
+              ),
               style: context.khataAmountStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -956,13 +1033,19 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final double share = totalMeals > 0 ? (meals / totalMeals) : 0.0;
     return KhataMemberRow(
       framed: false,
       currencySymbol: currencySymbol,
       name: member.name,
-      subtitle:
-          '${meals.toStringAsFixed(1)} meals · Cost $currencySymbol${grossCost.toStringAsFixed(2)} · Paid $currencySymbol${paid.toStringAsFixed(2)}',
+      subtitle: l10n.memberBreakdownSubtitle(
+        KhataFormatters.formatFixed(meals, locale, fractionDigits: 1),
+        currencySymbol,
+        KhataFormatters.formatFixed(grossCost, locale, fractionDigits: 2),
+        KhataFormatters.formatFixed(paid, locale, fractionDigits: 2),
+      ),
       balance: balance,
       mealShare: share,
       onTap: () => _showMemberSettlementSheet(context),
@@ -972,6 +1055,8 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
   void _showMemberSettlementSheet(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final double paidCoverage = grossCost > 0
         ? (paid / grossCost).clamp(0.0, 1.0)
         : (paid > 0 ? 1.0 : 0.0);
@@ -1017,13 +1102,13 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Payment Coverage',
+                        l10n.paymentCoverage,
                         style: textTheme.labelMedium?.copyWith(
                           color: khata.mutedForeground,
                         ),
                       ),
                       Text(
-                        '${(paidCoverage * 100).toStringAsFixed(0)}%',
+                        '${KhataFormatters.formatFixed(paidCoverage * 100, locale)}%',
                         style: context.khataAmountStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -1046,17 +1131,31 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                 backgroundColor: khata.muted,
                 children: [
                   _SheetStatLine(
-                    label: 'Total Meals',
-                    value: meals.toStringAsFixed(1),
+                    label: l10n.totalMeals,
+                    value: KhataFormatters.formatFixed(
+                      meals,
+                      locale,
+                      fractionDigits: 1,
+                    ),
                     valueColor: khata.meal,
                   ),
                   _SheetStatLine(
-                    label: 'Meal Cost',
-                    value: '$currencySymbol${grossCost.toStringAsFixed(2)}',
+                    label: l10n.mealCost,
+                    value: KhataFormatters.formatCurrency(
+                      grossCost,
+                      currencySymbol,
+                      locale,
+                      fractionDigits: 2,
+                    ),
                   ),
                   _SheetStatLine(
-                    label: 'Total Paid',
-                    value: '$currencySymbol${paid.toStringAsFixed(2)}',
+                    label: l10n.totalPaid,
+                    value: KhataFormatters.formatCurrency(
+                      paid,
+                      currencySymbol,
+                      locale,
+                      fractionDigits: 2,
+                    ),
                     valueColor: khata.advance,
                   ),
                 ],
@@ -1066,7 +1165,7 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                 children: [
                   Expanded(
                     child: KhataButton.secondary(
-                      label: 'Summary',
+                      label: l10n.summary,
                       icon: Icons.summarize_outlined,
                       onPressed: () {
                         Navigator.pop(sheetCtx);
@@ -1078,7 +1177,9 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                   Expanded(
                     child: canManageDeposits
                         ? KhataButton.primary(
-                            label: hasDue ? 'Collect Due' : 'Record Deposit',
+                            label: hasDue
+                                ? l10n.collectDue
+                                : l10n.recordDeposit,
                             icon: Icons.payments_outlined,
                             fullWidth: false,
                             onPressed: () {
@@ -1093,7 +1194,7 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                             },
                           )
                         : KhataButton.primary(
-                            label: 'Payments',
+                            label: l10n.payments,
                             icon: Icons.payments_outlined,
                             fullWidth: false,
                             onPressed: () {

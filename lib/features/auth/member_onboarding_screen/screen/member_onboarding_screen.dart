@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../widgets/auth_widgets.dart';
 import '../controller/member_onboarding_screen_controller.dart';
@@ -12,6 +13,7 @@ class MemberOnboardingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = MemberOnboardingScreenController.instance;
+    final l10n = context.l10n;
 
     return Obx(() {
       final busy = controller.isBusy.value;
@@ -19,28 +21,26 @@ class MemberOnboardingScreen extends StatelessWidget {
 
       return AuthPageShell(
         appBar: AppBar(
-          title: const Text('Group Access'),
+          title: Text(l10n.groupAccessTitle),
           actions: [
             KhataIconButton(
               icon: Icons.logout_outlined,
-              tooltip: 'Sign Out',
+              tooltip: l10n.signOut,
               onPressed: busy ? null : controller.signOut,
             ),
           ],
         ),
         header: isPending
-            ? const AuthBrandHeader(
-                title: 'Awaiting Manager Approval',
-                subtitle:
-                    'Your invitation was redeemed and your membership request is pending approval from your Mess Manager.',
+            ? AuthBrandHeader(
+                title: l10n.awaitingApprovalTitle,
+                subtitle: l10n.awaitingApprovalSubtitle,
                 icon: Icons.hourglass_top_rounded,
-                badgeLabel: 'Pending Approval',
+                badgeLabel: l10n.pendingApprovalBadge,
                 badgeTone: KhataBadgeTone.due,
               )
-            : const AuthBrandHeader(
-                title: 'Join a Mess Group',
-                subtitle:
-                    'Enter a valid 4-digit invitation code from your Mess Manager to join your group.',
+            : AuthBrandHeader(
+                title: l10n.joinMessGroupTitle,
+                subtitle: l10n.joinMessGroupSubtitle,
                 icon: Icons.vpn_key_outlined,
               ),
         cardContent: isPending
@@ -48,14 +48,14 @@ class MemberOnboardingScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   KhataButton.primary(
-                    label: 'Check Approval Status',
+                    label: l10n.checkApprovalStatus,
                     icon: Icons.refresh_outlined,
                     isLoading: busy,
                     onPressed: busy ? null : controller.refreshApprovalStatus,
                   ),
                   const SizedBox(height: KhataSpace.md),
                   KhataButton.secondary(
-                    label: 'Sign Out',
+                    label: l10n.signOut,
                     icon: Icons.logout_outlined,
                     fullWidth: true,
                     onPressed: busy ? null : controller.signOut,
@@ -74,15 +74,15 @@ class MemberOnboardingScreen extends StatelessWidget {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => controller.redeemCode(),
                       validator: controller.validateInvitationCode,
-                      decoration: const InputDecoration(
-                        labelText: 'Invitation Code',
-                        hintText: '4-digit code (e.g. 1234)',
-                        prefixIcon: Icon(Icons.key_outlined),
+                      decoration: InputDecoration(
+                        labelText: l10n.invitationCodeLabel,
+                        hintText: l10n.invitationCodeHint,
+                        prefixIcon: const Icon(Icons.key_outlined),
                       ),
                     ),
                     const SizedBox(height: KhataSpace.xl),
                     KhataButton.primary(
-                      label: 'Join Group',
+                      label: l10n.joinGroup,
                       isLoading: busy,
                       onPressed: busy ? null : controller.redeemCode,
                     ),
@@ -94,7 +94,7 @@ class MemberOnboardingScreen extends StatelessWidget {
             : Center(
                 child: TextButton(
                   onPressed: busy ? null : controller.signOut,
-                  child: const Text('Sign Out'),
+                  child: Text(l10n.signOut),
                 ),
               ),
       );

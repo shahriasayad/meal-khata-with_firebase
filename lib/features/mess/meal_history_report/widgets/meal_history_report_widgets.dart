@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
@@ -43,6 +45,8 @@ class MealHistorySpreadsheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final double memberCellWidth = reportData.members.length > 4 ? 92 : 104;
     final double scrollableSheetWidth =
         (reportData.members.length * memberCellWidth) + 110 + 110 + 112;
@@ -75,7 +79,10 @@ class MealHistorySpreadsheet extends StatelessWidget {
                       color: khata.isDark
                           ? khata.masthead
                           : khata.mastheadSurface,
-                      child: const _HeaderCell(label: 'Date', width: 118),
+                      child: _HeaderCell(
+                        label: l10n.dateColumnHeader,
+                        width: 118,
+                      ),
                     ),
                     for (
                       int index = 0;
@@ -85,7 +92,10 @@ class MealHistorySpreadsheet extends StatelessWidget {
                       Container(
                         color: index.isEven ? khata.card : khata.muted,
                         child: _BodyCell(
-                          label: reportData.rows[index].date,
+                          label: KhataFormatters.localizeDigits(
+                            reportData.rows[index].date,
+                            locale,
+                          ),
                           width: 118,
                           isStrong: true,
                         ),
@@ -143,6 +153,8 @@ class MealHistorySummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return KhataCard(
       color: khata.muted,
@@ -154,8 +166,12 @@ class MealHistorySummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _MatrixKpi(
-                  label: 'Total Meals',
-                  value: summary.totalMeals.toStringAsFixed(2),
+                  label: l10n.totalMeals,
+                  value: KhataFormatters.formatFixed(
+                    summary.totalMeals,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.meal,
                 ),
               ),
@@ -167,9 +183,13 @@ class MealHistorySummaryCard extends StatelessWidget {
               ),
               Expanded(
                 child: _MatrixKpi(
-                  label: 'Meal Cost',
-                  value:
-                      '$currencySymbol${summary.totalMealCost.toStringAsFixed(2)}',
+                  label: l10n.mealCost,
+                  value: KhataFormatters.formatCurrency(
+                    summary.totalMealCost,
+                    currencySymbol,
+                    locale,
+                    fractionDigits: 2,
+                  ),
                   valueColor: khata.expense,
                 ),
               ),
@@ -180,9 +200,13 @@ class MealHistorySummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _MatrixKpi(
-                  label: 'Avg. Meal Rate',
-                  value:
-                      '$currencySymbol${summary.averageMealRate.toStringAsFixed(4)}',
+                  label: l10n.avgMealRate,
+                  value: KhataFormatters.formatCurrency(
+                    summary.averageMealRate,
+                    currencySymbol,
+                    locale,
+                    fractionDigits: 4,
+                  ),
                 ),
               ),
               Container(
@@ -193,8 +217,11 @@ class MealHistorySummaryCard extends StatelessWidget {
               ),
               Expanded(
                 child: _MatrixKpi(
-                  label: 'Active Days',
-                  value: summary.totalActiveDays.toString(),
+                  label: l10n.activeDays,
+                  value: KhataFormatters.formatInt(
+                    summary.totalActiveDays,
+                    locale,
+                  ),
                 ),
               ),
             ],
@@ -253,6 +280,7 @@ class _ScrollableHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
     return Container(
       color: khata.isDark ? khata.masthead : khata.mastheadSurface,
       child: Row(
@@ -260,9 +288,9 @@ class _ScrollableHeaderRow extends StatelessWidget {
           ...members.map(
             (member) => _HeaderCell(label: member.name, width: memberCellWidth),
           ),
-          const _HeaderCell(label: 'Daily Total', width: 110),
-          const _HeaderCell(label: 'Meal Rate', width: 110),
-          const _HeaderCell(label: 'Meal Cost', width: 112),
+          _HeaderCell(label: l10n.dailyTotalColumnHeader, width: 110),
+          _HeaderCell(label: l10n.mealRateColumnHeader, width: 110),
+          _HeaderCell(label: l10n.mealCostColumnHeader, width: 112),
         ],
       ),
     );
@@ -285,6 +313,7 @@ class _ScrollableDataRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final locale = context.khataLocale;
 
     return Container(
       color: isEvenRow ? khata.card : khata.muted,
@@ -292,14 +321,36 @@ class _ScrollableDataRow extends StatelessWidget {
         children: [
           ...members.map(
             (member) => _BodyCell(
-              label: row.mealsByMember[member.id]?.toStringAsFixed(2) ?? '0.00',
+              label: KhataFormatters.formatFixed(
+                row.mealsByMember[member.id] ?? 0.0,
+                locale,
+                fractionDigits: 2,
+              ),
               width: memberCellWidth,
             ),
           ),
-          _BodyCell(label: row.dailyTotal.toStringAsFixed(2), width: 110),
-          _BodyCell(label: row.mealRate.toStringAsFixed(4), width: 110),
           _BodyCell(
-            label: row.mealCost.toStringAsFixed(2),
+            label: KhataFormatters.formatFixed(
+              row.dailyTotal,
+              locale,
+              fractionDigits: 2,
+            ),
+            width: 110,
+          ),
+          _BodyCell(
+            label: KhataFormatters.formatFixed(
+              row.mealRate,
+              locale,
+              fractionDigits: 4,
+            ),
+            width: 110,
+          ),
+          _BodyCell(
+            label: KhataFormatters.formatFixed(
+              row.mealCost,
+              locale,
+              fractionDigits: 2,
+            ),
             width: 112,
             isStrong: true,
           ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
@@ -16,16 +18,18 @@ class MembersScreen extends StatelessWidget {
     final controller = MembersScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Members'),
+        title: Text(l10n.membersTitle),
         actions: [
           Obx(() {
             if (!controller.canOpenInvitations) return const SizedBox.shrink();
             return KhataIconButton(
               icon: Icons.vpn_key_outlined,
-              tooltip: 'Invitations & Approvals',
+              tooltip: l10n.invitationsAndApprovalsTitle,
               color: khata.primaryInk,
               onPressed: controller.openInvitations,
             );
@@ -51,14 +55,16 @@ class MembersScreen extends StatelessWidget {
                   child: Row(
                     children: [
                       KhataBadge(
-                        label: '${memberList.length} active',
+                        label: l10n.activeCountBadge(
+                          KhataFormatters.formatInt(memberList.length, locale),
+                        ),
                         tone: KhataBadgeTone.primary,
                       ),
                       if (canManage) ...[
                         const SizedBox(width: KhataSpace.sm),
                         Expanded(
                           child: Text(
-                            'Drag handle to set roster order',
+                            l10n.dragHandleHint,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: context.khataText.bodySmall?.copyWith(
@@ -72,11 +78,10 @@ class MembersScreen extends StatelessWidget {
                 ),
               Expanded(
                 child: memberList.isEmpty
-                    ? const KhataEmptyState(
+                    ? KhataEmptyState(
                         icon: Icons.people_outline,
-                        title: 'No members yet',
-                        message:
-                            'Add your mess members to track daily meals and balances.',
+                        title: l10n.noMembersYet,
+                        message: l10n.noMembersRosterMessage,
                       )
                     : canManage
                     ? ReorderableListView.builder(
@@ -163,7 +168,7 @@ class MembersScreen extends StatelessWidget {
               if (canManage)
                 KhataDockedActionBar(
                   child: KhataButton.primary(
-                    label: 'Add Member',
+                    label: l10n.addMember,
                     icon: Icons.person_add_outlined,
                     onPressed: () => _showMemberDialog(context, controller),
                   ),
@@ -193,14 +198,15 @@ class MembersScreen extends StatelessWidget {
     MembersScreenController controller,
     Member member,
   ) async {
+    final l10n = context.l10n;
     final message = controller.isUsingFirestoreMembers
-        ? 'Remove "${member.name}" from the active roster? Past meal, deposit, and expense records will remain preserved for historical accuracy.'
-        : 'Remove "${member.name}"? All meal and payment records for this member will also be removed.';
+        ? l10n.deleteMemberFirestoreMessage(member.name)
+        : l10n.deleteMemberLocalMessage(member.name);
     final confirmed = await showKhataConfirmDialog(
       context: context,
-      title: 'Delete Member?',
+      title: l10n.deleteMemberTitle,
       message: message,
-      confirmLabel: 'Delete',
+      confirmLabel: l10n.delete,
       isDestructive: true,
     );
     if (confirmed) {
@@ -235,6 +241,8 @@ class _MemberRosterRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -258,7 +266,7 @@ class _MemberRosterRow extends StatelessWidget {
           SizedBox(
             width: 22,
             child: Text(
-              '${index + 1}',
+              KhataFormatters.formatInt(index + 1, locale),
               style: context.khataAmountStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -281,13 +289,13 @@ class _MemberRosterRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (isManager)
-                  const KhataBadge(
-                    label: 'Manager',
+                  KhataBadge(
+                    label: l10n.roleManager,
                     tone: KhataBadgeTone.advance,
                   ),
                 if (isYou)
-                  const KhataBadge(
-                    label: 'You',
+                  KhataBadge(
+                    label: l10n.you,
                     tone: KhataBadgeTone.neutral,
                   ),
               ],
@@ -296,14 +304,14 @@ class _MemberRosterRow extends StatelessWidget {
           if (canManage) ...[
             KhataIconButton(
               icon: Icons.edit_outlined,
-              tooltip: 'Edit ${member.name}',
+              tooltip: l10n.editNamedTooltip(member.name),
               iconSize: 20,
               onPressed: onEdit,
             ),
             if (canDelete)
               KhataIconButton(
                 icon: Icons.delete_outline,
-                tooltip: 'Delete ${member.name}',
+                tooltip: l10n.deleteNamedTooltip(member.name),
                 iconSize: 20,
                 color: khata.destructiveInk,
                 onPressed: onDelete,
@@ -323,16 +331,17 @@ class _MemberFormDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final isEdit = existing != null;
     return AlertDialog(
-      title: Text(isEdit ? 'Edit Member' : 'Add Member'),
+      title: Text(isEdit ? l10n.editMember : l10n.addMember),
       content: TextField(
         controller: controller.nameInputController,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'Member full name',
+        decoration: InputDecoration(
+          labelText: l10n.nameLabel,
+          hintText: l10n.memberFullNameHint,
         ),
       ),
       actions: [
@@ -341,19 +350,19 @@ class _MemberFormDialog extends StatelessWidget {
             onPressed: controller.isBusy.value
                 ? null
                 : () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
         ),
         Obx(
           () => KhataButton(
-            label: isEdit ? 'Save' : 'Add',
+            label: isEdit ? l10n.save : l10n.add,
             isLoading: controller.isBusy.value,
             onPressed: controller.isBusy.value
                 ? null
                 : () async {
                     final trimmed = controller.nameInputController.text.trim();
                     if (trimmed.isEmpty) {
-                      AppEasyLoading.showError('Please enter a member name.');
+                      AppEasyLoading.showError(l10n.validationEnterMemberName);
                       return;
                     }
                     final ok = isEdit

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../dashboard_screen/screen/dashboard_screen.dart';
 import '../../expense_screen/screen/expense_screen.dart';
@@ -23,6 +24,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = HomeScreenController.instance;
     final khata = context.khata;
+    final l10n = context.l10n;
     final width = MediaQuery.sizeOf(context).width;
     final bool useRail = width >= KhataSpace.railBreakpoint;
 
@@ -62,26 +64,28 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    destinations: const [
+                    destinations: [
                       NavigationRailDestination(
-                        icon: Icon(Icons.space_dashboard_outlined),
-                        selectedIcon: Icon(Icons.space_dashboard_rounded),
-                        label: Text('Dashboard'),
+                        icon: const Icon(Icons.space_dashboard_outlined),
+                        selectedIcon: const Icon(Icons.space_dashboard_rounded),
+                        label: Text(l10n.navDashboard),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.restaurant_menu_outlined),
-                        selectedIcon: Icon(Icons.restaurant_menu_rounded),
-                        label: Text('Meals'),
+                        icon: const Icon(Icons.restaurant_menu_outlined),
+                        selectedIcon: const Icon(Icons.restaurant_menu_rounded),
+                        label: Text(l10n.navMeals),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.swap_vert_circle_outlined),
-                        selectedIcon: Icon(Icons.swap_vert_circle_rounded),
-                        label: Text('Expenses'),
+                        icon: const Icon(Icons.swap_vert_circle_outlined),
+                        selectedIcon: const Icon(
+                          Icons.swap_vert_circle_rounded,
+                        ),
+                        label: Text(l10n.navExpenses),
                       ),
                       NavigationRailDestination(
-                        icon: Icon(Icons.widgets_outlined),
-                        selectedIcon: Icon(Icons.widgets_rounded),
-                        label: Text('Menu'),
+                        icon: const Icon(Icons.widgets_outlined),
+                        selectedIcon: const Icon(Icons.widgets_rounded),
+                        label: Text(l10n.navMenu),
                       ),
                     ],
                   ),
@@ -130,31 +134,32 @@ class _KhataBottomDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
+    final l10n = context.l10n;
 
     final items = [
       (
-        label: 'Dashboard',
+        label: l10n.navDashboard,
         icon: Icons.space_dashboard_outlined,
         activeIcon: Icons.space_dashboard_rounded,
         activeColor: khata.primaryInk,
         activeBg: khata.primarySoft,
       ),
       (
-        label: 'Meals',
+        label: l10n.navMeals,
         icon: Icons.restaurant_menu_outlined,
         activeIcon: Icons.restaurant_menu_rounded,
         activeColor: khata.meal,
         activeBg: khata.mealBg,
       ),
       (
-        label: 'Expenses',
+        label: l10n.navExpenses,
         icon: Icons.swap_vert_circle_outlined,
         activeIcon: Icons.swap_vert_circle_rounded,
         activeColor: khata.expense,
         activeBg: khata.expenseBg,
       ),
       (
-        label: 'Menu',
+        label: l10n.navMenu,
         icon: Icons.widgets_outlined,
         activeIcon: Icons.widgets_rounded,
         activeColor: khata.primaryInk,

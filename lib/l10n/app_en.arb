@@ -1,0 +1,1032 @@
+{
+  "@@locale": "en",
+  "appTitle": "Meal Khata",
+  "appTitleUpper": "MEAL KHATA",
+  "loading": "Loading...",
+  "cancel": "Cancel",
+  "save": "Save",
+  "add": "Add",
+  "edit": "Edit",
+  "delete": "Delete",
+  "close": "Close",
+  "ok": "OK",
+  "retry": "Retry",
+  "refresh": "Refresh",
+  "reset": "Reset",
+  "applyFilters": "Apply Filters",
+  "clearFilter": "Clear Filter",
+  "clearFilters": "Clear Filters",
+  "create": "Create",
+  "transfer": "Transfer",
+  "approve": "Approve",
+  "reject": "Reject",
+  "revoke": "Revoke",
+  "generate": "Generate",
+  "copyCode": "Copy Code",
+  "reply": "Reply",
+  "replyWithCount": "Reply ({count})",
+  "@replyWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "you": "You",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "all": "All",
+  "due": "Due",
+  "advance": "Advance",
+  "settled": "Settled",
+  "dueWithAmount": "Due {currency}{amount}",
+  "@dueWithAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "advanceWithAmount": "Advance {currency}{amount}",
+  "@advanceWithAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "roleManager": "Manager",
+  "roleMember": "Member",
+  "signedInUser": "Signed-in User",
+  "formerMember": "Former Member",
+  "messMember": "Mess Member",
+  "messGroupDefaultName": "Mess Group",
+  "mealKhataWorkspace": "Meal Khata Workspace",
+  "statusActive": "Active",
+  "statusInactive": "Inactive",
+  "statusArchived": "Archived",
+  "statusPending": "Pending",
+  "statusRedeemed": "Redeemed",
+  "statusExpired": "Expired",
+  "statusRevoked": "Revoked",
+  "categoryGroceries": "Groceries",
+  "categoryGas": "Gas",
+  "categoryUtilities": "Utilities",
+  "categoryMiscellaneous": "Miscellaneous",
+  "previousMonthTooltip": "Previous month",
+  "nextMonthTooltip": "Next month",
+  "invalidMonth": "Invalid Month",
+  "navDashboard": "Dashboard",
+  "navMeals": "Meals",
+  "navExpenses": "Expenses",
+  "navMenu": "Menu",
+  "languageTitle": "Language",
+  "languageSubtitle": "Choose your preferred display language",
+  "languageEnglish": "English",
+  "languageEnglishSubtitle": "English (Default)",
+  "languageBangla": "বাংলা",
+  "languageBanglaSubtitle": "Bangla",
+  "languageChangedEnglish": "Language switched to English.",
+  "languageChangedBangla": "ভাষা বাংলায় পরিবর্তন করা হয়েছে।",
+  "welcomeTitle": "Welcome to Meal Khata",
+  "welcomeSubtitle": "Sign in to manage your mess meals & expenses",
+  "emailLabel": "Email",
+  "emailHint": "you@example.com",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm Password",
+  "fullNameLabel": "Full Name",
+  "showPasswordTooltip": "Show password",
+  "hidePasswordTooltip": "Hide password",
+  "forgotPasswordQuestion": "Forgot password?",
+  "signIn": "Sign In",
+  "signOut": "Sign Out",
+  "dontHaveAccount": "Don't have an account?",
+  "alreadyHaveAccount": "Already have an account?",
+  "createAccount": "Create Account",
+  "createManagerAccount": "Create Manager Account",
+  "createMessGroup": "Create Mess Group",
+  "joinMealKhata": "Join Meal Khata",
+  "registerManagerSubtitle": "Register as Manager to create a new Mess Group",
+  "registerMemberSubtitle": "Register as Member with your group invitation code",
+  "messGroupNameLabel": "Mess Group Name",
+  "messGroupNameHint": "e.g. North Mess",
+  "invitationCodeLabel": "Invitation Code",
+  "invitationCodeHint": "4-digit code (e.g. 1234)",
+  "resetPasswordTitle": "Reset Password",
+  "forgotPasswordTitle": "Forgot Password?",
+  "forgotPasswordSubtitle": "Enter your email address and we will send you a password reset link.",
+  "sendResetLink": "Send Reset Link",
+  "backToSignIn": "Back to Sign In",
+  "groupAccessTitle": "Group Access",
+  "awaitingApprovalTitle": "Awaiting Manager Approval",
+  "awaitingApprovalSubtitle": "Your invitation was redeemed and your membership request is pending approval from your Mess Manager.",
+  "pendingApprovalBadge": "Pending Approval",
+  "joinMessGroupTitle": "Join a Mess Group",
+  "joinMessGroupSubtitle": "Enter a valid 4-digit invitation code from your Mess Manager to join your group.",
+  "checkApprovalStatus": "Check Approval Status",
+  "joinGroup": "Join Group",
+  "validationNameRequired": "Please enter your full name.",
+  "validationNameMinLength": "Name must be at least 2 characters.",
+  "validationEmailRequired": "Please enter your email address.",
+  "validationEmailInvalid": "Please enter a valid email address.",
+  "validationLoginPasswordRequired": "Please enter your password.",
+  "validationPasswordRequired": "Please enter a password.",
+  "validationPasswordMinLength": "Password must be at least 6 characters.",
+  "validationConfirmPasswordRequired": "Please confirm your password.",
+  "validationPasswordsDoNotMatch": "Passwords do not match.",
+  "validationInviteCodeRequired": "Please enter a valid invitation code.",
+  "validationInviteCodeFormat": "Enter a valid 4-digit invitation code.",
+  "validationGroupNameRequired": "Mess group name is required.",
+  "validationGroupNameMinLength": "Mess group name must be at least 2 characters.",
+  "validationCompleteRequiredFields": "Please complete all required fields.",
+  "validationCheckSignInDetails": "Please check your sign-in details.",
+  "validationValidAmount": "Enter a valid amount",
+  "validationSelectCategory": "Select a category.",
+  "validationAddMembersFirst": "Add members first.",
+  "validationAddMembersInMenuFirst": "Please add members in Menu first.",
+  "validationSelectMember": "Select a member.",
+  "validationEnterMemberName": "Please enter a member name.",
+  "validationEnterCategoryName": "Please enter a category name.",
+  "validationEnterHeadlineOrMessage": "Please enter a headline or message.",
+  "validationWriteReplyFirst": "Please write a reply first.",
+  "msgSignedInSuccess": "Signed in successfully.",
+  "msgSignedOutSuccess": "Signed out successfully.",
+  "msgSignOutFailed": "Unable to sign out right now. Please try again.",
+  "msgSigningOut": "Signing out...",
+  "msgManagerAccountCreated": "Manager account & mess group created.",
+  "msgAccountCreatedPending": "Account created. Waiting for Manager approval.",
+  "msgAccountCreatedSuccess": "Account created successfully.",
+  "msgCreateAccountFailed": "Unable to create account. Please try again.",
+  "msgPasswordResetSent": "Password reset instructions have been sent to {email}.",
+  "@msgPasswordResetSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "msgPasswordResetFailed": "Unable to send password reset email. Please try again.",
+  "msgInviteRedeemedPending": "Invitation redeemed. Waiting for Manager approval.",
+  "msgJoinedGroupSuccess": "Joined mess group successfully.",
+  "msgRedeemInviteFailed": "Unable to redeem invitation code. Please try again.",
+  "msgMembershipApproved": "Membership approved!",
+  "msgStillAwaitingApproval": "Still awaiting Manager approval.",
+  "msgMembershipNotApproved": "Membership request was not approved.",
+  "monthlySummaryTooltip": "Monthly Summary",
+  "currentMealRate": "CURRENT MEAL RATE",
+  "perMeal": "/ meal",
+  "shortfall": "Shortfall",
+  "surplus": "Surplus",
+  "balanced": "Balanced",
+  "collectedAmount": "Collected {currency}{amount}",
+  "@collectedAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "spentAmount": "Spent {currency}{amount}",
+  "@spentAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "totalMeals": "Total Meals",
+  "totalPaid": "Total Paid",
+  "messFund": "Mess Fund",
+  "spending": "Spending",
+  "noBillsLoggedThisMonth": "No bills logged this month yet.",
+  "mealsCountLabel": "{count} meals",
+  "@mealsCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "logDailySheet": "Log daily sheet",
+  "deposits": "Deposits",
+  "dueCountLabel": "{count} due",
+  "@dueCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "allClear": "All clear",
+  "collectAndTrack": "Collect & track",
+  "monthlySettlementEyebrow": "Monthly Settlement",
+  "memberBreakdownTitle": "Member Breakdown",
+  "membersCount": "{count} {count, plural, =1{member} other{members}}",
+  "@membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "membersCountFormatted": "{count} members",
+  "@membersCountFormatted": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "memberCountSingle": "{count} member",
+  "@memberCountSingle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "noMembersYet": "No members yet",
+  "noMembersDashboardMessage": "Add members from Menu to start tracking meals and balances.",
+  "noMembersMatchFilter": "No members match this settlement filter.",
+  "memberBreakdownSubtitle": "{meals} meals · Cost {currency}{cost} · Paid {currency}{paid}",
+  "@memberBreakdownSubtitle": {
+    "placeholders": {
+      "meals": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentCoverage": "Payment Coverage",
+  "mealCost": "Meal Cost",
+  "summary": "Summary",
+  "collectDue": "Collect Due",
+  "recordDeposit": "Record Deposit",
+  "payments": "Payments",
+  "mealEntryTitle": "Meal Entry",
+  "pickDateTooltip": "Pick date",
+  "allPlusOne": "All +1",
+  "copyPrev": "Copy Prev",
+  "noMembersMealsMessage": "Add members from Menu before recording daily meals.",
+  "monthMealsMeta": "Month: {meals} meals",
+  "@monthMealsMeta": {
+    "placeholders": {
+      "meals": {
+        "type": "String"
+      }
+    }
+  },
+  "decreaseMealsTooltip": "Decrease meals for {name}",
+  "@decreaseMealsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "increaseMealsTooltip": "Increase meals for {name}",
+  "@increaseMealsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "zeroMeals": "0 meals",
+  "estCostAndActiveDiners": "Est. {currency}{cost} · {active}/{total} active",
+  "@estCostAndActiveDiners": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      },
+      "active": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "activeDinersMeta": "{active}/{total} active diners",
+  "@activeDinersMeta": {
+    "placeholders": {
+      "active": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "saveMeals": "Save Meals",
+  "savingMeals": "Saving meals...",
+  "mealsSavedForDate": "Meals saved for {date}.",
+  "@mealsSavedForDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "noMealChangesToSave": "No meal changes to save.",
+  "unableToSaveMeals": "Unable to save meals. Check your connection and try again.",
+  "noPrevDayMealsFound": "No meal records found for previous day.",
+  "copiedPrevDayMeals": "Copied meals from previous day.",
+  "cashflowTitle": "Cashflow",
+  "shortfallWithAmount": "Shortfall {currency}{amount}",
+  "@shortfallWithAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "netSurplusWithAmount": "Net surplus {currency}{amount}",
+  "@netSurplusWithAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "billCountSingle": "{count} bill",
+  "@billCountSingle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "billCountPlural": "{count} bills",
+  "@billCountPlural": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "percentFunded": "{percent}% funded",
+  "@percentFunded": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "allCategories": "All Categories",
+  "noCategoryExpensesTitle": "No \"{category}\" expenses",
+  "@noCategoryExpensesTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "noCategoryExpensesMessage": "No expenses match the selected category filter.",
+  "noExpensesThisMonthTitle": "No expenses this month",
+  "noExpensesThisMonthMessage": "Bazaar bills and kitchen expenses recorded for this month will appear here.",
+  "todayDateHeading": "Today · {date}",
+  "@todayDateHeading": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterdayDateHeading": "Yesterday · {date}",
+  "@yesterdayDateHeading": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "shoppedBy": "Shopped by {name}",
+  "@shoppedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "monthTotal": "Month Total",
+  "deleteExpenseTitle": "Delete expense?",
+  "deleteExpenseMessage": "Remove \"{category}\" ({currency}{amount}) from this month?",
+  "@deleteExpenseMessage": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "editExpenseTooltip": "Edit expense",
+  "deleteExpenseTooltip": "Delete expense",
+  "logExpenseTitle": "Log Expense",
+  "editExpenseTitle": "Edit Expense",
+  "expenseSheetSubtitle": "Record bazaar or kitchen spending.",
+  "amountWithCurrency": "Amount ({currency})",
+  "@amountWithCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "dateLabelUpper": "DATE",
+  "categoryLabelUpper": "CATEGORY",
+  "shopperMemberLabelUpper": "SHOPPER / MEMBER",
+  "memberLabel": "Member",
+  "noteOptionalLabel": "Note (optional)",
+  "expenseNoteHint": "e.g. Fish, rice & vegetables",
+  "saveExpense": "Save Expense",
+  "updateExpense": "Update Expense",
+  "updatingExpense": "Updating expense...",
+  "savingExpense": "Saving expense...",
+  "expenseUpdated": "Expense updated.",
+  "expenseAdded": "Expense added.",
+  "expenseAddedToMonth": "Expense added to {month}.",
+  "@expenseAddedToMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToSaveExpense": "Unable to save expense. Check your connection and try again.",
+  "deletingExpense": "Deleting expense...",
+  "expenseDeleted": "Expense deleted.",
+  "unableToDeleteExpense": "Unable to delete expense. Check your connection and try again.",
+  "allMembers": "All Members",
+  "noMembersDepositsMessage": "Add members from Menu before recording deposits.",
+  "allClearHereTitle": "All clear here",
+  "noMembersMatchDepositFilter": "No members match this deposit status filter.",
+  "collected": "Collected",
+  "addDeposit": "Add Deposit",
+  "addPayment": "Add Payment",
+  "paymentsMonthTitle": "Payments — {month}",
+  "@paymentsMonthTitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "noMembersPaymentsMessage": "Add members from Menu before recording payments.",
+  "expensesLabel": "Expenses",
+  "paidLabel": "Paid",
+  "netDueLabel": "Net Due",
+  "paidOfEntriesSingle": "Paid {currency}{paid} of {currency}{cost} · {count} entry",
+  "@paidOfEntriesSingle": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "paidOfEntriesPlural": "Paid {currency}{paid} of {currency}{cost} · {count} entries",
+  "@paidOfEntriesPlural": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "paid": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCollect": "+ Collect",
+  "noDepositsForMonth": "No deposits recorded for this month.",
+  "editPaymentTooltip": "Edit payment",
+  "deletePaymentTooltip": "Delete payment",
+  "deletePaymentTitle": "Delete payment?",
+  "deletePaymentMessage": "Remove this {currency}{amount} payment entry?",
+  "@deletePaymentMessage": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "editDepositTitle": "Edit Deposit",
+  "depositSheetSubtitle": "Credit member balance for the open month.",
+  "memberLabelUpper": "MEMBER",
+  "fillDueLabel": "Fill due {currency}{amount}",
+  "@fillDueLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "depositNoteHint": "e.g. bKash transfer or cash",
+  "saveDeposit": "Save Deposit",
+  "updateDeposit": "Update Deposit",
+  "savingPayment": "Saving payment...",
+  "paymentRecorded": "Payment recorded.",
+  "unableToSavePayment": "Unable to save payment. Check your connection and try again.",
+  "updatingPayment": "Updating payment...",
+  "paymentUpdated": "Payment updated.",
+  "unableToUpdatePayment": "Unable to update payment. Check your connection and try again.",
+  "deletingPayment": "Deleting payment...",
+  "paymentDeleted": "Payment deleted.",
+  "unableToDeletePayment": "Unable to delete payment. Check your connection and try again.",
+  "reportsAndAuditsEyebrow": "Reports & Audits",
+  "statementsTitle": "Statements",
+  "pdfBalanceSubtitle": "PDF balance",
+  "mealHistoryTitle": "Meal History",
+  "dailyMatrixSubtitle": "Daily matrix",
+  "contributionsTitle": "Contributions",
+  "depositLogSubtitle": "Deposit log",
+  "workspaceEyebrow": "Workspace",
+  "groupSetupTitle": "Group Setup",
+  "membersTitle": "Members",
+  "membersDirectorySubtitle": "Roster order & participants",
+  "categoriesTitle": "Categories",
+  "categoriesDirectorySubtitle": "Bazaar & kitchen expense tags",
+  "invitationsTitle": "Invitations",
+  "invitationsDirectorySubtitle": "Join codes & pending requests",
+  "preferencesEyebrow": "Preferences",
+  "toolsAndAccountTitle": "Tools & Account",
+  "noticeBoardTitle": "Notice Board",
+  "noticeBoardSubtitle": "Announcements & replies",
+  "settingsTitle": "Settings",
+  "settingsSubtitle": "Account, group & preferences",
+  "summaryMonthTitle": "Summary — {month}",
+  "@summaryMonthTitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "exportPdfTooltip": "Export PDF",
+  "sharePdfTooltip": "Share PDF",
+  "noDataYetTitle": "No data yet",
+  "noDataSummaryMessage": "Add members, meals, and expenses to generate the monthly summary.",
+  "pdfButtonLabel": "PDF",
+  "mealRateExact": "MEAL RATE (EXACT)",
+  "totalExpenses": "Total Expenses",
+  "settlementSheetEyebrow": "Settlement Sheet",
+  "perMemberSummaryTitle": "Per Member Summary",
+  "outflowShareEyebrow": "Outflow Share",
+  "expenseByCategoryTitle": "Expense by Category",
+  "bazaarContributionsEyebrow": "Bazaar Contributions",
+  "shoppingExpensesPerMemberTitle": "Shopping Expenses per Member",
+  "mealsLabel": "Meals",
+  "mealRateLabel": "Meal Rate",
+  "remainingBalanceLabel": "Remaining Balance",
+  "noMealRecordsTitle": "No meal records",
+  "noMealRecordsMessage": "No meal records were found for this month.",
+  "dateColumnHeader": "Date",
+  "dailyTotalColumnHeader": "Daily Total",
+  "mealRateColumnHeader": "Meal Rate",
+  "mealCostColumnHeader": "Meal Cost",
+  "avgMealRate": "Avg. Meal Rate",
+  "activeDays": "Active Days",
+  "unableToLoadMealHistory": "Unable to load meal history for {month}.",
+  "@unableToLoadMealHistory": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "contributionHistoryTitle": "Contribution History",
+  "filterContributionsTooltip": "Filter contributions",
+  "totalContribution": "Total Contribution",
+  "recordedDepositsSingle": "{count} recorded deposit",
+  "@recordedDepositsSingle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "recordedDepositsPlural": "{count} recorded deposits",
+  "@recordedDepositsPlural": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "allHistory": "All History",
+  "noMatchingContributionsTitle": "No matching contributions",
+  "noContributionsYetTitle": "No contributions yet",
+  "noMatchingContributionsMessage": "Try clearing or adjusting your active filters.",
+  "noContributionsYetMessage": "Recorded member deposits will appear here.",
+  "loadOlderContributions": "Load Older Contributions",
+  "filterContributionsTitle": "Filter Contributions",
+  "filterContributionsSubtitle": "Narrow deposits by member, month, year, or range.",
+  "monthLabel": "Month",
+  "allMonths": "All Months",
+  "yearLabel": "Year",
+  "allYears": "All Years",
+  "selectDateRange": "Select Date Range",
+  "unableToLoadContributions": "Unable to load contribution history.",
+  "unableToLoadOlderContributions": "Unable to load older contributions.",
+  "invitationsAndApprovalsTitle": "Invitations & Approvals",
+  "activeCountBadge": "{count} active",
+  "@activeCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dragHandleHint": "Drag handle to set roster order",
+  "noMembersRosterMessage": "Add your mess members to track daily meals and balances.",
+  "addMember": "Add Member",
+  "editMember": "Edit Member",
+  "deleteMemberTitle": "Delete Member?",
+  "deleteMemberFirestoreMessage": "Remove \"{name}\" from the active roster? Past meal, deposit, and expense records will remain preserved for historical accuracy.",
+  "@deleteMemberFirestoreMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteMemberLocalMessage": "Remove \"{name}\"? All meal and payment records for this member will also be removed.",
+  "@deleteMemberLocalMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editNamedTooltip": "Edit {name}",
+  "@editNamedTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteNamedTooltip": "Delete {name}",
+  "@deleteNamedTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameLabel": "Name",
+  "memberFullNameHint": "Member full name",
+  "memberAdded": "Member added.",
+  "unableToAddMember": "Unable to add member right now.",
+  "memberUpdated": "Member updated.",
+  "unableToUpdateMember": "Unable to update member right now.",
+  "transferBeforeRemovingManager": "Transfer the Manager role before removing the Manager.",
+  "memberRemoved": "Member removed.",
+  "unableToRemoveMember": "Unable to remove member right now.",
+  "unableToSaveMemberOrder": "Unable to save new member order.",
+  "categoriesCountSubtitle": "{count} expense tags used for bazaar & kitchen bills.",
+  "@categoriesCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "noCategoriesYetTitle": "No categories yet",
+  "noCategoriesYetMessage": "Create categories like Bazaar, Gas, or Rice to organize mess expenses.",
+  "deleteCategoryTitle": "Delete category?",
+  "deleteCategoryMessage": "Remove \"{name}\" from expense categories?",
+  "@deleteCategoryMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addCategory": "Add Category",
+  "categoryNameLabel": "Category Name",
+  "categoryNameHint": "e.g. Daily Bazaar",
+  "categoryAdded": "Category added.",
+  "unableToAddCategory": "Unable to add category right now.",
+  "categoryRemoved": "Category removed.",
+  "unableToRemoveCategory": "Unable to remove category right now.",
+  "managerAccessRequiredTitle": "Manager access required",
+  "managerAccessRequiredMessage": "Only Managers can manage invitations and approvals.",
+  "pendingApprovalsTitle": "Pending Approvals",
+  "waitingCountSubtitle": "{count} waiting",
+  "@waitingCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "noPendingRequests": "No pending membership requests.",
+  "invitationCodesTitle": "Invitation Codes",
+  "totalCountSubtitle": "{count} total",
+  "@totalCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "noInvitationsYetTitle": "No invitations yet",
+  "noInvitationsYetMessage": "Generate a 4-digit code below to invite new members to your group.",
+  "loadOlderInvitations": "Load Older Invitations",
+  "newInvite": "New Invite",
+  "invitationCodeReadyTitle": "Invitation Code Ready",
+  "invitationCodeReadyMessage": "Share this 4-digit code with members to join your mess group. It stays active until you revoke it.",
+  "invitationActiveUntilRevoked": "Active until you revoke or change it.",
+  "approvalRequired": "Approval Required",
+  "directJoin": "Direct Join",
+  "restrictedToEmail": "Restricted to: {email}",
+  "@restrictedToEmail": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "redeemedByUser": "Redeemed by: {user}",
+  "@redeemedByUser": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "generateInviteDialogTitle": "Generate Invitation Code",
+  "restrictToEmailOptional": "Restrict to Email (optional)",
+  "inviteeEmailHint": "member@example.com",
+  "requireManagerApproval": "Require Manager Approval",
+  "requireManagerApprovalSubtitle": "New member stays pending until approved.",
+  "unableToLoadInvitations": "Unable to load invitations right now.",
+  "unableToLoadOlderInvitations": "Unable to load older invitations.",
+  "generatingInvitation": "Generating invitation...",
+  "invitationCodeGenerated": "Invitation code generated.",
+  "unableToGenerateInvitation": "Unable to generate invitation.",
+  "invitationCodeCopied": "Invitation code copied.",
+  "revokingInvitation": "Revoking invitation...",
+  "invitationRevoked": "Invitation revoked.",
+  "unableToRevokeInvitation": "Unable to revoke invitation.",
+  "approvingMember": "Approving member...",
+  "memberApproved": "Member approved.",
+  "unableToApproveMember": "Unable to approve member.",
+  "rejectingRequest": "Rejecting request...",
+  "requestRejected": "Membership request rejected.",
+  "unableToRejectRequest": "Unable to reject request.",
+  "refreshAnnouncementsTooltip": "Refresh announcements",
+  "noAnnouncementsYetTitle": "No announcements yet",
+  "noAnnouncementsYetMessage": "Post important mess updates, bazaar notices, or house rules for everyone in your group.",
+  "loadOlderAnnouncements": "Load Older Announcements",
+  "postAnnouncement": "Post Announcement",
+  "editAnnouncement": "Edit Announcement",
+  "saveChanges": "Save Changes",
+  "announcementSheetSubtitle": "Visible to everyone in your Mess Group.",
+  "headlineLabel": "Headline",
+  "headlineHint": "e.g. Tomorrow lunch menu or gas bill update",
+  "announcementDetailsLabel": "Announcement Details",
+  "pinToTopOfBoard": "Pin to top of board",
+  "pinned": "Pinned",
+  "pinAnnouncement": "Pin announcement",
+  "unpinAnnouncement": "Unpin announcement",
+  "deleteAnnouncementTitle": "Delete announcement?",
+  "deleteAnnouncementMessage": "This announcement and its replies will be removed.",
+  "replyToAnnouncementTitle": "Reply to Announcement",
+  "yourReplyLabel": "Your Reply",
+  "yourReplyHint": "Write a reply for the group...",
+  "sendReply": "Send Reply",
+  "defaultAnnouncementTitle": "Announcement",
+  "announcementPosted": "Announcement posted.",
+  "announcementUpdated": "Announcement updated.",
+  "unableToSaveAnnouncement": "Unable to save announcement right now.",
+  "replyPosted": "Reply posted.",
+  "unableToPostReply": "Unable to post reply right now.",
+  "announcementPinned": "Announcement pinned.",
+  "announcementUnpinned": "Announcement unpinned.",
+  "unableToUpdatePinStatus": "Unable to update pin status.",
+  "announcementRemoved": "Announcement removed.",
+  "unableToDeleteAnnouncement": "Unable to delete announcement right now.",
+  "unableToLoadAnnouncements": "Unable to load announcements right now.",
+  "unableToLoadOlderAnnouncements": "Unable to load older announcements.",
+  "profileEyebrow": "Profile",
+  "accountTitle": "Account",
+  "cloudWorkspaceEyebrow": "Cloud Workspace",
+  "messGroupTitle": "Mess Group",
+  "createCloudGroupMessage": "Create your cloud mess group to manage members and settings.",
+  "askManagerForInviteMessage": "Ask your Mess Manager to invite or approve your account.",
+  "activeGroupLabel": "Active Group",
+  "membersAndCurrencyMeta": "Members: {count} · Currency: {currency}",
+  "@membersAndCurrencyMeta": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteCodeDisplay": "Invite Code: {code}",
+  "@inviteCodeDisplay": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "copyInviteCodeTooltip": "Copy Invite Code",
+  "editGroupSettings": "Edit Group Settings",
+  "transferManagerRole": "Transfer Manager Role",
+  "developedBy": "Developed by Shahria",
+  "appVersion": "Version 2.5",
+  "noEligibleMembersTitle": "No Eligible Members",
+  "noEligibleMembersMessage": "Only active members who joined with a registered app account can become Manager. Share your invite code so members can join first.",
+  "transferManagerSubtitle": "Choose an active registered member to manage {groupName}. You will stay in the group as a regular Member.",
+  "@transferManagerSubtitle": {
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "transferManagerConfirmTitle": "Transfer Manager Role?",
+  "transferManagerConfirmMessage": "Transfer management of \"{groupName}\" to {memberName}? You will remain a regular Member with all your meal and payment history intact, and {memberName} will have full Manager control.",
+  "@transferManagerConfirmMessage": {
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      },
+      "memberName": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutConfirmTitle": "Sign Out?",
+  "signOutConfirmMessage": "You will be returned to the sign-in screen. Local data stored on this device will remain intact.",
+  "groupNameLabel": "Group Name",
+  "currencySymbolLabel": "Currency Symbol",
+  "groupStatusLabel": "Group Status",
+  "unableToLoadEligibleMembers": "Unable to load eligible members right now.",
+  "transferringManagerRole": "Transferring Manager role...",
+  "managerRoleTransferred": "Manager role transferred to {name}.",
+  "@managerRoleTransferred": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToTransferManager": "Unable to transfer Manager role. Please try again.",
+  "groupNameMinLengthError": "Group name must be at least 2 characters.",
+  "creatingMessGroup": "Creating mess group...",
+  "messGroupCreated": "Mess group created successfully.",
+  "unableToCreateGroup": "Unable to create mess group. Please try again.",
+  "updatingGroup": "Updating group...",
+  "messGroupUpdated": "Mess group updated.",
+  "unableToUpdateGroup": "Unable to update group. Please try again.",
+  "switchingGroup": "Switching group...",
+  "activeGroupSwitched": "Active group switched.",
+  "unableToSwitchGroup": "Unable to switch group. Please try again.",
+  "selectGroupBeforeMigrating": "Create or select a Mess Group before migrating.",
+  "migratingData": "Backing up & migrating data...",
+  "alreadyMigrated": "Already migrated & verified in Firestore.",
+  "migrationCompleted": "Migration completed and verified.",
+  "migrationVerificationFailed": "Migration verification failed.",
+  "migrationInterrupted": "Migration interrupted. Local Hive data is untouched; you can safely retry.",
+  "preparingBackup": "Preparing backup...",
+  "saveBackupFileTitle": "Save backup file",
+  "backupExportedTo": "Backup exported to {path}",
+  "@backupExportedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mealKhataBackupText": "Meal Khata backup",
+  "restoringBackup": "Restoring backup...",
+  "invalidBackupFile": "The selected file is not a valid Meal Khata backup.",
+  "backupRestoredSuccess": "Backup restored successfully.",
+  "allDataWiped": "All data has been wiped.",
+  "actionFailedValidFile": "Action failed. Please try again with a valid file.",
+  "onlyManagersCanPerform": "Only Managers can perform this action.",
+  "syncErrorMembers": "Unable to sync members from Firestore.",
+  "syncErrorMeals": "Unable to sync meals from Firestore.",
+  "syncErrorDeposits": "Unable to sync deposits from Firestore.",
+  "syncErrorExpenses": "Unable to sync expenses from Firestore.",
+  "noDataToExportMonth": "No data available to export for {month}.",
+  "@noDataToExportMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "noMealRecordsToExportMonth": "No meal records available to export for {month}.",
+  "@noMealRecordsToExportMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "unableToExportPdf": "Unable to export PDF right now. Please try again.",
+  "errInvalidEmail": "Please enter a valid email address.",
+  "errWrongCredentials": "Incorrect email or password. Please try again.",
+  "errUserNotFound": "No account found with this email address.",
+  "errEmailInUse": "An account is already registered with this email.",
+  "errWeakPassword": "Password is too weak. Use at least 6 characters.",
+  "errNetwork": "Network error. Please check your internet connection and try again.",
+  "errUserDisabled": "This account has been disabled.",
+  "errTooManyRequests": "Too many attempts. Please wait a moment and try again.",
+  "errOperationNotAllowed": "Email and password sign-in is currently disabled.",
+  "errRequiresRecentLogin": "Please sign in again to complete this action.",
+  "errPermissionDenied": "Access denied. Please check your permissions and try again.",
+  "errAuthUnknown": "Authentication failed. Please try again.",
+  "errRequestFailed": "Unable to complete the request. Please try again.",
+  "errUnauthenticated": "Please sign in first.",
+  "errNoActiveGroup": "No active mess group selected.",
+  "errFirebaseUnavailable": "Cloud service is currently unavailable.",
+  "errAlreadyMember": "You already have a membership record in this group.",
+  "errInvalidInvitation": "Invalid invitation code.",
+  "errInvitationRevoked": "This invitation has been revoked.",
+  "errInvitationAlreadyUsed": "This invitation code has already been redeemed.",
+  "errInvitationExpired": "This invitation code has expired.",
+  "errCannotTransferToSelf": "You are already the Manager of this group.",
+  "errInvalidTransfer": "Please select a valid member for Manager transfer.",
+  "errInvalidTarget": "Only an active group member can become the new Manager.",
+  "errAlreadyManager": "Selected member is already a Manager.",
+  "errUnregisteredMember": "Only a member with a registered app account can become Manager.",
+  "errLastManager": "A group must retain at least one active Manager.",
+  "errCannotRemoveSelf": "Managers cannot remove themselves directly.",
+  "errNotFound": "Requested record was not found.",
+  "errInvalidState": "This action cannot be completed in the current state.",
+  "errAlreadyRedeemed": "Redeemed invitations cannot be revoked.",
+  "errCodeGenerationFailed": "Unable to generate a unique 4-digit code. Please try again.",
+  "errDuplicateMember": "A member with this name already exists.",
+  "errInvalidMember": "Member name is required.",
+  "errDuplicateCategory": "This category already exists.",
+  "errInvalidCategory": "Category name is required.",
+  "errLastCategory": "At least one expense category is required.",
+  "errInvalidAmount": "Amount must be greater than zero.",
+  "errInvalidDeposit": "Please check the deposit details and try again.",
+  "errInvalidExpense": "Please check the expense details and try again.",
+  "errInvalidMeal": "Member and date are required for a meal entry.",
+  "errInvalidDate": "Please select a valid date.",
+  "errMigrationInProgress": "A migration is already in progress."
+}

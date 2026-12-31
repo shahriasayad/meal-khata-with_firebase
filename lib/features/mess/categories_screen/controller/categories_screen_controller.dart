@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/permissions/role_permissions.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
@@ -33,21 +35,24 @@ class CategoriesScreenController extends GetxController {
       return false;
     }
     if (isBusy.value) return false;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _viewModel.addCategoryAsync(name);
-      unawaited(AppEasyLoading.showSuccess('Category added.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.categoryAdded));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to add category right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToAddCategory));
       return false;
     } finally {
       isBusy.value = false;
@@ -64,21 +69,24 @@ class CategoriesScreenController extends GetxController {
       return false;
     }
     if (isBusy.value) return false;
+    final l10n = LocaleController.currentL10n;
     isBusy.value = true;
     try {
       await _viewModel.deleteCategoryAsync(index);
-      unawaited(AppEasyLoading.showSuccess('Category removed.'));
+      unawaited(AppEasyLoading.showSuccess(l10n.categoryRemoved));
       return true;
     } on RoleAuthorizationException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } on AppAuthException catch (error) {
-      unawaited(AppEasyLoading.showError(error.message));
+      unawaited(
+        AppEasyLoading.showError(KhataL10nMapper.errorMessage(error, l10n)),
+      );
       return false;
     } catch (_) {
-      unawaited(
-        AppEasyLoading.showError('Unable to remove category right now.'),
-      );
+      unawaited(AppEasyLoading.showError(l10n.unableToRemoveCategory));
       return false;
     } finally {
       isBusy.value = false;

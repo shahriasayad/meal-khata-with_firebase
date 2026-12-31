@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
+import '../localization/l10n_extensions.dart';
 import '../theme/khata_colors.dart';
 
 /// Responsive horizontal padding & centered column constraint (760dp max on
@@ -249,10 +250,10 @@ class KhataSectionHeader extends StatelessWidget {
             children: [
               if (eyebrow != null) ...[
                 Text(
-                  eyebrow!.toUpperCase(),
+                  context.isBangla ? eyebrow! : eyebrow!.toUpperCase(),
                   style: textTheme.labelSmall?.copyWith(
                     color: khata.mutedForeground,
-                    letterSpacing: 0.9,
+                    letterSpacing: context.isBangla ? 0 : 0.9,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -360,7 +361,7 @@ class KhataSyncBanner extends StatelessWidget {
                         minimumSize: const Size(48, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      child: const Text('Retry'),
+                      child: Text(context.l10n.retry),
                     ),
                   ],
                 ),
@@ -484,7 +485,7 @@ class KhataMonthSwitcher extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onPrevious,
-            tooltip: 'Previous month',
+            tooltip: context.l10n.previousMonthTooltip,
             icon: const Icon(Icons.chevron_left_rounded),
             color: fg,
             constraints: const BoxConstraints(
@@ -494,7 +495,7 @@ class KhataMonthSwitcher extends StatelessWidget {
           ),
           if (compact)
             ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 84, maxWidth: 132),
+              constraints: const BoxConstraints(minWidth: 84, maxWidth: 140),
               child: Text(
                 label,
                 textAlign: TextAlign.center,
@@ -521,7 +522,7 @@ class KhataMonthSwitcher extends StatelessWidget {
             ),
           IconButton(
             onPressed: onNext,
-            tooltip: 'Next month',
+            tooltip: context.l10n.nextMonthTooltip,
             icon: const Icon(Icons.chevron_right_rounded),
             color: fg,
             constraints: const BoxConstraints(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
 import '../constants/app_colors.dart';
+import '../localization/locale_controller.dart';
 
 class AppEasyLoading {
   static TransitionBuilder init() {
@@ -27,10 +28,10 @@ class AppEasyLoading {
       ..dismissOnTap = true;
   }
 
-  static Future<void> showLoading([String status = 'Loading...']) {
+  static Future<void> showLoading([String? status]) {
     if (!_isMounted) return Future<void>.value();
     return EasyLoading.show(
-      status: status,
+      status: status ?? LocaleController.currentL10n.loading,
       maskType: EasyLoadingMaskType.black,
       dismissOnTap: false,
     );

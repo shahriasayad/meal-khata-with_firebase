@@ -1,3 +1,4 @@
+import '../../../core/localization/locale_controller.dart';
 import '../../../core/utils/invitation_code_security.dart';
 
 class AuthValidators {
@@ -6,40 +7,44 @@ class AuthValidators {
   );
 
   static String? validateName(String? value) {
+    final l10n = LocaleController.currentL10n;
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {
-      return 'Please enter your full name.';
+      return l10n.validationNameRequired;
     }
     if (trimmed.length < 2) {
-      return 'Name must be at least 2 characters.';
+      return l10n.validationNameMinLength;
     }
     return null;
   }
 
   static String? validateEmail(String? value) {
+    final l10n = LocaleController.currentL10n;
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {
-      return 'Please enter your email address.';
+      return l10n.validationEmailRequired;
     }
     if (!_emailPattern.hasMatch(trimmed)) {
-      return 'Please enter a valid email address.';
+      return l10n.validationEmailInvalid;
     }
     return null;
   }
 
   static String? validateLoginPassword(String? value) {
+    final l10n = LocaleController.currentL10n;
     if (value == null || value.isEmpty) {
-      return 'Please enter your password.';
+      return l10n.validationLoginPasswordRequired;
     }
     return null;
   }
 
   static String? validateRegistrationPassword(String? value) {
+    final l10n = LocaleController.currentL10n;
     if (value == null || value.isEmpty) {
-      return 'Please enter a password.';
+      return l10n.validationPasswordRequired;
     }
     if (value.length < 6) {
-      return 'Password must be at least 6 characters.';
+      return l10n.validationPasswordMinLength;
     }
     return null;
   }
@@ -48,22 +53,24 @@ class AuthValidators {
     String? password,
     String? confirmPassword,
   ) {
+    final l10n = LocaleController.currentL10n;
     if (confirmPassword == null || confirmPassword.isEmpty) {
-      return 'Please confirm your password.';
+      return l10n.validationConfirmPasswordRequired;
     }
     if (password != confirmPassword) {
-      return 'Passwords do not match.';
+      return l10n.validationPasswordsDoNotMatch;
     }
     return null;
   }
 
   static String? validateInvitationCode(String? value) {
+    final l10n = LocaleController.currentL10n;
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {
-      return 'Please enter a valid invitation code.';
+      return l10n.validationInviteCodeRequired;
     }
     if (!InvitationCodeSecurity.isValidFormat(trimmed)) {
-      return 'Enter a valid 4-digit invitation code.';
+      return l10n.validationInviteCodeFormat;
     }
     return null;
   }

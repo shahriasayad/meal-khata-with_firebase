@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
@@ -17,6 +18,8 @@ class MealEntryScreen extends StatelessWidget {
     final controller = MealEntryScreenController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
     final khata = context.khata;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
       body: Obx(() {
@@ -70,11 +73,10 @@ class MealEntryScreen extends StatelessWidget {
                     ),
                     Expanded(
                       child: memberList.isEmpty
-                          ? const KhataEmptyState(
+                          ? KhataEmptyState(
                               icon: Icons.restaurant_outlined,
-                              title: 'No members yet',
-                              message:
-                                  'Add members from Menu before recording daily meals.',
+                              title: l10n.noMembersYet,
+                              message: l10n.noMembersMealsMessage,
                             )
                           : ListView(
                               padding: EdgeInsets.fromLTRB(
@@ -134,7 +136,13 @@ class MealEntryScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '${dailyTotal.toStringAsFixed(1)} meals',
+                            l10n.mealsCountLabel(
+                              KhataFormatters.formatFixed(
+                                dailyTotal,
+                                locale,
+                                fractionDigits: 1,
+                              ),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: context.khataAmountStyle(
@@ -145,8 +153,31 @@ class MealEntryScreen extends StatelessWidget {
                           ),
                           Text(
                             estCost > 0
-                                ? 'Est. ${controller.currencySymbol}${estCost.toStringAsFixed(0)} · $activeDiners/${memberList.length} active'
-                                : '$activeDiners/${memberList.length} active diners',
+                                ? l10n.estCostAndActiveDiners(
+                                    controller.currencySymbol,
+                                    KhataFormatters.formatFixed(
+                                      estCost,
+                                      locale,
+                                    ),
+                                    KhataFormatters.formatInt(
+                                      activeDiners,
+                                      locale,
+                                    ),
+                                    KhataFormatters.formatInt(
+                                      memberList.length,
+                                      locale,
+                                    ),
+                                  )
+                                : l10n.activeDinersMeta(
+                                    KhataFormatters.formatInt(
+                                      activeDiners,
+                                      locale,
+                                    ),
+                                    KhataFormatters.formatInt(
+                                      memberList.length,
+                                      locale,
+                                    ),
+                                  ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: context.khataText.labelSmall?.copyWith(
@@ -160,7 +191,7 @@ class MealEntryScreen extends StatelessWidget {
                     const SizedBox(width: KhataSpace.md),
                     Obx(
                       () => KhataButton.primary(
-                        label: 'Save Meals',
+                        label: l10n.saveMeals,
                         icon: Icons.check_rounded,
                         fullWidth: false,
                         isLoading: controller.isSaving.value,
@@ -218,6 +249,8 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return DecoratedBox(
@@ -262,7 +295,7 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Meal Entry',
+                            l10n.mealEntryTitle,
                             style: textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                             ),
@@ -271,7 +304,7 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
                             monthYearLabel,
                             style: textTheme.labelSmall?.copyWith(
                               color: khata.meal,
-                              letterSpacing: 0.2,
+                              letterSpacing: context.isBangla ? 0 : 0.2,
                             ),
                           ),
                         ],
@@ -284,11 +317,11 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
                           foregroundColor: khata.meal,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
-                        child: const Text('Today'),
+                        child: Text(l10n.today),
                       ),
                     KhataIconButton(
                       icon: Icons.calendar_month_outlined,
-                      tooltip: 'Pick date',
+                      tooltip: l10n.pickDateTooltip,
                       color: khata.foreground,
                       onPressed: onPickDate,
                     ),
@@ -337,19 +370,25 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
                       const SizedBox(width: KhataSpace.sm),
                       _KitchenMiniAction(
                         icon: Icons.exposure_plus_1_rounded,
-                        label: 'All +1',
+                        label: l10n.allPlusOne,
                         onTap: onAddAllOne,
                       ),
                       const SizedBox(width: 6),
                       _KitchenMiniAction(
                         icon: Icons.copy_all_outlined,
-                        label: 'Copy Prev',
+                        label: l10n.copyPrev,
                         onTap: onCopyPrev,
                       ),
                     ] else ...[
                       const SizedBox(width: KhataSpace.sm),
                       KhataBadge(
-                        label: '${dailyTotal.toStringAsFixed(1)} meals',
+                        label: l10n.mealsCountLabel(
+                          KhataFormatters.formatFixed(
+                            dailyTotal,
+                            locale,
+                            fractionDigits: 1,
+                          ),
+                        ),
                         tone: KhataBadgeTone.meal,
                       ),
                     ],
@@ -380,7 +419,9 @@ class _RibbonDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
-    final dayName = DateFormat('E').format(date).substring(0, 2);
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
+    final dayName = KhataFormatters.formatWeekdayRibbon(date, locale);
     final hasData = savedTotal > 0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
@@ -400,7 +441,7 @@ class _RibbonDayCell extends StatelessWidget {
       button: true,
       selected: isSelected,
       label:
-          '${DateFormat('EEEE, d MMM').format(date)}, ${savedTotal.toStringAsFixed(1)} meals',
+          '${KhataFormatters.formatWeekdayDayMonth(date, locale)}, ${l10n.mealsCountLabel(KhataFormatters.formatFixed(savedTotal, locale, fractionDigits: 1))}',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -426,6 +467,8 @@ class _RibbonDayCell extends StatelessWidget {
               children: [
                 Text(
                   dayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: context.khataText.labelSmall?.copyWith(
                     fontSize: 10.5,
                     letterSpacing: 0,
@@ -434,7 +477,7 @@ class _RibbonDayCell extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${date.day}',
+                  KhataFormatters.formatInt(date.day, locale),
                   style: context.khataAmountStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -536,6 +579,8 @@ class _KitchenRosterRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
     final bool hasMeals = currentMeals > 0;
 
     return Container(
@@ -578,7 +623,13 @@ class _KitchenRosterRow extends StatelessWidget {
                       style: textTheme.titleMedium,
                     ),
                     Text(
-                      'Month: ${monthlyMeals.toStringAsFixed(1)} meals',
+                      l10n.monthMealsMeta(
+                        KhataFormatters.formatFixed(
+                          monthlyMeals,
+                          locale,
+                          fractionDigits: 1,
+                        ),
+                      ),
                       style: textTheme.labelSmall?.copyWith(
                         color: khata.mutedForeground,
                         fontWeight: FontWeight.w500,
@@ -592,7 +643,7 @@ class _KitchenRosterRow extends StatelessWidget {
               if (canManage) ...[
                 _StepperActionButton(
                   icon: Icons.remove_rounded,
-                  tooltip: 'Decrease meals for ${member.name}',
+                  tooltip: l10n.decreaseMealsTooltip(member.name),
                   onPressed: onDecrement,
                   isPrimary: false,
                 ),
@@ -631,7 +682,7 @@ class _KitchenRosterRow extends StatelessWidget {
                 const SizedBox(width: 6),
                 _StepperActionButton(
                   icon: Icons.add_rounded,
-                  tooltip: 'Increase meals for ${member.name}',
+                  tooltip: l10n.increaseMealsTooltip(member.name),
                   onPressed: onIncrement,
                   isPrimary: true,
                 ),
@@ -647,8 +698,14 @@ class _KitchenRosterRow extends StatelessWidget {
                   ),
                   child: Text(
                     hasMeals
-                        ? '${currentMeals.toStringAsFixed(1)} meals'
-                        : '0 meals',
+                        ? l10n.mealsCountLabel(
+                            KhataFormatters.formatFixed(
+                              currentMeals,
+                              locale,
+                              fractionDigits: 1,
+                            ),
+                          )
+                        : l10n.zeroMeals,
                     style: context.khataAmountStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -669,14 +726,17 @@ class _KitchenRosterRow extends StatelessWidget {
                 children: [
                   for (final preset in const [0.0, 1.0, 1.5, 2.0, 3.0])
                     _QuickPresetChip(
-                      label: preset == preset.truncateToDouble()
-                          ? preset.toInt().toString()
-                          : preset.toString(),
+                      label: KhataFormatters.localizeDigits(
+                        preset == preset.truncateToDouble()
+                            ? preset.toInt().toString()
+                            : preset.toString(),
+                        locale,
+                      ),
                       active: (currentMeals - preset).abs() < 0.001,
                       onTap: () => onPreset(preset),
                     ),
                   _QuickPresetChip(
-                    label: '+½',
+                    label: KhataFormatters.isBangla(locale) ? '+০.৫' : '+½',
                     active: false,
                     accent: true,
                     onTap: onHalfStep,

@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/khata_formatters.dart';
+import '../../../../core/localization/l10n_extensions.dart';
+import '../../../../core/localization/locale_controller.dart';
 import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
@@ -16,22 +19,26 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = SettingsScreenController.instance;
+    final localeController = LocaleController.instance;
     final gutter = KhataConstrainedBody.horizontalGutter(context);
+    final l10n = context.l10n;
+    final locale = context.khataLocale;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: KhataConstrainedBody(
         child: Obx(() {
           final busy = controller.isBusy.value;
           final displayName = controller.userDisplayName;
           final email = controller.userEmail;
-          final roleLabel = controller.userRoleLabel;
           final isManager = controller.isManager;
+          final roleLabel = isManager ? l10n.roleManager : l10n.roleMember;
           final canManageGroups = controller.canManageGroups;
           final activeGroup = controller.activeGroup;
           final groupSettings = controller.activeGroupSettings;
           final groups = controller.userGroups;
           final hasMultipleGroups = controller.hasMultipleGroups;
+          final currentLangCode = localeController.locale.value.languageCode;
           final khata = context.khata;
           final textTheme = context.khataText;
 
@@ -44,7 +51,10 @@ class SettingsScreen extends StatelessWidget {
             ),
             children: [
               // Account Profile Banner
-              const KhataSectionHeader(eyebrow: 'Profile', title: 'Account'),
+              KhataSectionHeader(
+                eyebrow: l10n.profileEyebrow,
+                title: l10n.accountTitle,
+              ),
               const SizedBox(height: KhataSpace.md),
               KhataLedgerSheet(
                 children: [
@@ -97,7 +107,7 @@ class SettingsScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.all(KhataSpace.lg),
                     child: KhataButton.secondary(
-                      label: 'Sign Out',
+                      label: l10n.signOut,
                       icon: Icons.logout_outlined,
                       fullWidth: true,
                       onPressed: busy
@@ -110,10 +120,38 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: KhataSpace.xl),
 
+              // Language Switcher Section (persisted locally via Hive)
+              KhataSectionHeader(
+                eyebrow: l10n.preferencesEyebrow,
+                title: l10n.languageTitle,
+              ),
+              const SizedBox(height: KhataSpace.md),
+              KhataLedgerSheet(
+                dividerIndent: 60,
+                children: [
+                  _LanguageOptionRow(
+                    code: 'en',
+                    title: l10n.languageEnglish,
+                    subtitle: l10n.languageEnglishSubtitle,
+                    selected: currentLangCode == 'en',
+                    onTap: () => controller.changeLanguage('en'),
+                  ),
+                  _LanguageOptionRow(
+                    code: 'bn',
+                    title: l10n.languageBangla,
+                    subtitle: l10n.languageBanglaSubtitle,
+                    selected: currentLangCode == 'bn',
+                    onTap: () => controller.changeLanguage('bn'),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: KhataSpace.xl),
+
               // Mess Group Section
-              const KhataSectionHeader(
-                eyebrow: 'Cloud Workspace',
-                title: 'Mess Group',
+              KhataSectionHeader(
+                eyebrow: l10n.cloudWorkspaceEyebrow,
+                title: l10n.messGroupTitle,
               ),
               const SizedBox(height: KhataSpace.md),
               KhataLedgerSheet(
@@ -127,14 +165,14 @@ class SettingsScreen extends StatelessWidget {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     Text(
-                                      'Create your cloud mess group to manage members and settings.',
+                                      l10n.createCloudGroupMessage,
                                       style: textTheme.bodySmall?.copyWith(
                                         color: khata.mutedForeground,
                                       ),
                                     ),
                                     const SizedBox(height: KhataSpace.lg),
                                     KhataButton.primary(
-                                      label: 'Create Mess Group',
+                                      label: l10n.createMessGroup,
                                       icon: Icons.group_add_outlined,
                                       onPressed: busy
                                           ? null
@@ -146,7 +184,7 @@ class SettingsScreen extends StatelessWidget {
                                   ],
                                 )
                               : Text(
-                                  'Ask your Mess Manager to invite or approve your account.',
+                                  l10n.askManagerForInviteMessage,
                                   style: textTheme.bodySmall?.copyWith(
                                     color: khata.mutedForeground,
                                   ),
@@ -157,8 +195,8 @@ class SettingsScreen extends StatelessWidget {
                               if (hasMultipleGroups) ...[
                                 DropdownButtonFormField<String>(
                                   initialValue: activeGroup.id,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Active Group',
+                                  decoration: InputDecoration(
+                                    labelText: l10n.activeGroupLabel,
                                   ),
                                   items: groups
                                       .map(
@@ -186,7 +224,9 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: KhataSpace.sm),
                                   KhataBadge(
-                                    label: activeGroup.status.label,
+                                    label: activeGroup.status.localizedLabel(
+                                      l10n,
+                                    ),
                                     tone: activeGroup.isActive
                                         ? KhataBadgeTone.advance
                                         : KhataBadgeTone.neutral,
@@ -195,7 +235,13 @@ class SettingsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: KhataSpace.xs),
                               Text(
-                                'Members: ${activeGroup.memberCount} · Currency: ${groupSettings?.currencySymbol ?? '৳'}',
+                                l10n.membersAndCurrencyMeta(
+                                  KhataFormatters.formatInt(
+                                    activeGroup.memberCount,
+                                    locale,
+                                  ),
+                                  groupSettings?.currencySymbol ?? '৳',
+                                ),
                                 style: textTheme.bodySmall?.copyWith(
                                   color: khata.mutedForeground,
                                 ),
@@ -227,7 +273,9 @@ class SettingsScreen extends StatelessWidget {
                                       const SizedBox(width: KhataSpace.sm),
                                       Expanded(
                                         child: Text(
-                                          'Invite Code: ${groupSettings.activeInviteCode}',
+                                          l10n.inviteCodeDisplay(
+                                            groupSettings.activeInviteCode!,
+                                          ),
                                           style: context.khataAmountStyle(
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.w800,
@@ -245,10 +293,10 @@ class SettingsScreen extends StatelessWidget {
                                             ),
                                           );
                                           await AppEasyLoading.showSuccess(
-                                            'Invitation code copied.',
+                                            l10n.invitationCodeCopied,
                                           );
                                         },
-                                        tooltip: 'Copy Invite Code',
+                                        tooltip: l10n.copyInviteCodeTooltip,
                                         icon: Icon(
                                           Icons.copy,
                                           size: 18,
@@ -263,7 +311,7 @@ class SettingsScreen extends StatelessWidget {
                               if (canManageGroups) ...[
                                 const SizedBox(height: KhataSpace.lg),
                                 KhataButton.secondary(
-                                  label: 'Edit Group Settings',
+                                  label: l10n.editGroupSettings,
                                   icon: Icons.edit_outlined,
                                   fullWidth: true,
                                   onPressed: busy
@@ -278,7 +326,7 @@ class SettingsScreen extends StatelessWidget {
                                 if (controller.canManageInvitations) ...[
                                   const SizedBox(height: KhataSpace.sm),
                                   KhataButton.primary(
-                                    label: 'Invitations & Approvals',
+                                    label: l10n.invitationsAndApprovalsTitle,
                                     icon: Icons.vpn_key_outlined,
                                     onPressed: busy
                                         ? null
@@ -288,7 +336,7 @@ class SettingsScreen extends StatelessWidget {
                                 if (controller.canTransferManager) ...[
                                   const SizedBox(height: KhataSpace.sm),
                                   KhataButton.secondary(
-                                    label: 'Transfer Manager Role',
+                                    label: l10n.transferManagerRole,
                                     icon: Icons.swap_horiz_rounded,
                                     fullWidth: true,
                                     onPressed: busy
@@ -311,14 +359,14 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     Text(
-                      'Developed by Shahria',
+                      l10n.developedBy,
                       style: textTheme.bodySmall?.copyWith(
                         color: khata.mutedForeground,
                       ),
                     ),
                     const SizedBox(height: KhataSpace.xs),
                     Text(
-                      'Version 2.5',
+                      l10n.appVersion,
                       style: textTheme.labelSmall?.copyWith(
                         color: khata.mutedForeground,
                       ),
@@ -367,19 +415,18 @@ class SettingsScreen extends StatelessWidget {
   ) async {
     final candidates = await controller.fetchTransferCandidates();
     if (!context.mounted) return;
+    final l10n = context.l10n;
 
     if (candidates.isEmpty) {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('No Eligible Members'),
-          content: const Text(
-            'Only active members who joined with a registered app account can become Manager. Share your invite code so members can join first.',
-          ),
+          title: Text(l10n.noEligibleMembersTitle),
+          content: Text(l10n.noEligibleMembersMessage),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'),
+              child: Text(l10n.ok),
             ),
           ],
         ),
@@ -398,9 +445,8 @@ class SettingsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               KhataSheetHeader(
-                title: 'Transfer Manager Role',
-                subtitle:
-                    'Choose an active registered member to manage ${group.name}. You will stay in the group as a regular Member.',
+                title: l10n.transferManagerRole,
+                subtitle: l10n.transferManagerSubtitle(group.name),
               ),
               const SizedBox(height: KhataSpace.md),
               Flexible(
@@ -436,10 +482,12 @@ class SettingsScreen extends StatelessWidget {
 
     final confirmed = await showKhataConfirmDialog(
       context: context,
-      title: 'Transfer Manager Role?',
-      message:
-          'Transfer management of "${group.name}" to ${selected.displayName}? You will remain a regular Member with all your meal and payment history intact, and ${selected.displayName} will have full Manager control.',
-      confirmLabel: 'Transfer',
+      title: l10n.transferManagerConfirmTitle,
+      message: l10n.transferManagerConfirmMessage(
+        group.name,
+        selected.displayName,
+      ),
+      confirmLabel: l10n.transfer,
       isDestructive: true,
     );
     if (confirmed) {
@@ -451,16 +499,122 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     SettingsScreenController controller,
   ) async {
+    final l10n = context.l10n;
     final confirmed = await showKhataConfirmDialog(
       context: context,
-      title: 'Sign Out?',
-      message:
-          'You will be returned to the sign-in screen. Local data stored on this device will remain intact.',
-      confirmLabel: 'Sign Out',
+      title: l10n.signOutConfirmTitle,
+      message: l10n.signOutConfirmMessage,
+      confirmLabel: l10n.signOut,
     );
     if (confirmed) {
       await controller.signOut();
     }
+  }
+}
+
+class _LanguageOptionRow extends StatelessWidget {
+  final String code;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _LanguageOptionRow({
+    required this.code,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final khata = context.khata;
+    final textTheme = context.khataText;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$title, $subtitle',
+      child: InkWell(
+        onTap: onTap,
+        splashColor: khata.primaryInk.withValues(alpha: 0.06),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KhataSpace.lg,
+              vertical: KhataSpace.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? khata.primarySoft : khata.muted,
+                    borderRadius: BorderRadius.circular(KhataRadius.control),
+                    border: Border.all(
+                      color: selected
+                          ? khata.primaryInk.withValues(alpha: 0.3)
+                          : khata.border,
+                    ),
+                  ),
+                  child: Text(
+                    code == 'bn' ? 'বাং' : 'EN',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: selected
+                          ? khata.primaryInk
+                          : khata.mutedForeground,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: KhataSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: selected
+                              ? khata.primaryInk
+                              : khata.foreground,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: khata.mutedForeground,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: KhataSpace.sm),
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 22,
+                  color: selected ? khata.primaryInk : khata.mutedForeground,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -493,8 +647,9 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Create Mess Group'),
+      title: Text(l10n.createMessGroup),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -502,12 +657,12 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Group Name'),
+              decoration: InputDecoration(labelText: l10n.groupNameLabel),
             ),
             const SizedBox(height: KhataSpace.md),
             TextField(
               controller: _currencyController,
-              decoration: const InputDecoration(labelText: 'Currency Symbol'),
+              decoration: InputDecoration(labelText: l10n.currencySymbolLabel),
             ),
           ],
         ),
@@ -521,12 +676,12 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
                     FocusScope.of(context).unfocus();
                     Navigator.pop(context);
                   },
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
         ),
         Obx(
           () => KhataButton(
-            label: 'Create',
+            label: l10n.create,
             isLoading: widget.controller.isBusy.value,
             onPressed: widget.controller.isBusy.value
                 ? null
@@ -584,8 +739,9 @@ class _EditGroupDialogState extends State<_EditGroupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Edit Group Settings'),
+      title: Text(l10n.editGroupSettings),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -593,23 +749,23 @@ class _EditGroupDialogState extends State<_EditGroupDialog> {
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Group Name'),
+              decoration: InputDecoration(labelText: l10n.groupNameLabel),
             ),
             const SizedBox(height: KhataSpace.md),
             TextField(
               controller: _currencyController,
-              decoration: const InputDecoration(labelText: 'Currency Symbol'),
+              decoration: InputDecoration(labelText: l10n.currencySymbolLabel),
             ),
             const SizedBox(height: KhataSpace.md),
             Obx(
               () => DropdownButtonFormField<GroupStatus>(
                 initialValue: widget.controller.editingGroupStatus.value,
-                decoration: const InputDecoration(labelText: 'Group Status'),
+                decoration: InputDecoration(labelText: l10n.groupStatusLabel),
                 items: GroupStatus.values
                     .map(
                       (status) => DropdownMenuItem<GroupStatus>(
                         value: status,
-                        child: Text(status.label),
+                        child: Text(status.localizedLabel(l10n)),
                       ),
                     )
                     .toList(),
@@ -628,12 +784,12 @@ class _EditGroupDialogState extends State<_EditGroupDialog> {
                     FocusScope.of(context).unfocus();
                     Navigator.pop(context);
                   },
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
         ),
         Obx(
           () => KhataButton(
-            label: 'Save',
+            label: l10n.save,
             isLoading: widget.controller.isBusy.value,
             onPressed: widget.controller.isBusy.value
                 ? null
