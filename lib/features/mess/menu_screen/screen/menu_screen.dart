@@ -61,6 +61,7 @@ class MenuScreen extends StatelessWidget {
                     color: khata.masthead,
                     borderRadius: BorderRadius.circular(KhataRadius.bento),
                     border: Border.all(color: khata.mastheadBorder),
+                    boxShadow: khata.cardShadow,
                   ),
                   child: Row(
                     children: [
@@ -119,16 +120,20 @@ class MenuScreen extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isManager
-                              ? AppColors.expenseBgDark
+                              ? khata.primarySoft
                               : khata.mastheadSurface,
                           borderRadius: BorderRadius.circular(KhataRadius.pill),
-                          border: Border.all(color: khata.mastheadBorder),
+                          border: Border.all(
+                            color: isManager
+                                ? khata.primaryInk.withValues(alpha: 0.2)
+                                : khata.mastheadBorder,
+                          ),
                         ),
                         child: Text(
                           roleLabel,
                           style: context.khataText.labelMedium?.copyWith(
                             color: isManager
-                                ? AppColors.expenseDark
+                                ? khata.primaryInk
                                 : khata.mastheadMuted,
                             fontWeight: FontWeight.w700,
                           ),

@@ -72,7 +72,9 @@ class MealHistorySpreadsheet extends StatelessWidget {
                 child: Column(
                   children: [
                     Container(
-                      color: khata.masthead,
+                      color: khata.isDark
+                          ? khata.masthead
+                          : khata.mastheadSurface,
                       child: const _HeaderCell(label: 'Date', width: 118),
                     ),
                     for (
@@ -250,8 +252,9 @@ class _ScrollableHeaderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final khata = context.khata;
     return Container(
-      color: context.khata.masthead,
+      color: khata.isDark ? khata.masthead : khata.mastheadSurface,
       child: Row(
         children: [
           ...members.map(

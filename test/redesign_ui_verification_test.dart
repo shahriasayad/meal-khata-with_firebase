@@ -78,6 +78,19 @@ void main() {
           greaterThanOrEqualTo(4.5),
           reason: '$mode masthead muted label contrast',
         );
+        if (tokens.isDark) {
+          expect(
+            _relativeLuminance(tokens.masthead),
+            lessThan(0.1),
+            reason: 'dark masthead should remain dark',
+          );
+        } else {
+          expect(
+            _relativeLuminance(tokens.masthead),
+            greaterThan(0.8),
+            reason: 'light masthead should adapt to light theme',
+          );
+        }
         expect(
           _contrastRatio(tokens.meal, tokens.mealBg),
           greaterThanOrEqualTo(4.5),

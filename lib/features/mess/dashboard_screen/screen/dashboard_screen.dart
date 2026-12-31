@@ -23,7 +23,9 @@ class DashboardScreen extends StatelessWidget {
     final khata = context.khata;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: khata.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         key: controller.scaffoldKey,
         body: RefreshIndicator(
@@ -422,16 +424,16 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isShortfall
-                            ? AppColors.dueBgDark
+                            ? khata.dueBg
                             : isSurplus
-                            ? AppColors.advanceBgDark
+                            ? khata.advanceBg
                             : khata.mastheadSurface,
                         borderRadius: BorderRadius.circular(KhataRadius.pill),
                         border: Border.all(
                           color: isShortfall
-                              ? AppColors.dueDark.withValues(alpha: 0.35)
+                              ? khata.due.withValues(alpha: 0.35)
                               : isSurplus
-                              ? AppColors.advanceDark.withValues(alpha: 0.35)
+                              ? khata.advance.withValues(alpha: 0.35)
                               : khata.mastheadBorder,
                         ),
                       ),
@@ -443,9 +445,9 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                             : 'Balanced',
                         style: textTheme.labelMedium?.copyWith(
                           color: isShortfall
-                              ? AppColors.dueDark
+                              ? khata.due
                               : isSurplus
-                              ? AppColors.advanceDark
+                              ? khata.advance
                               : khata.mastheadMuted,
                           fontWeight: FontWeight.w700,
                         ),
@@ -468,7 +470,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                           style: context.khataAmountStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.advanceDark,
+                            color: khata.advance,
                           ),
                         ),
                         Text(
@@ -484,9 +486,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     const SizedBox(height: 6),
                     KhataProportionBar(
                       fraction: coverageRatio,
-                      fillColor: isShortfall
-                          ? AppColors.dueDark
-                          : AppColors.advanceDark,
+                      fillColor: isShortfall ? khata.due : khata.advance,
                       trackColor: khata.mastheadSurface,
                       height: 7,
                     ),
@@ -504,7 +504,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                       child: _MastheadMetricCell(
                         label: 'Total Meals',
                         value: totalMeals.toStringAsFixed(1),
-                        valueColor: AppColors.mealDark,
+                        valueColor: khata.meal,
                       ),
                     ),
                     Container(
@@ -535,9 +535,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                         label: 'Mess Fund',
                         value:
                             '${remainingBalance < 0 ? '-' : ''}$currencySymbol${remainingBalance.abs().toStringAsFixed(0)}',
-                        valueColor: isShortfall
-                            ? AppColors.dueDark
-                            : AppColors.advanceDark,
+                        valueColor: isShortfall ? khata.due : khata.advance,
                       ),
                     ),
                   ],

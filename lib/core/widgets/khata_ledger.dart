@@ -298,6 +298,7 @@ class KhataHeroLedgerCard extends StatelessWidget {
         color: khata.masthead,
         borderRadius: BorderRadius.circular(KhataRadius.bento),
         border: Border.all(color: khata.mastheadBorder),
+        boxShadow: khata.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,9 +377,7 @@ class KhataHeroLedgerCard extends StatelessWidget {
                 child: _HeroSupportingMetric(
                   label: 'Remaining Balance',
                   value: messBalanceValue,
-                  valueColor: balanceIsNegative
-                      ? AppColors.dueDark
-                      : AppColors.advanceDark,
+                  valueColor: balanceIsNegative ? khata.due : khata.advance,
                   onMasthead: true,
                 ),
               ),

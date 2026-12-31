@@ -442,9 +442,9 @@ class AppTheme {
         trackOutlineColor: WidgetStateProperty.all(tokens.border),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? tokens.card : AppColors.mastheadLight,
+        backgroundColor: isDark ? tokens.card : AppColors.primary,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.mastheadForegroundLight,
+          color: isDark ? tokens.foreground : AppColors.onPrimary,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: controlRadius),

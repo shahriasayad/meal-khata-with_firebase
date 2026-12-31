@@ -18,7 +18,7 @@ class AppEasyLoading {
       ..loadingStyle = EasyLoadingStyle.custom
       ..indicatorSize = 36.0
       ..radius = KhataRadius.card
-      ..backgroundColor = AppColors.mastheadLight
+      ..backgroundColor = AppColors.primary
       ..indicatorColor = AppColors.onPrimary
       ..textColor = AppColors.onPrimary
       ..progressColor = AppColors.onPrimary

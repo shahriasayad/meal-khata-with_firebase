@@ -101,7 +101,9 @@ class AuthPageShell extends StatelessWidget {
     final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: khata.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: khata.canvas,
         appBar: appBar,

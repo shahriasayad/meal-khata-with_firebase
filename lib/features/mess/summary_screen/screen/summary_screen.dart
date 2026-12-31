@@ -214,6 +214,7 @@ class _StatementHeaderBlock extends StatelessWidget {
         color: khata.masthead,
         borderRadius: BorderRadius.circular(KhataRadius.bento),
         border: Border.all(color: khata.mastheadBorder),
+        boxShadow: khata.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,7 +247,7 @@ class _StatementHeaderBlock extends StatelessWidget {
               TextButton.icon(
                 onPressed: onExportPdf,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.expenseDark,
+                  foregroundColor: khata.expense,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
@@ -281,7 +282,7 @@ class _StatementHeaderBlock extends StatelessWidget {
                 child: _StatementKpi(
                   label: 'Total Meals',
                   value: totalMeals.toStringAsFixed(2),
-                  valueColor: AppColors.mealDark,
+                  valueColor: khata.meal,
                 ),
               ),
               Container(
@@ -294,7 +295,7 @@ class _StatementHeaderBlock extends StatelessWidget {
                 child: _StatementKpi(
                   label: 'Total Expenses',
                   value: '$currencySymbol${totalExpenses.toStringAsFixed(2)}',
-                  valueColor: AppColors.expenseDark,
+                  valueColor: khata.expense,
                 ),
               ),
             ],

@@ -20,12 +20,12 @@ class AppColors {
   static const Color mutedForegroundLight = Color(0xFF4A5568);
   static const Color borderLight = Color(0xFFDFE4EC);
 
-  // Editorial masthead band (deep ink canvas for Dashboard & Auth)
-  static const Color mastheadLight = Color(0xFF0F172A);
-  static const Color mastheadSurfaceLight = Color(0xFF1A253D);
-  static const Color mastheadForegroundLight = Color(0xFFF8FAFC);
-  static const Color mastheadMutedLight = Color(0xFFA8B6CE);
-  static const Color mastheadBorderLight = Color(0xFF283652);
+  // Editorial masthead band (adapts to light & dark themes)
+  static const Color mastheadLight = Color(0xFFFFFFFF);
+  static const Color mastheadSurfaceLight = Color(0xFFF1F5F9);
+  static const Color mastheadForegroundLight = Color(0xFF0B1220);
+  static const Color mastheadMutedLight = Color(0xFF4A5568);
+  static const Color mastheadBorderLight = Color(0xFFDFE4EC);
 
   // Purpose-coded functional accents (Light, all >= 4.5:1 WCAG AA)
   static const Color mealLight = Color(0xFF92400E);
