@@ -53,6 +53,56 @@ class InMemoryGroupBackend implements GroupDataSource, RoleDataSource {
   }
 
   @override
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) =>
+      const Stream<MembershipModel?>.empty();
+
+  @override
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
+  }) async {
+    final group = groupsById[groupId];
+    final currentMember = membershipsByGroup[groupId]?[currentManagerUid];
+    final targetMember = membershipsByGroup[groupId]?[targetUserId];
+    final hasAccount =
+        targetMember?.email != null && targetMember!.email!.trim().isNotEmpty;
+
+    RoleRepository.validateManagerTransfer(
+      group: group,
+      currentManagerUid: currentManagerUid,
+      currentMember: currentMember,
+      targetUserId: targetUserId,
+      targetMember: targetMember,
+      targetHasAccount: hasAccount,
+    );
+
+    final updatedGroup = group!.copyWith(
+      managerUid: targetUserId,
+      updatedAt: now,
+    );
+    final previousManager = currentMember!.copyWith(
+      role: MemberRole.member,
+      updatedAt: now,
+    );
+    final newManager = targetMember!.copyWith(
+      role: MemberRole.manager,
+      updatedAt: now,
+    );
+
+    groupsById[groupId] = updatedGroup;
+    membershipsByGroup[groupId]![currentManagerUid] = previousManager;
+    membershipsByGroup[groupId]![targetUserId] = newManager;
+
+    return ManagerTransferResult(
+      updatedGroup: updatedGroup,
+      previousManagerMembership: previousManager,
+      newManagerMembership: newManager,
+    );
+  }
+
+  @override
   Future<List<MembershipModel>> fetchActiveMembershipsForUser(
     String userId,
   ) async {
@@ -488,6 +538,154 @@ void main() {
         requesterUid: manager.uid,
       );
       expect(secondSettings?.currencySymbol, '\$');
+    });
+
+    test('atomic Manager role transfer hands ownership to active registered member and enforces all security invariants', () async {
+      final backend = InMemoryGroupBackend();
+      final groupRepo = GroupRepository(dataSource: backend);
+      final roleRepo = RoleRepository(dataSource: backend);
+
+      final manager = _buildUser(
+        uid: 'mgr_owner',
+        name: 'Original Manager',
+        email: 'owner@example.com',
+        role: MemberRole.manager,
+      );
+      final created = await groupRepo.createGroup(
+        creator: manager,
+        name: 'Room 702',
+      );
+      final groupId = created.group.id;
+
+      // Active registered member (has account email)
+      await groupRepo.addMemberToGroup(
+        groupId: groupId,
+        managerUid: manager.uid,
+        targetUid: 'mem_registered',
+        displayName: 'Registered Member',
+        email: 'registered@example.com',
+      );
+
+      // Manual roster-only member (no email / no Firebase Auth account)
+      await groupRepo.addMemberToGroup(
+        groupId: groupId,
+        managerUid: manager.uid,
+        targetUid: 'mem_manual',
+        displayName: 'Offline Roster Member',
+      );
+
+      // Pending member
+      final now = DateTime.now();
+      await backend.saveMembership(
+        MembershipModel(
+          id: 'mem_pending',
+          groupId: groupId,
+          userId: 'mem_pending',
+          displayName: 'Pending Member',
+          email: 'pending@example.com',
+          role: MemberRole.member,
+          status: MembershipStatus.pending,
+          joinedAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // 1. Blocks transfer to self
+      await expectLater(
+        () => roleRepo.transferManagerRole(
+          groupId: groupId,
+          currentManagerUid: manager.uid,
+          targetUserId: manager.uid,
+        ),
+        throwsA(
+          isA<RoleAuthorizationException>().having(
+            (e) => e.code,
+            'code',
+            'cannot-transfer-to-self',
+          ),
+        ),
+      );
+
+      // 2. Blocks transfer to manual-only member without registered account
+      await expectLater(
+        () => roleRepo.transferManagerRole(
+          groupId: groupId,
+          currentManagerUid: manager.uid,
+          targetUserId: 'mem_manual',
+        ),
+        throwsA(
+          isA<RoleAuthorizationException>().having(
+            (e) => e.code,
+            'code',
+            'unregistered-member',
+          ),
+        ),
+      );
+
+      // 3. Blocks transfer to pending member
+      await expectLater(
+        () => roleRepo.transferManagerRole(
+          groupId: groupId,
+          currentManagerUid: manager.uid,
+          targetUserId: 'mem_pending',
+        ),
+        throwsA(
+          isA<RoleAuthorizationException>().having(
+            (e) => e.code,
+            'code',
+            'invalid-target',
+          ),
+        ),
+      );
+
+      // 4. Blocks transfer attempted by regular Member
+      await expectLater(
+        () => roleRepo.transferManagerRole(
+          groupId: groupId,
+          currentManagerUid: 'mem_registered',
+          targetUserId: manager.uid,
+        ),
+        throwsA(
+          isA<RoleAuthorizationException>().having(
+            (e) => e.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+
+      // 5. Succeeds atomically for active registered member
+      final result = await roleRepo.transferManagerRole(
+        groupId: groupId,
+        currentManagerUid: manager.uid,
+        targetUserId: 'mem_registered',
+      );
+
+      expect(result.updatedGroup?.managerUid, 'mem_registered');
+      expect(result.newManagerMembership.role, MemberRole.manager);
+      expect(result.newManagerMembership.isActive, isTrue);
+      expect(result.previousManagerMembership.role, MemberRole.member);
+      expect(result.previousManagerMembership.isActive, isTrue);
+
+      // Original Manager loses Manager write permissions but stays active member
+      await expectLater(
+        () => groupRepo.updateGroup(
+          groupId: groupId,
+          managerUid: manager.uid,
+          name: 'Unauthorized Rename',
+        ),
+        throwsA(isA<RoleAuthorizationException>()),
+      );
+
+      // New Manager now has full control (and can transfer onward)
+      final renamed = await groupRepo.updateGroup(
+        groupId: groupId,
+        managerUid: 'mem_registered',
+        name: 'Room 702 Updated',
+      );
+      expect(renamed.name, 'Room 702 Updated');
+      expect(renamed.managerUid, 'mem_registered');
+      expect(renamed.createdBy, manager.uid);
     });
   });
 

@@ -7,6 +7,7 @@ import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/group_model.dart';
+import '../../../../data/models/membership_model.dart';
 import '../controller/settings_screen_controller.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -284,6 +285,21 @@ class SettingsScreen extends StatelessWidget {
                                         : controller.openInvitationsScreen,
                                   ),
                                 ],
+                                if (controller.canTransferManager) ...[
+                                  const SizedBox(height: KhataSpace.sm),
+                                  KhataButton.secondary(
+                                    label: 'Transfer Manager Role',
+                                    icon: Icons.swap_horiz_rounded,
+                                    fullWidth: true,
+                                    onPressed: busy
+                                        ? null
+                                        : () => _showTransferManagerSheet(
+                                            context,
+                                            controller,
+                                            activeGroup,
+                                          ),
+                                  ),
+                                ],
                               ],
                             ],
                           ),
@@ -342,6 +358,93 @@ class SettingsScreen extends StatelessWidget {
         settings: settings,
       ),
     );
+  }
+
+  Future<void> _showTransferManagerSheet(
+    BuildContext context,
+    SettingsScreenController controller,
+    GroupModel group,
+  ) async {
+    final candidates = await controller.fetchTransferCandidates();
+    if (!context.mounted) return;
+
+    if (candidates.isEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('No Eligible Members'),
+          content: const Text(
+            'Only active members who joined with a registered app account can become Manager. Share your invite code so members can join first.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<MembershipModel>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, KhataSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KhataSheetHeader(
+                title: 'Transfer Manager Role',
+                subtitle:
+                    'Choose an active registered member to manage ${group.name}. You will stay in the group as a regular Member.',
+              ),
+              const SizedBox(height: KhataSpace.md),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: candidates.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, index) {
+                    final member = candidates[index];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: KhataAvatar(
+                        name: member.displayName,
+                        radius: 18,
+                      ),
+                      title: Text(member.displayName),
+                      subtitle: member.email != null
+                          ? Text(member.email!)
+                          : null,
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.pop(sheetContext, member),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (selected == null || !context.mounted) return;
+
+    final confirmed = await showKhataConfirmDialog(
+      context: context,
+      title: 'Transfer Manager Role?',
+      message:
+          'Transfer management of "${group.name}" to ${selected.displayName}? You will remain a regular Member with all your meal and payment history intact, and ${selected.displayName} will have full Manager control.',
+      confirmLabel: 'Transfer',
+      isDestructive: true,
+    );
+    if (confirmed) {
+      await controller.transferManagerRole(selected);
+    }
   }
 
   Future<void> _showSignOutConfirm(

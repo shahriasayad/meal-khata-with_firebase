@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../data/local/hive/hive_constants.dart';
+import '../../../data/models/membership_model.dart';
 import '../../../data/models/mess_models.dart';
 import '../../../data/repositories/deposit_repository.dart';
 import '../../../data/repositories/expense_repository.dart';
@@ -37,6 +38,7 @@ class MessViewModel extends GetxController {
   final ExpenseRepository _expenseRepository;
 
   final members = <Member>[].obs;
+  final memberships = <MembershipModel>[].obs;
   final mealEntries = <MealEntry>[].obs;
   final expenses = <Expense>[].obs;
   final payments = <Payment>[].obs;
@@ -54,7 +56,7 @@ class MessViewModel extends GetxController {
   final isExpensesLoading = false.obs;
   final expensesError = RxnString();
 
-  StreamSubscription<List<Member>>? _membersSubscription;
+  StreamSubscription<List<MembershipModel>>? _membersSubscription;
   StreamSubscription<List<MealEntry>>? _mealsSubscription;
   StreamSubscription<List<Payment>>? _depositsSubscription;
   StreamSubscription<List<Expense>>? _expensesSubscription;
@@ -170,6 +172,7 @@ class MessViewModel extends GetxController {
       membersError.value = null;
       if (wasBound) {
         members.clear();
+        memberships.clear();
       }
       return;
     }
@@ -181,15 +184,19 @@ class MessViewModel extends GetxController {
     _membersSubscription?.cancel();
     _boundMembersGroupId = normalized;
     members.clear();
+    memberships.clear();
     isMembersLoading.value = true;
     membersError.value = null;
 
     _membersSubscription = _groupMemberRepository
-        .watchGroupMembers(groupId: normalized)
+        .watchGroupMemberships(groupId: normalized)
         .listen(
           (items) {
             if (_boundMembersGroupId != normalized) return;
-            members.assignAll(items);
+            memberships.assignAll(items);
+            members.assignAll(
+              items.map((m) => Member(id: m.userId, name: m.displayName)),
+            );
             isMembersLoading.value = false;
             membersError.value = null;
           },

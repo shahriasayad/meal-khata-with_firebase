@@ -13,6 +13,7 @@ import '../../../../data/local/hive/hive_backup_service.dart';
 import '../../../../data/migration/hive_migration_models.dart';
 import '../../../../data/migration/hive_to_firestore_migration_service.dart';
 import '../../../../data/models/group_model.dart';
+import '../../../../data/models/membership_model.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
@@ -67,6 +68,56 @@ class SettingsScreenController extends GetxController {
 
   bool get canManageInvitations =>
       _authViewModel.hasPermission(AppPermission.manageInvitations);
+
+  bool get canTransferManager => _authViewModel.canTransferManager;
+
+  Future<List<MembershipModel>> fetchTransferCandidates() async {
+    if (!canTransferManager) return <MembershipModel>[];
+    try {
+      return await _authViewModel.fetchTransferCandidates();
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return <MembershipModel>[];
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return <MembershipModel>[];
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError('Unable to load eligible members right now.'),
+      );
+      return <MembershipModel>[];
+    }
+  }
+
+  Future<bool> transferManagerRole(MembershipModel target) async {
+    if (!canTransferManager || isBusy.value) return false;
+    isBusy.value = true;
+    unawaited(AppEasyLoading.showLoading('Transferring Manager role...'));
+    try {
+      await _authViewModel.transferManagerRole(targetUserId: target.userId);
+      unawaited(
+        AppEasyLoading.showSuccess(
+          'Manager role transferred to ${target.displayName}.',
+        ),
+      );
+      return true;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+      return false;
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError(
+          'Unable to transfer Manager role. Please try again.',
+        ),
+      );
+      return false;
+    } finally {
+      isBusy.value = false;
+    }
+  }
 
   void openInvitationsScreen() {
     if (!_authViewModel.guardPermission(AppPermission.manageInvitations)) {

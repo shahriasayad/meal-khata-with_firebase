@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/permissions/role_permissions.dart';
 import '../../core/utils/invitation_code_security.dart';
+import '../models/group_model.dart';
 import '../models/invitation_model.dart';
 import '../models/membership_model.dart';
 import '../models/user_model.dart';
@@ -22,10 +23,25 @@ class RoleAuthorizationException implements Exception {
   String toString() => message;
 }
 
+class ManagerTransferResult {
+  final GroupModel? updatedGroup;
+  final MembershipModel previousManagerMembership;
+  final MembershipModel newManagerMembership;
+
+  const ManagerTransferResult({
+    this.updatedGroup,
+    required this.previousManagerMembership,
+    required this.newManagerMembership,
+  });
+}
+
 abstract class RoleDataSource {
   bool get isAvailable;
 
   Future<MembershipModel?> fetchMembership(String groupId, String userId);
+
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) =>
+      const Stream<MembershipModel?>.empty();
 
   Future<MembershipModel?> fetchFirstMembershipForUser(String userId);
 
@@ -34,6 +50,13 @@ abstract class RoleDataSource {
   Future<void> saveMembership(
     MembershipModel membership, {
     int memberCountDelta = 0,
+  });
+
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
   });
 
   Future<InvitationModel?> fetchInvitation(String invitationId);
@@ -67,6 +90,14 @@ class FirestoreRoleDataSource implements RoleDataSource {
         .typedGroupMemberDoc(groupId, userId)
         .get();
     return snapshot.data();
+  }
+
+  @override
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) {
+    return _firebaseService
+        .typedGroupMemberDoc(groupId, userId)
+        .snapshots()
+        .map((snap) => snap.data());
   }
 
   @override
@@ -126,6 +157,85 @@ class FirestoreRoleDataSource implements RoleDataSource {
       FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
     });
     await batch.commit();
+  }
+
+  @override
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
+  }) async {
+    final groupRef = _firebaseService.typedGroupDoc(groupId);
+    final rawGroupRef = _firebaseService.groupDoc(groupId);
+    final currentRef = _firebaseService.typedGroupMemberDoc(
+      groupId,
+      currentManagerUid,
+    );
+    final rawCurrentRef = _firebaseService.groupMemberDoc(
+      groupId,
+      currentManagerUid,
+    );
+    final targetRef = _firebaseService.typedGroupMemberDoc(
+      groupId,
+      targetUserId,
+    );
+    final rawTargetRef = _firebaseService.groupMemberDoc(
+      groupId,
+      targetUserId,
+    );
+
+    return _firebaseService.runTransaction<ManagerTransferResult>((
+      transaction,
+    ) async {
+      final groupSnap = await transaction.get(groupRef);
+      final currentSnap = await transaction.get(currentRef);
+      final targetSnap = await transaction.get(targetRef);
+
+      final group = groupSnap.data();
+      final currentMember = currentSnap.data();
+      final targetMember = targetSnap.data();
+
+      RoleRepository.validateManagerTransfer(
+        group: group,
+        currentManagerUid: currentManagerUid,
+        currentMember: currentMember,
+        targetUserId: targetUserId,
+        targetMember: targetMember,
+        // Firestore Security Rules enforce exists(users/{targetUserId}) server-side;
+        // client verifies targetMember has a registered email.
+        targetHasAccount: true,
+      );
+
+      final ts = Timestamp.fromDate(now);
+      transaction.update(rawTargetRef, <String, dynamic>{
+        FirebaseConstants.fieldRole: MemberRole.manager.value,
+        FirebaseConstants.fieldUpdatedAt: ts,
+      });
+      transaction.update(rawCurrentRef, <String, dynamic>{
+        FirebaseConstants.fieldRole: MemberRole.member.value,
+        FirebaseConstants.fieldUpdatedAt: ts,
+      });
+      transaction.update(rawGroupRef, <String, dynamic>{
+        FirebaseConstants.fieldManagerUid: targetUserId,
+        FirebaseConstants.fieldUpdatedAt: ts,
+      });
+
+      return ManagerTransferResult(
+        updatedGroup: group!.copyWith(
+          managerUid: targetUserId,
+          updatedAt: now,
+        ),
+        previousManagerMembership: currentMember!.copyWith(
+          role: MemberRole.member,
+          updatedAt: now,
+        ),
+        newManagerMembership: targetMember!.copyWith(
+          role: MemberRole.manager,
+          updatedAt: now,
+        ),
+      );
+    });
   }
 
   @override
@@ -281,6 +391,126 @@ class RoleRepository {
         code: 'permission-denied',
         message: 'This invitation code was issued for a different email.',
       );
+    }
+  }
+
+  static void validateManagerTransfer({
+    required GroupModel? group,
+    required String currentManagerUid,
+    required MembershipModel? currentMember,
+    required String targetUserId,
+    required MembershipModel? targetMember,
+    required bool targetHasAccount,
+  }) {
+    if (currentManagerUid.trim().isEmpty || targetUserId.trim().isEmpty) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-transfer',
+        message: 'Valid current Manager and target member IDs are required.',
+      );
+    }
+
+    if (currentManagerUid.trim() == targetUserId.trim()) {
+      throw const RoleAuthorizationException(
+        code: 'cannot-transfer-to-self',
+        message: 'You are already the Manager of this group.',
+      );
+    }
+
+    if (currentMember == null ||
+        !currentMember.isActive ||
+        !currentMember.role.isManager) {
+      throw const RoleAuthorizationException(
+        code: 'permission-denied',
+        message: 'Only an active group Manager can transfer management.',
+      );
+    }
+
+    if (group == null || !group.isActive) {
+      throw const RoleAuthorizationException(
+        code: 'not-found',
+        message: 'Active mess group not found.',
+      );
+    }
+
+    if (group.managerUid != currentManagerUid.trim()) {
+      throw const RoleAuthorizationException(
+        code: 'permission-denied',
+        message: 'Only the current group Manager can transfer ownership.',
+      );
+    }
+
+    if (targetMember == null || !targetMember.isActive) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-target',
+        message: 'Only an active group member can become the new Manager.',
+      );
+    }
+
+    if (targetMember.role.isManager) {
+      throw const RoleAuthorizationException(
+        code: 'already-manager',
+        message: 'Selected member is already a Manager.',
+      );
+    }
+
+    final hasEmail =
+        targetMember.email != null && targetMember.email!.trim().isNotEmpty;
+    if (!targetHasAccount || !hasEmail) {
+      throw const RoleAuthorizationException(
+        code: 'unregistered-member',
+        message:
+            'Only a member with a registered app account can become Manager.',
+      );
+    }
+  }
+
+  Stream<MembershipModel?> watchMembership({
+    required String groupId,
+    required String userId,
+  }) {
+    if (!_dataSource.isAvailable ||
+        groupId.trim().isEmpty ||
+        userId.trim().isEmpty) {
+      return const Stream<MembershipModel?>.empty();
+    }
+    return _dataSource.watchMembership(groupId.trim(), userId.trim());
+  }
+
+  Future<ManagerTransferResult> transferManagerRole({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+  }) async {
+    final trimmedGroup = groupId.trim();
+    final trimmedCurrent = currentManagerUid.trim();
+    final trimmedTarget = targetUserId.trim();
+
+    if (trimmedGroup.isEmpty ||
+        trimmedCurrent.isEmpty ||
+        trimmedTarget.isEmpty) {
+      throw const RoleAuthorizationException(
+        code: 'invalid-transfer',
+        message: 'Group, current Manager, and target member are required.',
+      );
+    }
+
+    if (trimmedCurrent == trimmedTarget) {
+      throw const RoleAuthorizationException(
+        code: 'cannot-transfer-to-self',
+        message: 'You are already the Manager of this group.',
+      );
+    }
+
+    try {
+      return await _dataSource.transferManagerAtomically(
+        groupId: trimmedGroup,
+        currentManagerUid: trimmedCurrent,
+        targetUserId: trimmedTarget,
+        now: DateTime.now(),
+      );
+    } catch (error) {
+      if (error is RoleAuthorizationException) rethrow;
+      throw FirebaseAuthErrorMapper.map(error);
     }
   }
 

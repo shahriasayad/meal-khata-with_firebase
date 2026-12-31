@@ -626,6 +626,18 @@ class _InMemoryAuthTestRoleStore implements RoleDataSource {
   ) async => membershipsByGroup[groupId]?[userId];
 
   @override
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) =>
+      const Stream<MembershipModel?>.empty();
+
+  @override
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
+  }) => throw UnimplementedError();
+
+  @override
   Future<MembershipModel?> fetchFirstMembershipForUser(String userId) async {
     for (final map in membershipsByGroup.values) {
       if (map.containsKey(userId)) return map[userId];

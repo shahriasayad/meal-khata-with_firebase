@@ -115,10 +115,12 @@ class GroupMemberRepository {
 
   bool get isAvailable => _dataSource.isAvailable;
 
-  Stream<List<Member>> watchGroupMembers({required String groupId}) {
+  Stream<List<MembershipModel>> watchGroupMemberships({
+    required String groupId,
+  }) {
     final trimmed = groupId.trim();
     if (!_dataSource.isAvailable || trimmed.isEmpty) {
-      return Stream<List<Member>>.value(const <Member>[]);
+      return Stream<List<MembershipModel>>.value(const <MembershipModel>[]);
     }
     return _dataSource.watchGroupMembers(trimmed).map((memberships) {
       final filtered =
@@ -137,10 +139,16 @@ class GroupMemberRepository {
                 b.displayName.toLowerCase(),
               );
             });
-      return filtered
-          .map((m) => Member(id: m.userId, name: m.displayName))
-          .toList();
+      return filtered;
     });
+  }
+
+  Stream<List<Member>> watchGroupMembers({required String groupId}) {
+    return watchGroupMemberships(groupId: groupId).map(
+      (items) => items
+          .map((m) => Member(id: m.userId, name: m.displayName))
+          .toList(),
+    );
   }
 
   Future<Member> addMember({

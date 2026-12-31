@@ -217,7 +217,8 @@ service cloud.firestore {
         && existsAfter(settingsDocPath(groupId, 'general'));
 
       // Active Group Managers can update group metadata; group ownership
-      // (managerUid) cannot be changed by Members or non-owner co-managers.
+      // (managerUid) can only be transferred by the current owner to an active
+      // registered Member who is atomically promoted to Manager in the same transaction.
       allow update: if isGroupManager(groupId)
         && request.resource.data.id == resource.data.id
         && request.resource.data.createdBy == resource.data.createdBy
@@ -227,9 +228,12 @@ service cloud.firestore {
           request.resource.data.managerUid == resource.data.managerUid
           || (
             resource.data.managerUid == request.auth.uid
+            && request.resource.data.managerUid != request.auth.uid
+            && exists(userDocPath(request.resource.data.managerUid))
             && exists(memberDocPath(groupId, request.resource.data.managerUid))
             && get(memberDocPath(groupId, request.resource.data.managerUid)).data.status == 'active'
-            && get(memberDocPath(groupId, request.resource.data.managerUid)).data.role == 'manager'
+            && getAfter(memberDocPath(groupId, request.resource.data.managerUid)).data.status == 'active'
+            && getAfter(memberDocPath(groupId, request.resource.data.managerUid)).data.role == 'manager'
           )
         );
 
@@ -299,13 +303,27 @@ service cloud.firestore {
         );
 
         allow update: if isSignedIn() && (
-          // Active Group Manager managing roles, status, approvals, or ordering
+          // Active Group Manager managing roles, status, approvals, or ordering.
+          // A Manager cannot demote/deactivate themselves unless group ownership
+          // is atomically handed to another active Manager in the same transaction.
           (
             isGroupManager(groupId)
             && request.resource.data.userId == resource.data.userId
             && request.resource.data.groupId == resource.data.groupId
             && isValidRole(request.resource.data.role)
             && isValidMembershipStatus(request.resource.data.status)
+            && (
+              memberUid != request.auth.uid
+              || (
+                request.resource.data.role == 'manager'
+                && request.resource.data.status == 'active'
+              )
+              || (
+                getAfter(groupDocPath(groupId)).data.managerUid != request.auth.uid
+                && getAfter(memberDocPath(groupId, getAfter(groupDocPath(groupId)).data.managerUid)).data.role == 'manager'
+                && getAfter(memberDocPath(groupId, getAfter(groupDocPath(groupId)).data.managerUid)).data.status == 'active'
+              )
+            )
           )
           ||
           // Active Member voluntarily leaving group (cannot change role)

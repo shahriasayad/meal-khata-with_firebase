@@ -88,43 +88,46 @@ class MembersScreen extends StatelessWidget {
                         ),
                         buildDefaultDragHandles: false,
                         itemCount: memberList.length,
-                        itemBuilder: (_, int index) => Container(
-                          key: ValueKey(memberList[index].id),
-                          decoration: BoxDecoration(
-                            color: khata.card,
-                            border: Border(
-                              top: index == 0
-                                  ? BorderSide(color: khata.border)
-                                  : BorderSide.none,
-                              left: BorderSide(color: khata.border),
-                              right: BorderSide(color: khata.border),
-                              bottom: BorderSide(color: khata.border),
+                        itemBuilder: (_, int index) {
+                          final member = memberList[index];
+                          return Container(
+                            key: ValueKey(member.id),
+                            decoration: BoxDecoration(
+                              color: khata.card,
+                              border: Border(
+                                top: index == 0
+                                    ? BorderSide(color: khata.border)
+                                    : BorderSide.none,
+                                left: BorderSide(color: khata.border),
+                                right: BorderSide(color: khata.border),
+                                bottom: BorderSide(color: khata.border),
+                              ),
+                              borderRadius: BorderRadius.vertical(
+                                top: index == 0
+                                    ? const Radius.circular(KhataRadius.card)
+                                    : Radius.zero,
+                                bottom: index == memberList.length - 1
+                                    ? const Radius.circular(KhataRadius.card)
+                                    : Radius.zero,
+                              ),
                             ),
-                            borderRadius: BorderRadius.vertical(
-                              top: index == 0
-                                  ? const Radius.circular(KhataRadius.card)
-                                  : Radius.zero,
-                              bottom: index == memberList.length - 1
-                                  ? const Radius.circular(KhataRadius.card)
-                                  : Radius.zero,
+                            child: _MemberRosterRow(
+                              member: member,
+                              index: index,
+                              canManage: true,
+                              isManager: controller.isMemberManager(member.id),
+                              isYou: controller.isCurrentUser(member.id),
+                              canDelete: controller.canDeleteMember(member.id),
+                              onEdit: () => _showMemberDialog(
+                                context,
+                                controller,
+                                existing: member,
+                              ),
+                              onDelete: () =>
+                                  _confirmDelete(context, controller, member),
                             ),
-                          ),
-                          child: _MemberRosterRow(
-                            member: memberList[index],
-                            index: index,
-                            canManage: true,
-                            onEdit: () => _showMemberDialog(
-                              context,
-                              controller,
-                              existing: memberList[index],
-                            ),
-                            onDelete: () => _confirmDelete(
-                              context,
-                              controller,
-                              memberList[index],
-                            ),
-                          ),
-                        ),
+                          );
+                        },
                         onReorderItem: controller.reorderMembers,
                       )
                     : ListView(
@@ -144,6 +147,13 @@ class MembersScreen extends StatelessWidget {
                                   member: memberList[i],
                                   index: i,
                                   canManage: false,
+                                  isManager: controller.isMemberManager(
+                                    memberList[i].id,
+                                  ),
+                                  isYou: controller.isCurrentUser(
+                                    memberList[i].id,
+                                  ),
+                                  canDelete: false,
                                 ),
                             ],
                           ),
@@ -170,6 +180,7 @@ class MembersScreen extends StatelessWidget {
     MembersScreenController controller, {
     Member? existing,
   }) async {
+    controller.prepareMemberInput(existing);
     await showDialog<void>(
       context: context,
       builder: (_) =>
@@ -200,6 +211,9 @@ class _MemberRosterRow extends StatelessWidget {
   final Member member;
   final int index;
   final bool canManage;
+  final bool isManager;
+  final bool isYou;
+  final bool canDelete;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -208,6 +222,9 @@ class _MemberRosterRow extends StatelessWidget {
     required this.member,
     required this.index,
     required this.canManage,
+    required this.isManager,
+    required this.isYou,
+    required this.canDelete,
     this.onEdit,
     this.onDelete,
   });
@@ -250,11 +267,28 @@ class _MemberRosterRow extends StatelessWidget {
           KhataAvatar(name: member.name, radius: 18),
           const SizedBox(width: KhataSpace.md),
           Expanded(
-            child: Text(
-              member.name,
-              style: textTheme.titleMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Wrap(
+              spacing: KhataSpace.xs,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  member.name,
+                  style: textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (isManager)
+                  const KhataBadge(
+                    label: 'Manager',
+                    tone: KhataBadgeTone.advance,
+                  ),
+                if (isYou)
+                  const KhataBadge(
+                    label: 'You',
+                    tone: KhataBadgeTone.neutral,
+                  ),
+              ],
             ),
           ),
           if (canManage) ...[
@@ -264,13 +298,14 @@ class _MemberRosterRow extends StatelessWidget {
               iconSize: 20,
               onPressed: onEdit,
             ),
-            KhataIconButton(
-              icon: Icons.delete_outline,
-              tooltip: 'Delete ${member.name}',
-              iconSize: 20,
-              color: khata.destructiveInk,
-              onPressed: onDelete,
-            ),
+            if (canDelete)
+              KhataIconButton(
+                icon: Icons.delete_outline,
+                tooltip: 'Delete ${member.name}',
+                iconSize: 20,
+                color: khata.destructiveInk,
+                onPressed: onDelete,
+              ),
           ],
         ],
       ),
@@ -278,38 +313,19 @@ class _MemberRosterRow extends StatelessWidget {
   }
 }
 
-class _MemberFormDialog extends StatefulWidget {
+class _MemberFormDialog extends StatelessWidget {
   final MembersScreenController controller;
   final Member? existing;
 
   const _MemberFormDialog({required this.controller, this.existing});
 
   @override
-  State<_MemberFormDialog> createState() => _MemberFormDialogState();
-}
-
-class _MemberFormDialogState extends State<_MemberFormDialog> {
-  late final TextEditingController _textController;
-
-  @override
-  void initState() {
-    super.initState();
-    _textController = TextEditingController(text: widget.existing?.name ?? '');
-  }
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isEdit = widget.existing != null;
+    final isEdit = existing != null;
     return AlertDialog(
       title: Text(isEdit ? 'Edit Member' : 'Add Member'),
       content: TextField(
-        controller: _textController,
+        controller: controller.nameInputController,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         decoration: const InputDecoration(
@@ -325,17 +341,17 @@ class _MemberFormDialogState extends State<_MemberFormDialog> {
         KhataButton(
           label: isEdit ? 'Save' : 'Add',
           onPressed: () {
-            final trimmed = _textController.text.trim();
+            final trimmed = controller.nameInputController.text.trim();
             if (trimmed.isEmpty) {
               AppEasyLoading.showError('Please enter a member name.');
               return;
             }
             Navigator.pop(context);
             if (isEdit) {
-              widget.controller.updateMember(widget.existing!.id, trimmed);
+              controller.updateMember(existing!.id, trimmed);
               AppEasyLoading.showSuccess('Member updated.');
             } else {
-              widget.controller.addMember(trimmed);
+              controller.addMember(trimmed);
               AppEasyLoading.showSuccess('Member added.');
             }
           },

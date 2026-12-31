@@ -52,6 +52,18 @@ class SerializedInvitationStore implements RoleDataSource, GroupDataSource {
   ) async => membershipsByGroup[groupId]?[userId];
 
   @override
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) =>
+      const Stream<MembershipModel?>.empty();
+
+  @override
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
+  }) => throw UnimplementedError();
+
+  @override
   Future<List<MembershipModel>> fetchActiveMembershipsForUser(
     String userId,
   ) async {

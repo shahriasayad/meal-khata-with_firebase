@@ -38,6 +38,8 @@ class AuthViewModel extends GetxController {
   final activeGroupSettings = Rxn<GroupSettingsModel>();
 
   StreamSubscription<AuthSessionUser?>? _authSubscription;
+  StreamSubscription<MembershipModel?>? _membershipSubscription;
+  String? _watchedMembershipKey;
   bool _isRegistering = false;
   bool _isSigningIn = false;
 
@@ -81,6 +83,16 @@ class AuthViewModel extends GetxController {
   bool get hasActiveGroup => activeGroup.value != null;
 
   bool get hasMultipleGroups => userGroups.length > 1;
+
+  bool get canTransferManager {
+    final uid = currentUser.value?.uid;
+    final group = activeGroup.value;
+    return isManager &&
+        uid != null &&
+        group != null &&
+        group.isActive &&
+        group.managerUid == uid;
+  }
 
   bool hasPermission(AppPermission permission) {
     return RolePermissionService.hasPermission(
@@ -196,6 +208,9 @@ class AuthViewModel extends GetxController {
           .resolveActiveMembershipForUser(resolvedProfile);
       if (currentUser.value?.uid == resolvedProfile.uid) {
         activeMembership.value = fallbackMembership;
+        if (fallbackMembership != null) {
+          _watchMembership(fallbackMembership.groupId, resolvedProfile.uid);
+        }
       }
       return;
     }
@@ -218,7 +233,61 @@ class AuthViewModel extends GetxController {
     if (currentUser.value?.uid == resolvedProfile.uid) {
       activeMembership.value = membership;
       activeGroupSettings.value = settings;
+      _watchMembership(selectedGroup.id, resolvedProfile.uid);
     }
+  }
+
+  void _watchMembership(String groupId, String userId) {
+    final key = '$groupId::$userId';
+    if (_watchedMembershipKey == key && _membershipSubscription != null) {
+      return;
+    }
+    _membershipSubscription?.cancel();
+    _watchedMembershipKey = key;
+
+    _membershipSubscription = _roleRepository
+        .watchMembership(groupId: groupId, userId: userId)
+        .listen((updated) async {
+          if (currentUser.value?.uid != userId) return;
+
+          final previous = activeMembership.value;
+          activeMembership.value = updated;
+
+          if (updated == null || !updated.isActive) {
+            if (activeGroup.value?.id == groupId) {
+              activeGroup.value = null;
+              activeGroupSettings.value = null;
+            }
+            return;
+          }
+
+          if (activeGroup.value == null) {
+            final profile = userProfile.value;
+            if (profile != null) {
+              await _bindGroupContextForUser(profile);
+            }
+            return;
+          }
+
+          if (previous != null && previous.role != updated.role) {
+            try {
+              final refreshedGroup = await _groupRepository.getGroup(
+                groupId: groupId,
+                requesterUid: userId,
+              );
+              if (refreshedGroup != null && currentUser.value?.uid == userId) {
+                activeGroup.value = refreshedGroup;
+                final idx = userGroups.indexWhere(
+                  (g) => g.id == refreshedGroup.id,
+                );
+                if (idx != -1) {
+                  userGroups[idx] = refreshedGroup;
+                  userGroups.refresh();
+                }
+              }
+            } catch (_) {}
+          }
+        }, onError: (_) {});
   }
 
   Future<void> refreshRoleContext() async {
@@ -263,6 +332,7 @@ class AuthViewModel extends GetxController {
     activeGroup.value = result.group;
     activeMembership.value = result.founderMembership;
     activeGroupSettings.value = result.settings;
+    _watchMembership(result.group.id, currentProfile.uid);
 
     return result.group;
   }
@@ -329,6 +399,7 @@ class AuthViewModel extends GetxController {
     activeGroup.value = group;
     activeMembership.value = membership;
     activeGroupSettings.value = settings;
+    _watchMembership(groupId, uid);
   }
 
   Future<GeneratedInvitationResult> generateInvitation({
@@ -400,6 +471,60 @@ class AuthViewModel extends GetxController {
         activeGroupSettings.value = updatedSettings;
       } catch (_) {}
     }
+  }
+
+  Future<List<MembershipModel>> fetchTransferCandidates() async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null || !canTransferManager) {
+      return <MembershipModel>[];
+    }
+    final members = await _roleRepository.getGroupMembers(
+      groupId: group.id,
+      requesterUid: uid,
+    );
+    return members
+        .where(
+          (m) =>
+              m.isActive &&
+              m.userId != uid &&
+              !m.role.isManager &&
+              m.email != null &&
+              m.email!.trim().isNotEmpty,
+        )
+        .toList();
+  }
+
+  Future<ManagerTransferResult> transferManagerRole({
+    required String targetUserId,
+  }) async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) {
+      throw const RoleAuthorizationException(
+        code: 'no-active-group',
+        message: 'No active mess group selected.',
+      );
+    }
+
+    final result = await _roleRepository.transferManagerRole(
+      groupId: group.id,
+      currentManagerUid: uid,
+      targetUserId: targetUserId,
+    );
+
+    activeMembership.value = result.previousManagerMembership;
+    if (result.updatedGroup != null) {
+      activeGroup.value = result.updatedGroup;
+      final index = userGroups.indexWhere(
+        (g) => g.id == result.updatedGroup!.id,
+      );
+      if (index != -1) {
+        userGroups[index] = result.updatedGroup!;
+        userGroups.refresh();
+      }
+    }
+    return result;
   }
 
   Future<List<MembershipModel>> fetchPendingMembershipRequests() async {
@@ -556,6 +681,7 @@ class AuthViewModel extends GetxController {
         email: updatedProfile.email,
         displayName: updatedProfile.displayName,
       );
+      _watchMembership(created.group.id, updatedProfile.uid);
       isInitializing.value = false;
       return created.group;
     } finally {
@@ -617,6 +743,8 @@ class AuthViewModel extends GetxController {
         } finally {
           isResolvingSession.value = false;
         }
+      } else {
+        _watchMembership(membership.groupId, updatedProfile.uid);
       }
 
       isInitializing.value = false;
@@ -670,6 +798,9 @@ class AuthViewModel extends GetxController {
   }
 
   void _clearGroupState() {
+    _membershipSubscription?.cancel();
+    _membershipSubscription = null;
+    _watchedMembershipKey = null;
     userGroups.assignAll(<GroupModel>[]);
     activeGroup.value = null;
     activeMembership.value = null;
@@ -685,6 +816,7 @@ class AuthViewModel extends GetxController {
   @override
   void onClose() {
     _authSubscription?.cancel();
+    _membershipSubscription?.cancel();
     super.onClose();
   }
 }

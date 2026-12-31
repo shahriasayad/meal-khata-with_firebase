@@ -88,6 +88,18 @@ class InMemoryRoleDataSource implements RoleDataSource {
   }
 
   @override
+  Stream<MembershipModel?> watchMembership(String groupId, String userId) =>
+      const Stream<MembershipModel?>.empty();
+
+  @override
+  Future<ManagerTransferResult> transferManagerAtomically({
+    required String groupId,
+    required String currentManagerUid,
+    required String targetUserId,
+    required DateTime now,
+  }) => throw UnimplementedError();
+
+  @override
   Future<InvitationModel?> fetchInvitation(String invitationId) async {
     return invitationsById[invitationId];
   }
