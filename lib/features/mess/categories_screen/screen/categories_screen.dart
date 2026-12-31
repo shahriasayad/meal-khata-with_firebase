@@ -87,7 +87,7 @@ class CategoriesScreen extends StatelessWidget {
                                         isDestructive: true,
                                       );
                                   if (confirmed) {
-                                    controller.deleteCategory(index);
+                                    await controller.deleteCategoryAsync(index);
                                   }
                                 },
                               );
@@ -225,22 +225,34 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+        Obx(
+          () => TextButton(
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
         ),
-        KhataButton(
-          label: 'Add',
-          onPressed: () {
-            final trimmed = _textController.text.trim();
-            if (trimmed.isEmpty) {
-              AppEasyLoading.showError('Please enter a category name.');
-              return;
-            }
-            Navigator.pop(context);
-            widget.controller.addCategory(trimmed);
-            AppEasyLoading.showSuccess('Category added.');
-          },
+        Obx(
+          () => KhataButton(
+            label: 'Add',
+            isLoading: widget.controller.isBusy.value,
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () async {
+                    final trimmed = _textController.text.trim();
+                    if (trimmed.isEmpty) {
+                      AppEasyLoading.showError('Please enter a category name.');
+                      return;
+                    }
+                    final added = await widget.controller.addCategoryAsync(
+                      trimmed,
+                    );
+                    if (added && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+          ),
         ),
       ],
     );

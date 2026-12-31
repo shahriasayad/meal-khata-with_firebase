@@ -38,6 +38,7 @@ class DashboardScreen extends StatelessWidget {
                   () => _EditorialDashboardMasthead(
                     groupName: controller.activeGroupName,
                     monthLabel: controller.monthLabel,
+                    currencySymbol: controller.currencySymbol,
                     mealRate: controller.mealRate,
                     totalMeals: controller.totalMeals,
                     totalExpenses: controller.totalExpenses,
@@ -63,6 +64,7 @@ class DashboardScreen extends StatelessWidget {
                     child: Obx(() {
                       final allMembers = controller.members;
                       final filteredMembers = controller.filteredMembers;
+                      final currency = controller.currencySymbol;
                       final totalMeals = controller.totalMeals;
                       final totalExpenses = controller.totalExpenses;
                       final topCategories = controller.topExpenseCategories;
@@ -92,6 +94,7 @@ class DashboardScreen extends StatelessWidget {
 
                           // Asymmetric Bento Mosaic
                           _DashboardBentoMosaic(
+                            currencySymbol: currency,
                             totalExpenses: totalExpenses,
                             topCategories: topCategories,
                             todayMeals: todayMeals,
@@ -198,6 +201,7 @@ class DashboardScreen extends StatelessWidget {
                                   for (final member in filteredMembers)
                                     _DashboardMemberLedgerRow(
                                       key: ValueKey(member.id),
+                                      currencySymbol: currency,
                                       member: member,
                                       meals: controller.memberMeals(member.id),
                                       totalMeals: totalMeals,
@@ -232,6 +236,7 @@ class DashboardScreen extends StatelessWidget {
 class _EditorialDashboardMasthead extends StatelessWidget {
   final String? groupName;
   final String monthLabel;
+  final String currencySymbol;
   final double mealRate;
   final double totalMeals;
   final double totalExpenses;
@@ -244,6 +249,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
   const _EditorialDashboardMasthead({
     required this.groupName,
     required this.monthLabel,
+    required this.currencySymbol,
     required this.mealRate,
     required this.totalMeals,
     required this.totalExpenses,
@@ -385,7 +391,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    '৳${mealRate.toStringAsFixed(2)}',
+                                    '$currencySymbol${mealRate.toStringAsFixed(2)}',
                                     style: context.khataAmountStyle(
                                       fontSize: 38,
                                       fontWeight: FontWeight.w800,
@@ -458,7 +464,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Collected ৳${totalPaid.toStringAsFixed(0)}',
+                          'Collected $currencySymbol${totalPaid.toStringAsFixed(0)}',
                           style: context.khataAmountStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -466,7 +472,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Spent ৳${totalExpenses.toStringAsFixed(0)}',
+                          'Spent $currencySymbol${totalExpenses.toStringAsFixed(0)}',
                           style: context.khataAmountStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -512,7 +518,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                     Expanded(
                       child: _MastheadMetricCell(
                         label: 'Total Paid',
-                        value: '৳${totalPaid.toStringAsFixed(0)}',
+                        value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
                         valueColor: khata.mastheadForeground,
                       ),
                     ),
@@ -528,7 +534,7 @@ class _EditorialDashboardMasthead extends StatelessWidget {
                       child: _MastheadMetricCell(
                         label: 'Mess Fund',
                         value:
-                            '${remainingBalance < 0 ? '-' : ''}৳${remainingBalance.abs().toStringAsFixed(0)}',
+                            '${remainingBalance < 0 ? '-' : ''}$currencySymbol${remainingBalance.abs().toStringAsFixed(0)}',
                         valueColor: isShortfall
                             ? AppColors.dueDark
                             : AppColors.advanceDark,
@@ -590,6 +596,7 @@ class _MastheadMetricCell extends StatelessWidget {
 /// Asymmetric Bento Mosaic: Left tall Expense Category Breakdown (Cobalt) +
 /// Right stacked Kitchen Today (Saffron) & Cashflow Shortcuts (Emerald).
 class _DashboardBentoMosaic extends StatelessWidget {
+  final String currencySymbol;
   final double totalExpenses;
   final List<MapEntry<String, double>> topCategories;
   final double todayMeals;
@@ -600,6 +607,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
   final VoidCallback onOpenSummary;
 
   const _DashboardBentoMosaic({
+    required this.currencySymbol,
     required this.totalExpenses,
     required this.topCategories,
     required this.todayMeals,
@@ -667,7 +675,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              '৳${totalExpenses.toStringAsFixed(0)}',
+              '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
               style: context.khataAmountStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
@@ -686,6 +694,7 @@ class _DashboardBentoMosaic extends StatelessWidget {
           else
             for (int i = 0; i < topThree.length; i++) ...[
               _MiniCategoryBar(
+                currencySymbol: currencySymbol,
                 name: topThree[i].key,
                 amount: topThree[i].value,
                 fraction: totalExpenses > 0
@@ -869,11 +878,13 @@ class _DashboardBentoMosaic extends StatelessWidget {
 }
 
 class _MiniCategoryBar extends StatelessWidget {
+  final String currencySymbol;
   final String name;
   final double amount;
   final double fraction;
 
   const _MiniCategoryBar({
+    required this.currencySymbol,
     required this.name,
     required this.amount,
     required this.fraction,
@@ -900,7 +911,7 @@ class _MiniCategoryBar extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              '৳${amount.toStringAsFixed(0)}',
+              '$currencySymbol${amount.toStringAsFixed(0)}',
               style: context.khataAmountStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -922,6 +933,7 @@ class _MiniCategoryBar extends StatelessWidget {
 }
 
 class _DashboardMemberLedgerRow extends StatelessWidget {
+  final String currencySymbol;
   final Member member;
   final double meals;
   final double totalMeals;
@@ -933,6 +945,7 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
 
   const _DashboardMemberLedgerRow({
     super.key,
+    required this.currencySymbol,
     required this.member,
     required this.meals,
     required this.totalMeals,
@@ -948,9 +961,10 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
     final double share = totalMeals > 0 ? (meals / totalMeals) : 0.0;
     return KhataMemberRow(
       framed: false,
+      currencySymbol: currencySymbol,
       name: member.name,
       subtitle:
-          '${meals.toStringAsFixed(1)} meals · Cost ৳${grossCost.toStringAsFixed(2)} · Paid ৳${paid.toStringAsFixed(2)}',
+          '${meals.toStringAsFixed(1)} meals · Cost $currencySymbol${grossCost.toStringAsFixed(2)} · Paid $currencySymbol${paid.toStringAsFixed(2)}',
       balance: balance,
       mealShare: share,
       onTap: () => _showMemberSettlementSheet(context),
@@ -990,7 +1004,10 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                   Expanded(
                     child: Text(member.name, style: textTheme.titleLarge),
                   ),
-                  KhataStatusChip(balance: balance),
+                  KhataStatusChip(
+                    balance: balance,
+                    currencySymbol: currencySymbol,
+                  ),
                 ],
               ),
               const SizedBox(height: KhataSpace.lg),
@@ -1037,11 +1054,11 @@ class _DashboardMemberLedgerRow extends StatelessWidget {
                   ),
                   _SheetStatLine(
                     label: 'Meal Cost',
-                    value: '৳${grossCost.toStringAsFixed(2)}',
+                    value: '$currencySymbol${grossCost.toStringAsFixed(2)}',
                   ),
                   _SheetStatLine(
                     label: 'Total Paid',
-                    value: '৳${paid.toStringAsFixed(2)}',
+                    value: '$currencySymbol${paid.toStringAsFixed(2)}',
                     valueColor: khata.advance,
                   ),
                 ],

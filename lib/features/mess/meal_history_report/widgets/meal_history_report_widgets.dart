@@ -30,11 +30,13 @@ class MealHistoryMonthBanner extends StatelessWidget {
 
 class MealHistorySpreadsheet extends StatelessWidget {
   final MealHistoryReportData reportData;
+  final String currencySymbol;
   final double horizontalPadding;
 
   const MealHistorySpreadsheet({
     super.key,
     required this.reportData,
+    this.currencySymbol = '৳',
     this.horizontalPadding = KhataSpace.lg,
   });
 
@@ -53,7 +55,10 @@ class MealHistorySpreadsheet extends StatelessWidget {
         KhataSpace.xxl,
       ),
       children: [
-        MealHistorySummaryCard(summary: reportData.summary),
+        MealHistorySummaryCard(
+          summary: reportData.summary,
+          currencySymbol: currencySymbol,
+        ),
         const SizedBox(height: KhataSpace.md),
         KhataCard(
           padding: EdgeInsets.zero,
@@ -125,8 +130,13 @@ class MealHistorySpreadsheet extends StatelessWidget {
 /// Compact 2x2 inline KPI strip placed above the spreadsheet matrix.
 class MealHistorySummaryCard extends StatelessWidget {
   final MealHistoryReportSummary summary;
+  final String currencySymbol;
 
-  const MealHistorySummaryCard({super.key, required this.summary});
+  const MealHistorySummaryCard({
+    super.key,
+    required this.summary,
+    this.currencySymbol = '৳',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +166,8 @@ class MealHistorySummaryCard extends StatelessWidget {
               Expanded(
                 child: _MatrixKpi(
                   label: 'Meal Cost',
-                  value: '৳${summary.totalMealCost.toStringAsFixed(2)}',
+                  value:
+                      '$currencySymbol${summary.totalMealCost.toStringAsFixed(2)}',
                   valueColor: khata.expense,
                 ),
               ),
@@ -168,7 +179,8 @@ class MealHistorySummaryCard extends StatelessWidget {
               Expanded(
                 child: _MatrixKpi(
                   label: 'Avg. Meal Rate',
-                  value: '৳${summary.averageMealRate.toStringAsFixed(4)}',
+                  value:
+                      '$currencySymbol${summary.averageMealRate.toStringAsFixed(4)}',
                 ),
               ),
               Container(

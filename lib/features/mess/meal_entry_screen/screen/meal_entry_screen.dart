@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -46,11 +47,9 @@ class MealEntryScreen extends StatelessWidget {
               memberCount: memberList.length,
               savedTotalForDate: controller.savedTotalForDate,
               onSelectDate: controller.selectDate,
-              onPreviousDay: controller.previousDay,
-              onNextDay: controller.nextDay,
               onJumpToday: controller.jumpToToday,
               onPickDate: () => controller.pickDate(context),
-              onCopyPrev: controller.copyPreviousDay,
+              onCopyPrev: () => controller.copyPreviousDay(),
               onAddAllOne: () => controller.addToAllMembers(1),
             ),
 
@@ -146,7 +145,7 @@ class MealEntryScreen extends StatelessWidget {
                           ),
                           Text(
                             estCost > 0
-                                ? 'Est. ৳${estCost.toStringAsFixed(0)} · $activeDiners/${memberList.length} active'
+                                ? 'Est. ${controller.currencySymbol}${estCost.toStringAsFixed(0)} · $activeDiners/${memberList.length} active'
                                 : '$activeDiners/${memberList.length} active diners',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -192,8 +191,6 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
   final int memberCount;
   final double Function(DateTime) savedTotalForDate;
   final ValueChanged<DateTime> onSelectDate;
-  final VoidCallback onPreviousDay;
-  final VoidCallback onNextDay;
   final VoidCallback onJumpToday;
   final VoidCallback onPickDate;
   final VoidCallback onCopyPrev;
@@ -211,8 +208,6 @@ class _KitchenDateRibbonHeader extends StatelessWidget {
     required this.memberCount,
     required this.savedTotalForDate,
     required this.onSelectDate,
-    required this.onPreviousDay,
-    required this.onNextDay,
     required this.onJumpToday,
     required this.onPickDate,
     required this.onCopyPrev,
@@ -609,6 +604,11 @@ class _KitchenRosterRow extends StatelessWidget {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    inputFormatters: <TextInputFormatter>[
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d*\.?\d{0,2}$'),
+                      ),
+                    ],
                     textAlign: TextAlign.center,
                     style: context.khataAmountStyle(
                       fontSize: 16,

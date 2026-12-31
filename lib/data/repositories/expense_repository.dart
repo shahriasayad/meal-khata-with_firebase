@@ -28,7 +28,11 @@ abstract class ExpenseDataSource {
   });
 }
 
-class FirestoreExpenseDataSource implements ExpenseDataSource {
+abstract class OneTimeExpenseDataSource implements ExpenseDataSource {
+  Future<List<Expense>> fetchMonthExpenses(String groupId, String monthKey);
+}
+
+class FirestoreExpenseDataSource implements OneTimeExpenseDataSource {
   FirestoreExpenseDataSource({AppFirebaseService? firebaseService})
     : _firebaseService = firebaseService ?? AppFirebaseService.instance;
 
@@ -65,6 +69,18 @@ class FirestoreExpenseDataSource implements ExpenseDataSource {
         .where(FirebaseConstants.fieldDate, isEqualTo: date)
         .snapshots()
         .map((snap) => snap.docs.map((doc) => doc.data()).toList());
+  }
+
+  @override
+  Future<List<Expense>> fetchMonthExpenses(
+    String groupId,
+    String monthKey,
+  ) async {
+    final snap = await _firebaseService
+        .typedGroupExpensesCollection(groupId)
+        .where(FirebaseConstants.fieldMonthKey, isEqualTo: monthKey)
+        .get();
+    return snap.docs.map((doc) => doc.data()).toList();
   }
 
   @override
@@ -108,9 +124,34 @@ class ExpenseRepository {
 
   bool get isAvailable => _dataSource.isAvailable;
 
+  static const double maxAllowedAmount = 100000000.0;
+
   static double normalizeAmount(double amount) {
     if (!amount.isFinite) return 0.0;
     return (amount * 100).roundToDouble() / 100.0;
+  }
+
+  Future<List<Expense>> fetchMonthExpenses({
+    required String groupId,
+    required String monthKey,
+  }) async {
+    final trimmedGroup = groupId.trim();
+    final trimmedMonth = monthKey.trim();
+    if (!_dataSource.isAvailable ||
+        trimmedGroup.isEmpty ||
+        trimmedMonth.isEmpty) {
+      return const <Expense>[];
+    }
+    try {
+      if (_dataSource is OneTimeExpenseDataSource) {
+        return await _dataSource.fetchMonthExpenses(trimmedGroup, trimmedMonth);
+      }
+      return await _dataSource
+          .watchMonthExpenses(trimmedGroup, trimmedMonth)
+          .first;
+    } catch (error) {
+      throw FirebaseAuthErrorMapper.map(error);
+    }
   }
 
   Stream<List<Expense>> watchGroupExpenses({required String groupId}) {
@@ -216,14 +257,29 @@ class ExpenseRepository {
     final normalizedAmount = _validateExpense(updated);
     final now = DateTime.now();
 
+    final trimmedDate = updated.date.trim();
+    final trimmedCategory = updated.category.trim();
+    final trimmedMember = updated.memberId.trim();
+    final trimmedNote = updated.note.trim();
+
+    // Skip redundant write when nothing actually changed.
+    if (existing != null &&
+        existing.date == trimmedDate &&
+        existing.category == trimmedCategory &&
+        existing.memberId == trimmedMember &&
+        existing.note.trim() == trimmedNote &&
+        (existing.amount - normalizedAmount).abs() < 1e-9) {
+      return existing;
+    }
+
     final prepared = updated.copyWith(
       id: updated.id.trim(),
       groupId: trimmedGroup,
-      date: updated.date.trim(),
+      date: trimmedDate,
       amount: normalizedAmount,
-      category: updated.category.trim(),
-      memberId: updated.memberId.trim(),
-      note: updated.note.trim(),
+      category: trimmedCategory,
+      memberId: trimmedMember,
+      note: trimmedNote,
       recordedBy: recordedByUid.trim(),
       createdAt: existing?.createdAt ?? updated.createdAt ?? now,
       updatedAt: now,
@@ -272,8 +328,10 @@ class ExpenseRepository {
     }
   }
 
+  static final RegExp _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
   double _validateExpense(Expense expense) {
-    if (expense.date.trim().length != 10) {
+    if (!_datePattern.hasMatch(expense.date.trim())) {
       throw const RoleAuthorizationException(
         code: 'invalid-expense',
         message: 'Valid expense date (yyyy-MM-dd) is required.',
@@ -286,7 +344,7 @@ class ExpenseRepository {
       );
     }
     final normalized = normalizeAmount(expense.amount);
-    if (normalized <= 0) {
+    if (normalized <= 0 || normalized > maxAllowedAmount) {
       throw const RoleAuthorizationException(
         code: 'invalid-amount',
         message: 'Expense amount must be greater than zero.',

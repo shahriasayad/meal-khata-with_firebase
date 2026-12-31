@@ -107,7 +107,7 @@ class InvitationsScreen extends StatelessWidget {
                           message:
                               'Generate a 4-digit code below to invite new members to your group.',
                         )
-                      else
+                      else ...[
                         for (int i = 0; i < invites.length; i++) ...[
                           _InvitationCard(
                             key: ValueKey(invites[i].id),
@@ -119,6 +119,19 @@ class InvitationsScreen extends StatelessWidget {
                           if (i < invites.length - 1)
                             const SizedBox(height: KhataSpace.sm),
                         ],
+                        if (controller.hasMoreInvitations.value) ...[
+                          const SizedBox(height: KhataSpace.md),
+                          KhataButton.secondary(
+                            label: 'Load Older Invitations',
+                            icon: Icons.expand_more_rounded,
+                            fullWidth: true,
+                            isLoading: controller.isLoadingMore.value,
+                            onPressed: controller.isLoadingMore.value
+                                ? null
+                                : controller.loadMoreInvitations,
+                          ),
+                        ],
+                      ],
                     ],
                   ),
                 ),
@@ -170,7 +183,7 @@ class InvitationsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Share this one-time code with your new member. Only its SHA-256 hash is stored in Firestore.',
+                'Share this 4-digit code with members to join your mess group. It stays active until you revoke it.',
                 style: dialogContext.khataText.bodySmall,
               ),
               const SizedBox(height: KhataSpace.lg),
@@ -453,24 +466,33 @@ class _GenerateInviteDialogState extends State<_GenerateInviteDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            Navigator.pop(context);
-          },
-          child: const Text('Cancel'),
+        Obx(
+          () => TextButton(
+            onPressed: widget.controller.isActionBusy.value
+                ? null
+                : () {
+                    FocusScope.of(context).unfocus();
+                    Navigator.pop(context);
+                  },
+            child: const Text('Cancel'),
+          ),
         ),
-        KhataButton(
-          label: 'Generate',
-          onPressed: () async {
-            FocusScope.of(context).unfocus();
-            final result = await widget.controller.generateInvitation(
-              inviteeEmail: _emailController.text,
-            );
-            if (result != null && context.mounted) {
-              Navigator.pop(context, result);
-            }
-          },
+        Obx(
+          () => KhataButton(
+            label: 'Generate',
+            isLoading: widget.controller.isActionBusy.value,
+            onPressed: widget.controller.isActionBusy.value
+                ? null
+                : () async {
+                    FocusScope.of(context).unfocus();
+                    final result = await widget.controller.generateInvitation(
+                      inviteeEmail: _emailController.text,
+                    );
+                    if (result != null && context.mounted) {
+                      Navigator.pop(context, result);
+                    }
+                  },
+          ),
         ),
       ],
     );

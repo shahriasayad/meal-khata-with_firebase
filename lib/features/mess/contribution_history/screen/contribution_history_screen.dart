@@ -43,8 +43,13 @@ class ContributionHistoryScreen extends StatelessWidget {
         child: Obx(() {
           final list = controller.filteredContributions;
           final total = controller.totalContribution;
+          final currency = controller.currencySymbol;
           final isLoading = controller.isLoadingDeposits;
           final syncError = controller.depositsError;
+          final isUsingFirestore = controller.isUsingFirestore;
+          final isAllHistory = controller.isShowingAllHistory.value;
+          final hasMore = controller.hasMoreHistory.value;
+          final isLoadingMore = controller.isLoadingMore.value;
 
           final selectedMember = controller.selectedMemberId.value;
           final selectedMonth = controller.selectedMonth.value;
@@ -125,7 +130,7 @@ class ContributionHistoryScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '৳${total.toStringAsFixed(2)}',
+                            '$currency${total.toStringAsFixed(2)}',
                             style: context.khataAmountStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
@@ -135,6 +140,29 @@ class ContributionHistoryScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (isUsingFirestore) ...[
+                      const SizedBox(height: KhataSpace.sm),
+                      Wrap(
+                        spacing: KhataSpace.sm,
+                        runSpacing: KhataSpace.xs,
+                        children: [
+                          KhataFilterPill(
+                            label: controller.activeMonthLabel,
+                            selected: !isAllHistory,
+                            activeColor: khata.advance,
+                            activeBg: khata.advanceBg,
+                            onTap: controller.switchToActiveMonthOnly,
+                          ),
+                          KhataFilterPill(
+                            label: 'All History',
+                            selected: isAllHistory,
+                            activeColor: khata.advance,
+                            activeBg: khata.advanceBg,
+                            onTap: () => controller.loadAllHistory(),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (hasActiveFilters) ...[
                       const SizedBox(height: KhataSpace.sm),
                       Wrap(
@@ -197,39 +225,62 @@ class ContributionHistoryScreen extends StatelessWidget {
                               )
                             : null,
                       )
-                    : ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          gutter,
-                          0,
-                          gutter,
-                          KhataSpace.xxl,
-                        ),
-                        children: [
-                          KhataLedgerSheet(
-                            dividerIndent: 66,
-                            children: [
-                              for (final payment in list)
-                                KhataEntryRow(
-                                  key: ValueKey(payment.id),
-                                  framed: false,
-                                  icon: Icons.south_west_rounded,
-                                  iconColor: khata.advance,
-                                  iconBg: khata.advanceBg,
-                                  title: controller.getMemberName(
-                                    payment.memberId,
-                                  ),
-                                  subtitle: payment.note.isNotEmpty
-                                      ? '${DateFormat('dd MMM yyyy · hh:mm a').format(payment.date)}\n${payment.note}'
-                                      : DateFormat(
-                                          'dd MMM yyyy · hh:mm a',
-                                        ).format(payment.date),
-                                  amount:
-                                      '+৳${payment.amount.toStringAsFixed(2)}',
-                                  amountColor: khata.advance,
-                                ),
-                            ],
+                    : RefreshIndicator(
+                        color: khata.advance,
+                        onRefresh: () async {
+                          if (isAllHistory) {
+                            await controller.loadAllHistory(refresh: true);
+                          } else {
+                            controller.retrySync();
+                          }
+                        },
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            0,
+                            gutter,
+                            KhataSpace.xxl,
                           ),
-                        ],
+                          children: [
+                            KhataLedgerSheet(
+                              dividerIndent: 66,
+                              children: [
+                                for (final payment in list)
+                                  KhataEntryRow(
+                                    key: ValueKey(payment.id),
+                                    framed: false,
+                                    icon: Icons.south_west_rounded,
+                                    iconColor: khata.advance,
+                                    iconBg: khata.advanceBg,
+                                    title: controller.getMemberName(
+                                      payment.memberId,
+                                    ),
+                                    subtitle: payment.note.isNotEmpty
+                                        ? '${DateFormat('dd MMM yyyy · hh:mm a').format(payment.date)}\n${payment.note}'
+                                        : DateFormat(
+                                            'dd MMM yyyy · hh:mm a',
+                                          ).format(payment.date),
+                                    amount:
+                                        '+$currency${payment.amount.toStringAsFixed(2)}',
+                                    amountColor: khata.advance,
+                                  ),
+                              ],
+                            ),
+                            if (isAllHistory && hasMore) ...[
+                              const SizedBox(height: KhataSpace.md),
+                              KhataButton.secondary(
+                                label: 'Load Older Contributions',
+                                icon: Icons.expand_more_rounded,
+                                fullWidth: true,
+                                isLoading: isLoadingMore,
+                                onPressed: isLoadingMore
+                                    ? null
+                                    : controller.loadMoreHistory,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -375,7 +426,10 @@ class ContributionHistoryScreen extends StatelessWidget {
                     child: KhataButton.primary(
                       label: 'Apply Filters',
                       fullWidth: false,
-                      onPressed: () => Navigator.pop(ctx),
+                      onPressed: () {
+                        controller.ensureHistoryLoadedForFilters();
+                        Navigator.pop(ctx);
+                      },
                     ),
                   ),
                 ],

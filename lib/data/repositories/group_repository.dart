@@ -20,6 +20,16 @@ class GroupCreationResult {
   });
 }
 
+class UserGroupsLoadResult {
+  final List<GroupModel> groups;
+  final Map<String, MembershipModel> membershipsByGroupId;
+
+  const UserGroupsLoadResult({
+    required this.groups,
+    required this.membershipsByGroupId,
+  });
+}
+
 abstract class GroupDataSource {
   bool get isAvailable;
 
@@ -97,6 +107,7 @@ class FirestoreGroupDataSource implements GroupDataSource {
   ) async {
     final query = await _firebaseService.membershipsCollectionGroup
         .where(FirebaseConstants.fieldUserId, isEqualTo: userId)
+        .limit(25)
         .get();
     return query.docs
         .map((doc) => doc.data())
@@ -278,6 +289,7 @@ class GroupRepository {
   Future<GroupModel?> getGroup({
     required String groupId,
     required String requesterUid,
+    MembershipModel? verifiedMembership,
   }) async {
     if (!_dataSource.isAvailable ||
         groupId.trim().isEmpty ||
@@ -288,6 +300,7 @@ class GroupRepository {
     await _requireActiveMembership(
       groupId: groupId.trim(),
       userId: requesterUid.trim(),
+      verifiedMembership: verifiedMembership,
     );
 
     try {
@@ -297,9 +310,16 @@ class GroupRepository {
     }
   }
 
-  Future<List<GroupModel>> getUserGroups({required UserModel user}) async {
+  /// Loads all active groups for [user] while reusing memberships returned by
+  /// the collection-group query so each membership doc is never fetched twice.
+  Future<UserGroupsLoadResult> getUserGroupsWithMemberships({
+    required UserModel user,
+  }) async {
     if (!_dataSource.isAvailable || user.uid.trim().isEmpty) {
-      return <GroupModel>[];
+      return const UserGroupsLoadResult(
+        groups: <GroupModel>[],
+        membershipsByGroupId: <String, MembershipModel>{},
+      );
     }
 
     final candidateIds = <String>{...user.groupIds};
@@ -307,32 +327,61 @@ class GroupRepository {
       candidateIds.add(user.activeGroupId!.trim());
     }
 
+    final activeMembershipsByGroup = <String, MembershipModel>{};
     try {
       final queriedMemberships = await _dataSource
           .fetchActiveMembershipsForUser(user.uid);
       for (final membership in queriedMemberships) {
         if (membership.isActive && membership.groupId.isNotEmpty) {
           candidateIds.add(membership.groupId);
+          activeMembershipsByGroup[membership.groupId] = membership;
         }
       }
     } catch (_) {}
 
-    final groups = <GroupModel>[];
-    for (final groupId in candidateIds) {
-      try {
-        final membership = await _dataSource.fetchMembership(groupId, user.uid);
-        if (membership == null || !membership.isActive) {
-          continue;
-        }
-        final group = await _dataSource.fetchGroup(groupId);
-        if (group != null) {
-          groups.add(group);
-        }
-      } catch (_) {}
+    // Only verify candidateIds that were NOT already returned by the query.
+    final missingIds = candidateIds
+        .where((id) => id.trim().isNotEmpty && !activeMembershipsByGroup.containsKey(id))
+        .toList();
+    if (missingIds.isNotEmpty) {
+      await Future.wait(
+        missingIds.map((groupId) async {
+          try {
+            final membership = await _dataSource.fetchMembership(
+              groupId,
+              user.uid,
+            );
+            if (membership != null && membership.isActive) {
+              activeMembershipsByGroup[groupId] = membership;
+            }
+          } catch (_) {}
+        }),
+      );
     }
 
-    groups.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return groups;
+    final activeGroupIds = activeMembershipsByGroup.keys.toList();
+    final fetchedGroups = await Future.wait<GroupModel?>(
+      activeGroupIds.map((groupId) async {
+        try {
+          return await _dataSource.fetchGroup(groupId);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+
+    final groups = fetchedGroups.whereType<GroupModel>().toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    return UserGroupsLoadResult(
+      groups: groups,
+      membershipsByGroupId: activeMembershipsByGroup,
+    );
+  }
+
+  Future<List<GroupModel>> getUserGroups({required UserModel user}) async {
+    final result = await getUserGroupsWithMemberships(user: user);
+    return result.groups;
   }
 
   Future<GroupModel> updateGroup({
@@ -340,10 +389,19 @@ class GroupRepository {
     required String managerUid,
     String? name,
     GroupStatus? status,
+    MembershipModel? verifiedMembership,
+    GroupModel? existingGroup,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
-    final existing = await _dataSource.fetchGroup(groupId);
+    final existing =
+        (existingGroup != null && existingGroup.id == groupId)
+        ? existingGroup
+        : await _dataSource.fetchGroup(groupId);
     if (existing == null) {
       throw const RoleAuthorizationException(
         code: 'not-found',
@@ -359,9 +417,15 @@ class GroupRepository {
       );
     }
 
+    final nextName = updatedName ?? existing.name;
+    final nextStatus = status ?? existing.status;
+    if (nextName == existing.name && nextStatus == existing.status) {
+      return existing;
+    }
+
     final updated = existing.copyWith(
-      name: updatedName ?? existing.name,
-      status: status ?? existing.status,
+      name: nextName,
+      status: nextStatus,
       updatedAt: DateTime.now(),
     );
 
@@ -372,6 +436,7 @@ class GroupRepository {
   Future<GroupSettingsModel?> getGroupSettings({
     required String groupId,
     required String requesterUid,
+    MembershipModel? verifiedMembership,
   }) async {
     if (!_dataSource.isAvailable ||
         groupId.trim().isEmpty ||
@@ -382,6 +447,7 @@ class GroupRepository {
     await _requireActiveMembership(
       groupId: groupId.trim(),
       userId: requesterUid.trim(),
+      verifiedMembership: verifiedMembership,
     );
 
     try {
@@ -400,30 +466,59 @@ class GroupRepository {
     bool? allowMemberJoinRequests,
     String? activeInviteCode,
     bool clearActiveInviteCode = false,
+    MembershipModel? verifiedMembership,
+    GroupSettingsModel? existingSettings,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
     final now = DateTime.now();
     final existing =
-        await _dataSource.fetchGroupSettings(groupId) ??
-        GroupSettingsModel.defaults(
-          groupId: groupId,
-          managerUid: managerUid,
-          timestamp: now,
-        );
+        (existingSettings != null && existingSettings.groupId == groupId)
+        ? existingSettings
+        : (await _dataSource.fetchGroupSettings(groupId) ??
+              GroupSettingsModel.defaults(
+                groupId: groupId,
+                managerUid: managerUid,
+                timestamp: now,
+              ));
 
     final trimmedCurrency = currencySymbol?.trim();
+    final nextCurrency =
+        (trimmedCurrency != null && trimmedCurrency.isNotEmpty)
+        ? trimmedCurrency
+        : existing.currencySymbol;
+    final nextCategories =
+        (expenseCategories != null && expenseCategories.isNotEmpty)
+        ? expenseCategories
+        : existing.expenseCategories;
+    final nextFractional =
+        allowFractionalMeals ?? existing.allowFractionalMeals;
+    final nextJoinRequests =
+        allowMemberJoinRequests ?? existing.allowMemberJoinRequests;
+    final nextInviteCode = clearActiveInviteCode
+        ? null
+        : (activeInviteCode ?? existing.activeInviteCode);
+
+    final bool hasChanged =
+        nextCurrency != existing.currencySymbol ||
+        !_listEquals(nextCategories, existing.expenseCategories) ||
+        nextFractional != existing.allowFractionalMeals ||
+        nextJoinRequests != existing.allowMemberJoinRequests ||
+        nextInviteCode != existing.activeInviteCode;
+
+    if (!hasChanged && existingSettings != null) {
+      return existing;
+    }
+
     final updated = existing.copyWith(
-      currencySymbol:
-          (trimmedCurrency != null && trimmedCurrency.isNotEmpty)
-          ? trimmedCurrency
-          : existing.currencySymbol,
-      expenseCategories:
-          (expenseCategories != null && expenseCategories.isNotEmpty)
-          ? expenseCategories
-          : existing.expenseCategories,
-      allowFractionalMeals: allowFractionalMeals,
-      allowMemberJoinRequests: allowMemberJoinRequests,
+      currencySymbol: nextCurrency,
+      expenseCategories: nextCategories,
+      allowFractionalMeals: nextFractional,
+      allowMemberJoinRequests: nextJoinRequests,
       activeInviteCode: activeInviteCode,
       clearActiveInviteCode: clearActiveInviteCode,
       updatedBy: managerUid,
@@ -432,6 +527,14 @@ class GroupRepository {
 
     await _dataSource.saveGroupSettings(updated);
     return updated;
+  }
+
+  static bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   Future<MembershipModel> addMemberToGroup({
@@ -503,7 +606,14 @@ class GroupRepository {
   Future<MembershipModel> _requireActiveMembership({
     required String groupId,
     required String userId,
+    MembershipModel? verifiedMembership,
   }) async {
+    if (verifiedMembership != null &&
+        verifiedMembership.groupId == groupId &&
+        verifiedMembership.userId == userId &&
+        verifiedMembership.isActive) {
+      return verifiedMembership;
+    }
     final membership = await _dataSource.fetchMembership(groupId, userId);
     if (membership == null || !membership.isActive) {
       throw const RoleAuthorizationException(
@@ -517,10 +627,12 @@ class GroupRepository {
   Future<MembershipModel> _requireGroupManager({
     required String groupId,
     required String userId,
+    MembershipModel? verifiedMembership,
   }) async {
     final membership = await _requireActiveMembership(
       groupId: groupId,
       userId: userId,
+      verifiedMembership: verifiedMembership,
     );
     if (!membership.role.isManager) {
       throw const RoleAuthorizationException(

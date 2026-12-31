@@ -7,6 +7,7 @@ import '../../../../core/theme/khata_colors.dart';
 import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
+import '../../../../data/repositories/deposit_repository.dart';
 import '../controller/payment_screen_controller.dart';
 
 /// Expandable member collection row with inline paid-vs-cost coverage bar and
@@ -22,6 +23,7 @@ class KhataMemberDepositCard extends StatefulWidget {
   final void Function(String)? onDelete;
   final VoidCallback? onQuickDeposit;
   final bool framed;
+  final String currencySymbol;
 
   const KhataMemberDepositCard({
     super.key,
@@ -34,6 +36,7 @@ class KhataMemberDepositCard extends StatefulWidget {
     this.onDelete,
     this.onQuickDeposit,
     this.framed = false,
+    this.currencySymbol = '৳',
   });
 
   @override
@@ -91,7 +94,7 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Paid ৳${widget.paid.toStringAsFixed(0)} of ৳${widget.grossCost.toStringAsFixed(0)} · ${widget.payments.length} ${widget.payments.length == 1 ? 'entry' : 'entries'}',
+                            'Paid ${widget.currencySymbol}${widget.paid.toStringAsFixed(0)} of ${widget.currencySymbol}${widget.grossCost.toStringAsFixed(0)} · ${widget.payments.length} ${widget.payments.length == 1 ? 'entry' : 'entries'}',
                             style: textTheme.bodySmall?.copyWith(
                               color: khata.mutedForeground,
                             ),
@@ -100,7 +103,10 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                       ),
                     ),
                     const SizedBox(width: KhataSpace.sm),
-                    KhataStatusChip(balance: widget.balance),
+                    KhataStatusChip(
+                      balance: widget.balance,
+                      currencySymbol: widget.currencySymbol,
+                    ),
                     const SizedBox(width: 4),
                     ExcludeSemantics(
                       child: Icon(
@@ -193,6 +199,7 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
                 else
                   for (int i = 0; i < widget.payments.length; i++) ...[
                     _DepositLineItem(
+                      currencySymbol: widget.currencySymbol,
                       payment: widget.payments[i],
                       onEdit: widget.onEdit,
                       onDelete: widget.onDelete,
@@ -219,11 +226,17 @@ class _KhataMemberDepositCardState extends State<KhataMemberDepositCard> {
 }
 
 class _DepositLineItem extends StatelessWidget {
+  final String currencySymbol;
   final Payment payment;
   final void Function(Payment)? onEdit;
   final void Function(String)? onDelete;
 
-  const _DepositLineItem({required this.payment, this.onEdit, this.onDelete});
+  const _DepositLineItem({
+    required this.currencySymbol,
+    required this.payment,
+    this.onEdit,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +274,7 @@ class _DepositLineItem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '+৳${payment.amount.toStringAsFixed(2)}',
+                  '+$currencySymbol${payment.amount.toStringAsFixed(2)}',
                   style: context.khataAmountStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -297,7 +310,7 @@ class _DepositLineItem extends StatelessWidget {
                   context: context,
                   title: 'Delete payment?',
                   message:
-                      'Remove this ৳${payment.amount.toStringAsFixed(2)} payment entry?',
+                      'Remove this $currencySymbol${payment.amount.toStringAsFixed(2)} payment entry?',
                   confirmLabel: 'Delete',
                   isDestructive: true,
                 );
@@ -408,11 +421,29 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
         : next.toStringAsFixed(2);
   }
 
+  DateTime _resolveNewDepositDate() {
+    final now = DateTime.now();
+    final currentMonthKey = DateFormat('yyyy-MM').format(now);
+    final selectedMonth = widget.controller.selectedMonth;
+    if (selectedMonth == currentMonthKey || selectedMonth.length != 7) {
+      return now;
+    }
+    final parts = selectedMonth.split('-');
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    if (year == null || month == null || month < 1 || month > 12) {
+      return now;
+    }
+    final lastDay = DateTime(year, month + 1, 0, 12);
+    return now.isAfter(lastDay) ? lastDay : DateTime(year, month, 1, 12);
+  }
+
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
     final textTheme = context.khataText;
     final existing = widget.existing;
+    final symbol = widget.controller.currencySymbol;
 
     return SafeArea(
       top: false,
@@ -491,8 +522,8 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                     color: khata.advance,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Amount (৳)',
-                    prefixText: '৳ ',
+                    labelText: 'Amount ($symbol)',
+                    prefixText: '$symbol ',
                     prefixStyle: context.khataAmountStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
@@ -501,7 +532,10 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                   ),
                   validator: (val) {
                     final parsed = double.tryParse(val?.trim() ?? '');
-                    if (parsed == null || parsed <= 0) {
+                    if (parsed == null ||
+                        !parsed.isFinite ||
+                        parsed <= 0 ||
+                        parsed > DepositRepository.maxAllowedAmount) {
                       return 'Enter a valid amount';
                     }
                     return null;
@@ -522,7 +556,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                         );
                         if (due <= 0.01) return const SizedBox.shrink();
                         return KhataFilterPill(
-                          label: 'Fill due ৳${due.toStringAsFixed(2)}',
+                          label: 'Fill due $symbol${due.toStringAsFixed(2)}',
                           selected: true,
                           activeColor: khata.due,
                           activeBg: khata.dueBg,
@@ -533,7 +567,7 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
                       }),
                     for (final preset in const [500.0, 1000.0, 2000.0])
                       KhataFilterPill(
-                        label: '+৳${preset.toInt()}',
+                        label: '+$symbol${preset.toInt()}',
                         selected: false,
                         onTap: () => _addPreset(preset),
                       ),
@@ -553,59 +587,81 @@ class _PaymentFormSheetState extends State<_PaymentFormSheet> {
 
                 const SizedBox(height: KhataSpace.xl),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: KhataButton.secondary(
-                        label: 'Cancel',
-                        onPressed: () => Navigator.pop(context),
+                Obx(() {
+                  final saving = widget.controller.isSaving.value;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: KhataButton.secondary(
+                          label: 'Cancel',
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.pop(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: KhataSpace.md),
-                    Expanded(
-                      flex: 2,
-                      child: KhataButton.primary(
-                        label: existing == null
-                            ? 'Save Deposit'
-                            : 'Update Deposit',
-                        icon: Icons.check_rounded,
-                        fullWidth: false,
-                        onPressed: () async {
-                          if (!(_formKey.currentState?.validate() ?? false)) {
-                            return;
-                          }
-                          if (_selectedMemberId.isEmpty) {
-                            AppEasyLoading.showError('Select a member.');
-                            return;
-                          }
-                          final double amount = double.parse(
-                            _amountController.text.trim(),
-                          );
-                          final payment = Payment(
-                            id:
-                                existing?.id ??
-                                DateTime.now().millisecondsSinceEpoch
-                                    .toString(),
-                            memberId: _selectedMemberId,
-                            month:
-                                existing?.month ??
-                                widget.controller.selectedMonth,
-                            amount: amount,
-                            note: _noteController.text.trim(),
-                            depositDate: existing?.depositDate ?? DateTime.now(),
-                            createdAt: existing?.createdAt,
-                          );
-                          final saved = existing == null
-                              ? await widget.controller.addPayment(payment)
-                              : await widget.controller.updatePayment(payment);
-                          if (saved && context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        },
+                      const SizedBox(width: KhataSpace.md),
+                      Expanded(
+                        flex: 2,
+                        child: KhataButton.primary(
+                          label: existing == null
+                              ? 'Save Deposit'
+                              : 'Update Deposit',
+                          icon: Icons.check_rounded,
+                          fullWidth: false,
+                          isLoading: saving,
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  if (!(_formKey.currentState?.validate() ??
+                                      false)) {
+                                    return;
+                                  }
+                                  if (_selectedMemberId.isEmpty) {
+                                    AppEasyLoading.showError(
+                                      'Select a member.',
+                                    );
+                                    return;
+                                  }
+                                  final double amount = double.parse(
+                                    _amountController.text.trim(),
+                                  );
+                                  final payment = Payment(
+                                    id:
+                                        existing?.id ??
+                                        (widget
+                                                .controller
+                                                .isUsingFirestoreDeposits
+                                            ? ''
+                                            : DateTime.now()
+                                                  .microsecondsSinceEpoch
+                                                  .toString()),
+                                    memberId: _selectedMemberId,
+                                    month:
+                                        existing?.month ??
+                                        widget.controller.selectedMonth,
+                                    amount: amount,
+                                    note: _noteController.text.trim(),
+                                    depositDate:
+                                        existing?.depositDate ??
+                                        _resolveNewDepositDate(),
+                                    createdAt: existing?.createdAt,
+                                  );
+                                  final saved = existing == null
+                                      ? await widget.controller.addPayment(
+                                          payment,
+                                        )
+                                      : await widget.controller.updatePayment(
+                                          payment,
+                                        );
+                                  if (saved && context.mounted) {
+                                    Navigator.pop(context);
+                                  }
+                                },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                }),
               ],
             ),
           ),

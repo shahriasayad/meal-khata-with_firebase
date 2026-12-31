@@ -33,6 +33,7 @@ class ExpenseScreen extends StatelessWidget {
 
             return _CashflowHeaderDeck(
               monthLabel: controller.monthLabel,
+              currencySymbol: controller.currencySymbol,
               activeSegment: activeSegment,
               totalExpenses: totalExpenses,
               totalPaid: totalPaid,
@@ -70,6 +71,7 @@ class ExpenseScreen extends StatelessWidget {
 /// Cobalt vs Deposits Inflow in Emerald) plus a live net cashflow strip.
 class _CashflowHeaderDeck extends StatelessWidget {
   final String monthLabel;
+  final String currencySymbol;
   final int activeSegment;
   final double totalExpenses;
   final double totalPaid;
@@ -81,6 +83,7 @@ class _CashflowHeaderDeck extends StatelessWidget {
 
   const _CashflowHeaderDeck({
     required this.monthLabel,
+    required this.currencySymbol,
     required this.activeSegment,
     required this.totalExpenses,
     required this.totalPaid,
@@ -135,8 +138,8 @@ class _CashflowHeaderDeck extends StatelessWidget {
                           ),
                           Text(
                             isShortfall
-                                ? 'Shortfall ৳${remainingBalance.abs().toStringAsFixed(0)}'
-                                : 'Net surplus ৳${remainingBalance.toStringAsFixed(0)}',
+                                ? 'Shortfall $currencySymbol${remainingBalance.abs().toStringAsFixed(0)}'
+                                : 'Net surplus $currencySymbol${remainingBalance.toStringAsFixed(0)}',
                             style: textTheme.labelSmall?.copyWith(
                               color: isShortfall ? khata.due : khata.advance,
                               fontWeight: FontWeight.w700,
@@ -163,7 +166,7 @@ class _CashflowHeaderDeck extends StatelessWidget {
                     Expanded(
                       child: _FlowSwitcherTile(
                         label: 'Spending',
-                        value: '৳${totalExpenses.toStringAsFixed(0)}',
+                        value: '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
                         meta:
                             '$expenseCount ${expenseCount == 1 ? 'bill' : 'bills'}',
                         icon: Icons.north_east_rounded,
@@ -177,7 +180,7 @@ class _CashflowHeaderDeck extends StatelessWidget {
                     Expanded(
                       child: _FlowSwitcherTile(
                         label: 'Deposits',
-                        value: '৳${totalPaid.toStringAsFixed(0)}',
+                        value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
                         meta: '${fundedPct.toStringAsFixed(0)}% funded',
                         icon: Icons.south_west_rounded,
                         selected: activeSegment == 1,
@@ -336,6 +339,7 @@ class _SpendingTimelineView extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageExpenses;
+      final currency = controller.currencySymbol;
       final isLoading = controller.isLoadingExpenses;
       final syncError = controller.expensesError;
       final grouped = controller.expensesGroupedByDate;
@@ -382,7 +386,7 @@ class _SpendingTimelineView extends StatelessWidget {
                         for (final entry in sortedCategories) ...[
                           KhataFilterPill(
                             label: entry.key,
-                            count: '৳${entry.value.toStringAsFixed(0)}',
+                            count: '$currency${entry.value.toStringAsFixed(0)}',
                             selected: activeCategory == entry.key,
                             activeColor: khata.expense,
                             activeBg: khata.expenseBg,
@@ -398,12 +402,23 @@ class _SpendingTimelineView extends StatelessWidget {
           ),
           Expanded(
             child: grouped.isEmpty
-                ? const KhataEmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'No expenses this month',
-                    message:
-                        'Bazaar bills and kitchen expenses recorded for this month will appear here.',
-                  )
+                ? (activeCategory != null
+                      ? KhataEmptyState(
+                          icon: Icons.filter_alt_off_outlined,
+                          title: 'No "$activeCategory" expenses',
+                          message:
+                              'No expenses match the selected category filter.',
+                          action: KhataButton.secondary(
+                            label: 'Clear Filter',
+                            onPressed: () => controller.setCategoryFilter(null),
+                          ),
+                        )
+                      : const KhataEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'No expenses this month',
+                          message:
+                              'Bazaar bills and kitchen expenses recorded for this month will appear here.',
+                        ))
                 : ListView.builder(
                     padding: EdgeInsets.fromLTRB(
                       gutter,
@@ -452,7 +467,7 @@ class _SpendingTimelineView extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    '৳${dayTotal.toStringAsFixed(0)}',
+                                    '$currency${dayTotal.toStringAsFixed(0)}',
                                     style: context.khataAmountStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
@@ -468,6 +483,7 @@ class _SpendingTimelineView extends StatelessWidget {
                                 for (final expense in dayExpenses)
                                   _ExpenseTimelineRow(
                                     key: ValueKey(expense.id),
+                                    currencySymbol: currency,
                                     expense: expense,
                                     memberName: expense.memberId.isNotEmpty
                                         ? controller.getMemberName(
@@ -485,7 +501,7 @@ class _SpendingTimelineView extends StatelessWidget {
                                             context: context,
                                             title: 'Delete expense?',
                                             message:
-                                                'Remove "${expense.category}" (৳${expense.amount.toStringAsFixed(2)}) from this month?',
+                                                'Remove "${expense.category}" ($currency${expense.amount.toStringAsFixed(2)}) from this month?',
                                             confirmLabel: 'Delete',
                                             isDestructive: true,
                                           );
@@ -523,7 +539,7 @@ class _SpendingTimelineView extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '৳${filteredTotal.toStringAsFixed(2)}',
+                          '$currency${filteredTotal.toStringAsFixed(2)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.khataAmountStyle(
@@ -552,6 +568,7 @@ class _SpendingTimelineView extends StatelessWidget {
 }
 
 class _ExpenseTimelineRow extends StatelessWidget {
+  final String currencySymbol;
   final Expense expense;
   final String memberName;
   final bool canManage;
@@ -560,6 +577,7 @@ class _ExpenseTimelineRow extends StatelessWidget {
 
   const _ExpenseTimelineRow({
     super.key,
+    required this.currencySymbol,
     required this.expense,
     required this.memberName,
     required this.canManage,
@@ -570,9 +588,13 @@ class _ExpenseTimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final khata = context.khata;
-    final subtitle = memberName.isNotEmpty
+    final baseSubtitle = memberName.isNotEmpty
         ? 'Shopped by $memberName'
         : expense.date;
+    final trimmedNote = expense.note.trim();
+    final subtitle = trimmedNote.isNotEmpty
+        ? '$baseSubtitle · $trimmedNote'
+        : baseSubtitle;
 
     return KhataEntryRow(
       framed: false,
@@ -581,7 +603,7 @@ class _ExpenseTimelineRow extends StatelessWidget {
       iconBg: khata.expenseBg,
       title: expense.category,
       subtitle: subtitle,
-      amount: '৳${expense.amount.toStringAsFixed(2)}',
+      amount: '$currencySymbol${expense.amount.toStringAsFixed(2)}',
       trailingActions: canManage
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -621,6 +643,7 @@ class _DepositsCollectionView extends StatelessWidget {
 
     return Obx(() {
       final canManage = controller.canManageDeposits;
+      final currency = controller.currencySymbol;
       final isLoading = controller.isLoadingDeposits;
       final syncError = controller.depositsError;
       final allMembers = controller.members;
@@ -720,6 +743,7 @@ class _DepositsCollectionView extends StatelessWidget {
                           for (final member in filtered)
                             KhataMemberDepositCard(
                               key: ValueKey(member.id),
+                              currencySymbol: currency,
                               member: member,
                               grossCost: controller.grossCost(member.id),
                               paid: controller.paid(member.id),
@@ -768,7 +792,7 @@ class _DepositsCollectionView extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '৳${totalPaid.toStringAsFixed(2)}',
+                          '$currency${totalPaid.toStringAsFixed(2)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.khataAmountStyle(

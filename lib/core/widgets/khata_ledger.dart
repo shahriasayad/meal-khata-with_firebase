@@ -104,11 +104,13 @@ class KhataAvatar extends StatelessWidget {
 class KhataStatusChip extends StatelessWidget {
   final double balance;
   final bool showAmount;
+  final String currencySymbol;
 
   const KhataStatusChip({
     super.key,
     required this.balance,
     this.showAmount = true,
+    this.currencySymbol = '৳',
   });
 
   @override
@@ -124,12 +126,14 @@ class KhataStatusChip extends StatelessWidget {
       case KhataBalanceStatus.due:
         textColor = khata.due;
         bgColor = khata.dueBg;
-        label = showAmount ? 'Due ৳${balance.toStringAsFixed(2)}' : 'Due';
+        label = showAmount
+            ? 'Due $currencySymbol${balance.toStringAsFixed(2)}'
+            : 'Due';
       case KhataBalanceStatus.advance:
         textColor = khata.advance;
         bgColor = khata.advanceBg;
         label = showAmount
-            ? 'Advance ৳${balance.abs().toStringAsFixed(2)}'
+            ? 'Advance $currencySymbol${balance.abs().toStringAsFixed(2)}'
             : 'Advance';
       case KhataBalanceStatus.settled:
         textColor = khata.settled;
@@ -577,6 +581,7 @@ class KhataMemberRow extends StatelessWidget {
   final double? mealShare;
   final VoidCallback? onTap;
   final bool framed;
+  final String currencySymbol;
 
   const KhataMemberRow({
     super.key,
@@ -586,6 +591,7 @@ class KhataMemberRow extends StatelessWidget {
     this.mealShare,
     this.onTap,
     this.framed = true,
+    this.currencySymbol = '৳',
   });
 
   @override
@@ -641,14 +647,23 @@ class KhataMemberRow extends StatelessWidget {
                 ],
                 if (isLargeText) ...[
                   const SizedBox(height: KhataSpace.sm),
-                  KhataStatusChip(balance: balance),
+                  KhataStatusChip(
+                    balance: balance,
+                    currencySymbol: currencySymbol,
+                  ),
                 ],
               ],
             ),
           ),
           if (!isLargeText) ...[
             const SizedBox(width: KhataSpace.sm),
-            Flexible(flex: 0, child: KhataStatusChip(balance: balance)),
+            Flexible(
+              flex: 0,
+              child: KhataStatusChip(
+                balance: balance,
+                currencySymbol: currencySymbol,
+              ),
+            ),
           ],
         ],
       ),

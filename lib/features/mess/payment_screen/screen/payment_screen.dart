@@ -23,6 +23,7 @@ class PaymentScreen extends StatelessWidget {
       body: KhataConstrainedBody(
         child: Obx(() {
           final canManage = controller.canManageDeposits;
+          final currency = controller.currencySymbol;
           final isLoading = controller.isLoadingDeposits;
           final syncError = controller.depositsError;
           final memberList = controller.members;
@@ -53,6 +54,7 @@ class PaymentScreen extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: KhataSpace.md),
                     ),
                     _CollectionHeaderPanel(
+                      currencySymbol: currency,
                       totalExpenses: totalExpenses,
                       totalPaid: totalPaid,
                       netDue: netDue,
@@ -84,6 +86,7 @@ class PaymentScreen extends StatelessWidget {
                               for (final member in memberList)
                                 KhataMemberDepositCard(
                                   key: ValueKey(member.id),
+                                  currencySymbol: currency,
                                   member: member,
                                   grossCost: controller.grossCost(member.id),
                                   paid: controller.paid(member.id),
@@ -132,7 +135,7 @@ class PaymentScreen extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '৳${totalPaid.toStringAsFixed(2)}',
+                              '$currency${totalPaid.toStringAsFixed(2)}',
                               style: context.khataAmountStyle(
                                 fontSize: 17.5,
                                 fontWeight: FontWeight.w800,
@@ -165,12 +168,14 @@ class PaymentScreen extends StatelessWidget {
 }
 
 class _CollectionHeaderPanel extends StatelessWidget {
+  final String currencySymbol;
   final double totalExpenses;
   final double totalPaid;
   final double netDue;
   final double coverage;
 
   const _CollectionHeaderPanel({
+    required this.currencySymbol,
     required this.totalExpenses,
     required this.totalPaid,
     required this.netDue,
@@ -194,7 +199,7 @@ class _CollectionHeaderPanel extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   label: 'Expenses',
-                  value: '৳${totalExpenses.toStringAsFixed(0)}',
+                  value: '$currencySymbol${totalExpenses.toStringAsFixed(0)}',
                   color: khata.expense,
                 ),
               ),
@@ -207,7 +212,7 @@ class _CollectionHeaderPanel extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   label: 'Paid',
-                  value: '৳${totalPaid.toStringAsFixed(0)}',
+                  value: '$currencySymbol${totalPaid.toStringAsFixed(0)}',
                   color: khata.advance,
                 ),
               ),
@@ -220,7 +225,7 @@ class _CollectionHeaderPanel extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   label: isDue ? 'Net Due' : 'Surplus',
-                  value: '৳${netDue.abs().toStringAsFixed(0)}',
+                  value: '$currencySymbol${netDue.abs().toStringAsFixed(0)}',
                   color: isDue ? khata.due : khata.advance,
                 ),
               ),

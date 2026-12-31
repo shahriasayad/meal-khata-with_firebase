@@ -35,6 +35,28 @@ class ManagerTransferResult {
   });
 }
 
+class InvitationPage {
+  final List<InvitationModel> items;
+  final Object? lastCursor;
+  final bool hasMore;
+
+  const InvitationPage({
+    required this.items,
+    this.lastCursor,
+    required this.hasMore,
+  });
+}
+
+abstract class OptimizedRoleDataSource implements RoleDataSource {
+  Future<List<MembershipModel>> fetchPendingGroupMembers(String groupId);
+
+  Future<InvitationPage> fetchGroupInvitationsPage(
+    String groupId, {
+    int limit = 25,
+    Object? startAfterCursor,
+  });
+}
+
 abstract class RoleDataSource {
   bool get isAvailable;
 
@@ -72,7 +94,7 @@ abstract class RoleDataSource {
   });
 }
 
-class FirestoreRoleDataSource implements RoleDataSource {
+class FirestoreRoleDataSource implements OptimizedRoleDataSource {
   FirestoreRoleDataSource({AppFirebaseService? firebaseService})
     : _firebaseService = firebaseService ?? AppFirebaseService.instance;
 
@@ -125,6 +147,21 @@ class FirestoreRoleDataSource implements RoleDataSource {
   Future<List<MembershipModel>> fetchGroupMembers(String groupId) async {
     final snapshot = await _firebaseService
         .typedGroupMembersCollection(groupId)
+        .get();
+    return snapshot.docs.map((doc) => doc.data()).toList();
+  }
+
+  @override
+  Future<List<MembershipModel>> fetchPendingGroupMembers(String groupId) async {
+    // Query only pending documents via automatic single-field status index
+    // instead of reading every member in the group.
+    final snapshot = await _firebaseService
+        .typedGroupMembersCollection(groupId)
+        .where(
+          FirebaseConstants.fieldStatus,
+          isEqualTo: MembershipStatus.pending.value,
+        )
+        .limit(50)
         .get();
     return snapshot.docs.map((doc) => doc.data()).toList();
   }
@@ -248,10 +285,42 @@ class FirestoreRoleDataSource implements RoleDataSource {
 
   @override
   Future<List<InvitationModel>> fetchGroupInvitations(String groupId) async {
-    final query = await _firebaseService.typedInvitationsCollection
-        .where(FirebaseConstants.fieldGroupId, isEqualTo: groupId)
-        .get();
-    return query.docs.map((doc) => doc.data()).toList();
+    final page = await fetchGroupInvitationsPage(groupId, limit: 50);
+    return page.items;
+  }
+
+  @override
+  Future<InvitationPage> fetchGroupInvitationsPage(
+    String groupId, {
+    int limit = 25,
+    Object? startAfterCursor,
+  }) async {
+    try {
+      Query<InvitationModel> query = _firebaseService.typedInvitationsCollection
+          .where(FirebaseConstants.fieldGroupId, isEqualTo: groupId)
+          .orderBy(FirebaseConstants.fieldCreatedAt, descending: true)
+          .limit(limit);
+      if (startAfterCursor is DocumentSnapshot) {
+        query = query.startAfterDocument(startAfterCursor);
+      }
+      final snap = await query.get();
+      final items = snap.docs.map((doc) => doc.data()).toList();
+      return InvitationPage(
+        items: items,
+        lastCursor: snap.docs.isEmpty ? null : snap.docs.last,
+        hasMore: snap.docs.length >= limit,
+      );
+    } on FirebaseException catch (error) {
+      // Graceful fallback if composite (groupId, createdAt) index is not yet deployed.
+      if (error.code != 'failed-precondition') rethrow;
+      final snap = await _firebaseService.typedInvitationsCollection
+          .where(FirebaseConstants.fieldGroupId, isEqualTo: groupId)
+          .limit(50)
+          .get();
+      final items = snap.docs.map((doc) => doc.data()).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return InvitationPage(items: items, lastCursor: null, hasMore: false);
+    }
   }
 
   @override
@@ -319,6 +388,15 @@ class FirestoreRoleDataSource implements RoleDataSource {
       );
 
       transaction.set(memberRef, membership);
+      if (!validInvitation.requiresApproval) {
+        transaction.update(
+          _firebaseService.groupDoc(validInvitation.groupId),
+          <String, dynamic>{
+            'memberCount': FieldValue.increment(1),
+            FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
+          },
+        );
+      }
       transaction.update(
         _firebaseService.userDoc(redeemingUser.uid),
         <String, dynamic>{
@@ -567,10 +645,12 @@ class RoleRepository {
   Future<List<MembershipModel>> getGroupMembers({
     required String groupId,
     required String requesterUid,
+    MembershipModel? verifiedMembership,
   }) async {
     final callerMembership = await _requireActiveGroupMember(
       groupId: groupId,
       userId: requesterUid,
+      verifiedMembership: verifiedMembership,
     );
 
     if (!RolePermissionService.canAccessGroup(
@@ -592,10 +672,20 @@ class RoleRepository {
   Future<List<MembershipModel>> getPendingMembershipRequests({
     required String groupId,
     required String managerUid,
+    MembershipModel? verifiedMembership,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
-    final members = await _dataSource.fetchGroupMembers(groupId);
+    final List<MembershipModel> members;
+    if (_dataSource is OptimizedRoleDataSource) {
+      members = await _dataSource.fetchPendingGroupMembers(groupId);
+    } else {
+      members = await _dataSource.fetchGroupMembers(groupId);
+    }
     final pending = members.where((member) => member.isPending).toList()
       ..sort((a, b) => a.joinedAt.compareTo(b.joinedAt));
     return pending;
@@ -605,8 +695,13 @@ class RoleRepository {
     required String groupId,
     required String managerUid,
     required String targetUserId,
+    MembershipModel? verifiedMembership,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
     final target = await getGroupMembership(
       groupId: groupId,
@@ -633,8 +728,13 @@ class RoleRepository {
     required String groupId,
     required String managerUid,
     required String targetUserId,
+    MembershipModel? verifiedMembership,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
     final target = await getGroupMembership(
       groupId: groupId,
@@ -737,8 +837,13 @@ class RoleRepository {
     Duration validity = const Duration(days: 7),
     bool requiresApproval = true,
     String? inviteeEmail,
+    MembershipModel? verifiedMembership,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: manager.uid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: manager.uid,
+      verifiedMembership: verifiedMembership,
+    );
 
     if (validity.inMinutes <= 0) {
       throw const RoleAuthorizationException(
@@ -774,7 +879,7 @@ class RoleRepository {
       id: codeHash,
       codeHash: codeHash,
       code: plainTextCode,
-      codeHint: plainTextCode,
+      codeHint: codeHint,
       groupId: groupId,
       groupName: groupName.trim(),
       createdBy: manager.uid,
@@ -799,17 +904,58 @@ class RoleRepository {
   Future<List<InvitationModel>> getGroupInvitations({
     required String groupId,
     required String managerUid,
+    MembershipModel? verifiedMembership,
   }) async {
-    await _requireGroupManager(groupId: groupId, userId: managerUid);
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
 
     final invitations = await _dataSource.fetchGroupInvitations(groupId);
     invitations.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return invitations;
   }
 
+  Future<InvitationPage> getGroupInvitationsPage({
+    required String groupId,
+    required String managerUid,
+    int limit = 25,
+    Object? startAfterCursor,
+    MembershipModel? verifiedMembership,
+  }) async {
+    await _requireGroupManager(
+      groupId: groupId,
+      userId: managerUid,
+      verifiedMembership: verifiedMembership,
+    );
+
+    if (_dataSource is OptimizedRoleDataSource) {
+      return _dataSource.fetchGroupInvitationsPage(
+        groupId,
+        limit: limit,
+        startAfterCursor: startAfterCursor,
+      );
+    }
+
+    final all = await _dataSource.fetchGroupInvitations(groupId)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final startIndex = startAfterCursor is int ? startAfterCursor : 0;
+    if (startIndex >= all.length) {
+      return const InvitationPage(items: <InvitationModel>[], hasMore: false);
+    }
+    final endIndex = (startIndex + limit).clamp(0, all.length);
+    return InvitationPage(
+      items: all.sublist(startIndex, endIndex),
+      lastCursor: endIndex < all.length ? endIndex : null,
+      hasMore: endIndex < all.length,
+    );
+  }
+
   Future<InvitationModel> revokeInvitation({
     required String invitationId,
     required String managerUid,
+    MembershipModel? verifiedMembership,
   }) async {
     final invitation = await _dataSource.fetchInvitation(invitationId);
     if (invitation == null) {
@@ -822,6 +968,7 @@ class RoleRepository {
     await _requireGroupManager(
       groupId: invitation.groupId,
       userId: managerUid,
+      verifiedMembership: verifiedMembership,
     );
 
     if (invitation.status.isRedeemed || invitation.redeemedByUid != null) {
@@ -829,6 +976,10 @@ class RoleRepository {
         code: 'already-redeemed',
         message: 'Redeemed invitations cannot be revoked.',
       );
+    }
+
+    if (invitation.status.isRevoked) {
+      return invitation;
     }
 
     final revoked = invitation.copyWith(status: InvitationStatus.revoked);
@@ -871,7 +1022,14 @@ class RoleRepository {
   Future<MembershipModel> _requireActiveGroupMember({
     required String groupId,
     required String userId,
+    MembershipModel? verifiedMembership,
   }) async {
+    if (verifiedMembership != null &&
+        verifiedMembership.groupId == groupId &&
+        verifiedMembership.userId == userId &&
+        verifiedMembership.isActive) {
+      return verifiedMembership;
+    }
     final membership = await getGroupMembership(
       groupId: groupId,
       userId: userId,
@@ -888,10 +1046,12 @@ class RoleRepository {
   Future<MembershipModel> _requireGroupManager({
     required String groupId,
     required String userId,
+    MembershipModel? verifiedMembership,
   }) async {
     final membership = await _requireActiveGroupMember(
       groupId: groupId,
       userId: userId,
+      verifiedMembership: verifiedMembership,
     );
     if (!membership.role.isManager) {
       throw const RoleAuthorizationException(

@@ -31,6 +31,7 @@ class SummaryScreen extends StatelessWidget {
       body: KhataConstrainedBody(
         child: Obx(() {
           final memberList = controller.members;
+          final currency = controller.currencySymbol;
           final totalMeals = controller.totalMeals;
           final totalExpenses = controller.totalExpenses;
           final rate = controller.mealRate;
@@ -47,14 +48,30 @@ class SummaryScreen extends StatelessWidget {
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
-                child: KhataSyncBanner(
-                  isLoading: isSyncLoading,
-                  errorMessage: syncError,
-                  onRetry: controller.retrySync,
-                  margin: const EdgeInsets.only(
-                    top: KhataSpace.sm,
-                    bottom: KhataSpace.sm,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    KhataSyncBanner(
+                      isLoading: isSyncLoading,
+                      errorMessage: syncError,
+                      onRetry: controller.retrySync,
+                      margin: const EdgeInsets.only(
+                        top: KhataSpace.sm,
+                        bottom: KhataSpace.sm,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: KhataSpace.xs,
+                        bottom: KhataSpace.sm,
+                      ),
+                      child: KhataMonthSwitcher(
+                        label: controller.monthLabel,
+                        onPrevious: controller.prevMonth,
+                        onNext: controller.nextMonth,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Expanded(
@@ -76,6 +93,7 @@ class SummaryScreen extends StatelessWidget {
                           // Print-inspired Statement Masthead
                           _StatementHeaderBlock(
                             monthLabel: controller.monthLabel,
+                            currencySymbol: currency,
                             totalMeals: totalMeals,
                             totalExpenses: totalExpenses,
                             mealRate: rate,
@@ -98,6 +116,7 @@ class SummaryScreen extends StatelessWidget {
                               for (final member in memberList)
                                 _StatementMemberRow(
                                   key: ValueKey(member.id),
+                                  currencySymbol: currency,
                                   member: member,
                                   meals: controller.memberMeals(member.id),
                                   grossCost: controller.memberGrossCost(
@@ -121,6 +140,7 @@ class SummaryScreen extends StatelessWidget {
                               children: [
                                 for (final entry in byCategory)
                                   _CategoryStatementRow(
+                                    currencySymbol: currency,
                                     category: entry.key,
                                     amount: entry.value,
                                     fraction: totalExpenses > 0
@@ -150,7 +170,7 @@ class SummaryScreen extends StatelessWidget {
                                     ),
                                     label: shopper.name,
                                     value:
-                                        '৳${controller.memberShoppingExpenses(shopper.id).toStringAsFixed(0)}',
+                                        '$currency${controller.memberShoppingExpenses(shopper.id).toStringAsFixed(0)}',
                                   ),
                               ],
                             ),
@@ -168,6 +188,7 @@ class SummaryScreen extends StatelessWidget {
 
 class _StatementHeaderBlock extends StatelessWidget {
   final String monthLabel;
+  final String currencySymbol;
   final double totalMeals;
   final double totalExpenses;
   final double mealRate;
@@ -175,6 +196,7 @@ class _StatementHeaderBlock extends StatelessWidget {
 
   const _StatementHeaderBlock({
     required this.monthLabel,
+    required this.currencySymbol,
     required this.totalMeals,
     required this.totalExpenses,
     required this.mealRate,
@@ -242,7 +264,7 @@ class _StatementHeaderBlock extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '৳${mealRate.toStringAsFixed(4)}',
+            '$currencySymbol${mealRate.toStringAsFixed(4)}',
             style: context.khataAmountStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
@@ -271,7 +293,7 @@ class _StatementHeaderBlock extends StatelessWidget {
               Expanded(
                 child: _StatementKpi(
                   label: 'Total Expenses',
-                  value: '৳${totalExpenses.toStringAsFixed(2)}',
+                  value: '$currencySymbol${totalExpenses.toStringAsFixed(2)}',
                   valueColor: AppColors.expenseDark,
                 ),
               ),
@@ -321,6 +343,7 @@ class _StatementKpi extends StatelessWidget {
 }
 
 class _StatementMemberRow extends StatelessWidget {
+  final String currencySymbol;
   final Member member;
   final double meals;
   final double grossCost;
@@ -329,6 +352,7 @@ class _StatementMemberRow extends StatelessWidget {
 
   const _StatementMemberRow({
     super.key,
+    required this.currencySymbol,
     required this.member,
     required this.meals,
     required this.grossCost,
@@ -368,7 +392,10 @@ class _StatementMemberRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: KhataSpace.sm),
-              KhataStatusChip(balance: balance),
+              KhataStatusChip(
+                balance: balance,
+                currencySymbol: currencySymbol,
+              ),
             ],
           ),
           const SizedBox(height: KhataSpace.md),
@@ -384,13 +411,13 @@ class _StatementMemberRow extends StatelessWidget {
               Expanded(
                 child: _CellStat(
                   label: 'Meal Cost',
-                  value: '৳${grossCost.toStringAsFixed(2)}',
+                  value: '$currencySymbol${grossCost.toStringAsFixed(2)}',
                 ),
               ),
               Expanded(
                 child: _CellStat(
                   label: 'Paid',
-                  value: '৳${paid.toStringAsFixed(2)}',
+                  value: '$currencySymbol${paid.toStringAsFixed(2)}',
                   valueColor: khata.advance,
                 ),
               ),
@@ -403,11 +430,13 @@ class _StatementMemberRow extends StatelessWidget {
 }
 
 class _CategoryStatementRow extends StatelessWidget {
+  final String currencySymbol;
   final String category;
   final double amount;
   final double fraction;
 
   const _CategoryStatementRow({
+    required this.currencySymbol,
     required this.category,
     required this.amount,
     required this.fraction,
@@ -447,7 +476,7 @@ class _CategoryStatementRow extends StatelessWidget {
               ),
               const SizedBox(width: KhataSpace.sm),
               Text(
-                '৳${amount.toStringAsFixed(2)}',
+                '$currencySymbol${amount.toStringAsFixed(2)}',
                 style: context.khataAmountStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

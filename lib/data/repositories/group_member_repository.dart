@@ -4,7 +4,16 @@ import '../models/membership_model.dart';
 import '../models/mess_models.dart';
 import '../remote/firebase/app_firebase_service.dart';
 import '../remote/firebase/firebase_auth_error_mapper.dart';
+import '../remote/firebase/firebase_constants.dart';
 import 'role_repository.dart';
+
+abstract class OptimizedGroupMemberDataSource implements GroupMemberDataSource {
+  Future<void> reorderChangedMembers({
+    required String groupId,
+    required Map<String, int> changedSortOrders,
+    required DateTime now,
+  });
+}
 
 abstract class GroupMemberDataSource {
   bool get isAvailable;
@@ -34,7 +43,7 @@ abstract class GroupMemberDataSource {
   });
 }
 
-class FirestoreGroupMemberDataSource implements GroupMemberDataSource {
+class FirestoreGroupMemberDataSource implements OptimizedGroupMemberDataSource {
   FirestoreGroupMemberDataSource({AppFirebaseService? firebaseService})
     : _firebaseService = firebaseService ?? AppFirebaseService.instance;
 
@@ -49,17 +58,41 @@ class FirestoreGroupMemberDataSource implements GroupMemberDataSource {
 
   @override
   Stream<List<MembershipModel>> watchGroupMembers(String groupId) {
+    // Filter server-side so removed and pending member documents are never
+    // downloaded by the live roster listener.
     return _firebaseService
         .typedGroupMembersCollection(groupId)
+        .where(
+          FirebaseConstants.fieldStatus,
+          whereIn: <String>[
+            MembershipStatus.active.value,
+            MembershipStatus.inactive.value,
+          ],
+        )
         .snapshots()
         .map((snap) => snap.docs.map((doc) => doc.data()).toList());
   }
 
   @override
   Future<void> saveMember(MembershipModel membership) async {
-    await _firebaseService
-        .typedGroupMemberDoc(membership.groupId, membership.userId)
-        .set(membership);
+    final batch = _firebaseService.batch();
+    batch.set(
+      _firebaseService.typedGroupMemberDoc(
+        membership.groupId,
+        membership.userId,
+      ),
+      membership,
+    );
+    if (membership.isActive) {
+      batch.update(_firebaseService.groupDoc(membership.groupId), <
+        String,
+        dynamic
+      >{
+        'memberCount': FieldValue.increment(1),
+        FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
+      });
+    }
+    await batch.commit();
   }
 
   @override
@@ -80,7 +113,13 @@ class FirestoreGroupMemberDataSource implements GroupMemberDataSource {
     required String groupId,
     required String memberId,
   }) async {
-    await _firebaseService.groupMemberDoc(groupId, memberId).delete();
+    final batch = _firebaseService.batch();
+    batch.delete(_firebaseService.groupMemberDoc(groupId, memberId));
+    batch.update(_firebaseService.groupDoc(groupId), <String, dynamic>{
+      'memberCount': FieldValue.increment(-1),
+      FirebaseConstants.fieldUpdatedAt: _firebaseService.serverTimestamp,
+    });
+    await batch.commit();
   }
 
   @override
@@ -89,13 +128,29 @@ class FirestoreGroupMemberDataSource implements GroupMemberDataSource {
     required List<String> orderedMemberIds,
     required DateTime now,
   }) async {
-    if (orderedMemberIds.isEmpty) return;
+    final map = <String, int>{
+      for (int i = 0; i < orderedMemberIds.length; i++) orderedMemberIds[i]: i,
+    };
+    await reorderChangedMembers(
+      groupId: groupId,
+      changedSortOrders: map,
+      now: now,
+    );
+  }
+
+  @override
+  Future<void> reorderChangedMembers({
+    required String groupId,
+    required Map<String, int> changedSortOrders,
+    required DateTime now,
+  }) async {
+    if (changedSortOrders.isEmpty) return;
     final batch = _firebaseService.batch();
     final ts = Timestamp.fromDate(now);
-    for (int i = 0; i < orderedMemberIds.length; i++) {
+    for (final entry in changedSortOrders.entries) {
       batch.update(
-        _firebaseService.groupMemberDoc(groupId, orderedMemberIds[i]),
-        {'sortOrder': i, 'updatedAt': ts},
+        _firebaseService.groupMemberDoc(groupId, entry.key),
+        {'sortOrder': entry.value, 'updatedAt': ts},
       );
     }
     await batch.commit();
@@ -200,6 +255,7 @@ class GroupMemberRepository {
     required bool isAuthorizedManager,
     required String memberId,
     required String name,
+    String? previousName,
   }) async {
     _requireManagerWrite(
       groupId: groupId,
@@ -212,6 +268,9 @@ class GroupMemberRepository {
         code: 'invalid-member',
         message: 'Member ID and name are required.',
       );
+    }
+    if (previousName != null && previousName.trim() == trimmedName) {
+      return;
     }
     try {
       await _dataSource.updateMemberName(
@@ -259,13 +318,34 @@ class GroupMemberRepository {
     required String managerUid,
     required bool isAuthorizedManager,
     required List<String> orderedMemberIds,
+    Map<String, int>? existingSortOrders,
   }) async {
     _requireManagerWrite(
       groupId: groupId,
       managerUid: managerUid,
       isAuthorizedManager: isAuthorizedManager,
     );
+    if (orderedMemberIds.isEmpty) return;
+
     try {
+      if (existingSortOrders != null &&
+          _dataSource is OptimizedGroupMemberDataSource) {
+        final changed = <String, int>{};
+        for (int i = 0; i < orderedMemberIds.length; i++) {
+          final id = orderedMemberIds[i];
+          if (existingSortOrders[id] != i) {
+            changed[id] = i;
+          }
+        }
+        if (changed.isEmpty) return;
+        await _dataSource.reorderChangedMembers(
+          groupId: groupId.trim(),
+          changedSortOrders: changed,
+          now: DateTime.now(),
+        );
+        return;
+      }
+
       await _dataSource.reorderMembers(
         groupId: groupId.trim(),
         orderedMemberIds: orderedMemberIds,

@@ -9,10 +9,13 @@ import '../../../../data/models/invitation_model.dart';
 import '../../../../data/models/membership_model.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
 import '../../../../data/repositories/role_repository.dart';
+import '../../../auth/utils/auth_validators.dart';
 import '../../../auth/view_models/auth_view_model.dart';
 
 class InvitationsScreenController extends GetxController {
   InvitationsScreenController() : _authViewModel = Get.find<AuthViewModel>();
+
+  static const int pageSize = 25;
 
   final AuthViewModel _authViewModel;
 
@@ -24,10 +27,12 @@ class InvitationsScreenController extends GetxController {
   final invitations = <InvitationModel>[].obs;
   final pendingRequests = <MembershipModel>[].obs;
   final isLoading = false.obs;
+  final isLoadingMore = false.obs;
+  final hasMoreInvitations = false.obs;
   final isActionBusy = false.obs;
+  Object? _lastInvitationCursor;
 
   // Generation options
-  final selectedValidityHours = 168.obs; // 7 days default
   final requireApproval = true.obs;
 
   bool get canManageInvitations =>
@@ -45,10 +50,14 @@ class InvitationsScreenController extends GetxController {
     loadData();
   }
 
-  void setValidityHours(int? hours) {
-    if (hours != null && hours > 0) {
-      selectedValidityHours.value = hours;
-    }
+  void resetSessionState() {
+    invitations.clear();
+    pendingRequests.clear();
+    isLoading.value = false;
+    isLoadingMore.value = false;
+    hasMoreInvitations.value = false;
+    isActionBusy.value = false;
+    _lastInvitationCursor = null;
   }
 
   void setRequireApproval(bool value) {
@@ -58,12 +67,17 @@ class InvitationsScreenController extends GetxController {
   Future<void> loadData() async {
     if (!canManageInvitations || isLoading.value) return;
     isLoading.value = true;
+    _lastInvitationCursor = null;
     try {
-      final fetchedInvitations = await _authViewModel
-          .fetchActiveGroupInvitations();
-      final fetchedPending = await _authViewModel
-          .fetchPendingMembershipRequests();
-      invitations.assignAll(fetchedInvitations);
+      final results = await Future.wait<dynamic>(<Future<dynamic>>[
+        _authViewModel.fetchActiveGroupInvitationsPage(limit: pageSize),
+        _authViewModel.fetchPendingMembershipRequests(),
+      ]);
+      final page = results[0] as InvitationPage;
+      final fetchedPending = results[1] as List<MembershipModel>;
+      invitations.assignAll(page.items);
+      _lastInvitationCursor = page.lastCursor;
+      hasMoreInvitations.value = page.hasMore;
       pendingRequests.assignAll(fetchedPending);
     } on RoleAuthorizationException catch (error) {
       unawaited(AppEasyLoading.showError(error.message));
@@ -78,6 +92,36 @@ class InvitationsScreenController extends GetxController {
     }
   }
 
+  Future<void> loadMoreInvitations() async {
+    if (!canManageInvitations ||
+        !hasMoreInvitations.value ||
+        isLoadingMore.value ||
+        isLoading.value) {
+      return;
+    }
+    isLoadingMore.value = true;
+    try {
+      final page = await _authViewModel.fetchActiveGroupInvitationsPage(
+        limit: pageSize,
+        startAfterCursor: _lastInvitationCursor,
+      );
+      final existingIds = invitations.map((i) => i.id).toSet();
+      invitations.addAll(page.items.where((i) => !existingIds.contains(i.id)));
+      _lastInvitationCursor = page.lastCursor;
+      hasMoreInvitations.value = page.hasMore;
+    } on RoleAuthorizationException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } on AppAuthException catch (error) {
+      unawaited(AppEasyLoading.showError(error.message));
+    } catch (_) {
+      unawaited(
+        AppEasyLoading.showError('Unable to load older invitations.'),
+      );
+    } finally {
+      isLoadingMore.value = false;
+    }
+  }
+
   Future<GeneratedInvitationResult?> generateInvitation({
     String? inviteeEmail,
   }) async {
@@ -86,13 +130,22 @@ class InvitationsScreenController extends GetxController {
     }
     if (isActionBusy.value) return null;
 
+    final trimmedEmail = inviteeEmail?.trim() ?? '';
+    if (trimmedEmail.isNotEmpty) {
+      final emailError = AuthValidators.validateEmail(trimmedEmail);
+      if (emailError != null) {
+        unawaited(AppEasyLoading.showError(emailError));
+        return null;
+      }
+    }
+
     isActionBusy.value = true;
     unawaited(AppEasyLoading.showLoading('Generating invitation...'));
     try {
       final result = await _authViewModel.generateInvitation(
         validity: const Duration(days: 36500),
         requiresApproval: requireApproval.value,
-        inviteeEmail: inviteeEmail,
+        inviteeEmail: trimmedEmail.isEmpty ? null : trimmedEmail,
       );
       invitations.insert(0, result.invitation);
       unawaited(AppEasyLoading.showSuccess('Invitation code generated.'));

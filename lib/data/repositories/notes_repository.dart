@@ -35,7 +35,36 @@ abstract class NoticeDataSource {
   });
 }
 
-class FirestoreNoticeDataSource implements NoticeDataSource {
+class NoticePage {
+  final List<Note> items;
+  final Object? lastCursor;
+  final bool hasMore;
+
+  const NoticePage({
+    required this.items,
+    this.lastCursor,
+    required this.hasMore,
+  });
+}
+
+abstract class PaginatedNoticeDataSource implements NoticeDataSource {
+  Future<NoticePage> fetchGroupNoticesPage(
+    String groupId, {
+    int limit = 20,
+    Object? startAfterCursor,
+  });
+
+  Future<void> updateNoticeFields({
+    required String groupId,
+    required String noticeId,
+    required String title,
+    required String content,
+    required bool isPinned,
+    required DateTime now,
+  });
+}
+
+class FirestoreNoticeDataSource implements PaginatedNoticeDataSource {
   FirestoreNoticeDataSource({AppFirebaseService? firebaseService})
     : _firebaseService = firebaseService ?? AppFirebaseService.instance;
 
@@ -56,6 +85,47 @@ class FirestoreNoticeDataSource implements NoticeDataSource {
         .limit(50)
         .snapshots()
         .map((snap) => snap.docs.map(Note.fromFirestore).toList());
+  }
+
+  @override
+  Future<NoticePage> fetchGroupNoticesPage(
+    String groupId, {
+    int limit = 20,
+    Object? startAfterCursor,
+  }) async {
+    Query<Map<String, dynamic>> query = _firebaseService
+        .groupNotesCollection(groupId)
+        .orderBy(FirebaseConstants.fieldUpdatedAt, descending: true)
+        .limit(limit);
+    if (startAfterCursor is DocumentSnapshot) {
+      query = query.startAfterDocument(startAfterCursor);
+    }
+    final snap = await query.get();
+    final items = snap.docs.map(Note.fromFirestore).toList();
+    return NoticePage(
+      items: items,
+      lastCursor: snap.docs.isEmpty ? null : snap.docs.last,
+      hasMore: snap.docs.length >= limit,
+    );
+  }
+
+  @override
+  Future<void> updateNoticeFields({
+    required String groupId,
+    required String noticeId,
+    required String title,
+    required String content,
+    required bool isPinned,
+    required DateTime now,
+  }) async {
+    await _firebaseService
+        .groupNoteDoc(groupId, noticeId)
+        .update(<String, dynamic>{
+          'title': title,
+          'content': content,
+          'isPinned': isPinned,
+          FirebaseConstants.fieldUpdatedAt: Timestamp.fromDate(now),
+        });
   }
 
   @override
@@ -129,11 +199,75 @@ class NotesRepository {
     return _noticeDataSource.watchGroupNotices(trimmed);
   }
 
+  Future<NoticePage> fetchGroupNoticesPage({
+    required String groupId,
+    int limit = 20,
+    Object? startAfterCursor,
+  }) async {
+    final trimmed = groupId.trim();
+    if (!_noticeDataSource.isAvailable || trimmed.isEmpty) {
+      return const NoticePage(items: <Note>[], hasMore: false);
+    }
+    try {
+      if (_noticeDataSource is PaginatedNoticeDataSource) {
+        return await _noticeDataSource.fetchGroupNoticesPage(
+          trimmed,
+          limit: limit,
+          startAfterCursor: startAfterCursor,
+        );
+      }
+      final all = await _noticeDataSource.watchGroupNotices(trimmed).first;
+      final startIndex = startAfterCursor is int ? startAfterCursor : 0;
+      if (startIndex >= all.length) {
+        return const NoticePage(items: <Note>[], hasMore: false);
+      }
+      final endIndex = (startIndex + limit).clamp(0, all.length);
+      return NoticePage(
+        items: all.sublist(startIndex, endIndex),
+        lastCursor: endIndex < all.length ? endIndex : null,
+        hasMore: endIndex < all.length,
+      );
+    } catch (error) {
+      throw FirebaseAuthErrorMapper.map(error);
+    }
+  }
+
   Future<void> saveNotice({
     required String groupId,
     required Note notice,
   }) async {
     try {
+      await _noticeDataSource.saveNotice(groupId: groupId, notice: notice);
+    } catch (error) {
+      throw FirebaseAuthErrorMapper.map(error);
+    }
+  }
+
+  /// Partially updates an existing notice's headline, content, and pin state
+  /// without overwriting concurrent replies.
+  Future<void> updateNotice({
+    required String groupId,
+    required Note notice,
+    Note? previous,
+  }) async {
+    if (previous != null &&
+        previous.title == notice.title &&
+        previous.content == notice.content &&
+        previous.isPinned == notice.isPinned) {
+      return;
+    }
+    try {
+      if (_noticeDataSource is PaginatedNoticeDataSource) {
+        await _noticeDataSource.updateNoticeFields(
+          groupId: groupId,
+          noticeId: notice.id,
+          title: notice.title,
+          content: notice.content,
+          isPinned: notice.isPinned,
+          now: notice.updatedAt,
+        );
+        return;
+      }
       await _noticeDataSource.saveNotice(groupId: groupId, notice: notice);
     } catch (error) {
       throw FirebaseAuthErrorMapper.map(error);

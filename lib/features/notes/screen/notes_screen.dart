@@ -18,11 +18,33 @@ class NotesScreen extends StatelessWidget {
     final gutter = KhataConstrainedBody.horizontalGutter(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notice Board')),
+      appBar: AppBar(
+        title: const Text('Notice Board'),
+        actions: [
+          KhataIconButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh announcements',
+            color: context.khata.foreground,
+            onPressed: () => controller.loadNotices(refresh: true),
+          ),
+        ],
+      ),
       body: KhataConstrainedBody(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Obx(
+              () => Padding(
+                padding: EdgeInsets.symmetric(horizontal: gutter),
+                child: KhataSyncBanner(
+                  isLoading:
+                      controller.isLoading.value && controller.notes.isNotEmpty,
+                  errorMessage: controller.errorMessage.value,
+                  onRetry: () => controller.loadNotices(refresh: true),
+                  margin: const EdgeInsets.only(top: KhataSpace.sm),
+                ),
+              ),
+            ),
             Expanded(
               child: Obx(() {
                 if (controller.isLoading.value && controller.notes.isEmpty) {
@@ -30,41 +52,73 @@ class NotesScreen extends StatelessWidget {
                 }
 
                 final notices = controller.notes;
+                final hasMore = controller.hasMore.value;
+                final isLoadingMore = controller.isLoadingMore.value;
+
                 if (notices.isEmpty) {
-                  return const KhataEmptyState(
-                    icon: Icons.campaign_outlined,
-                    title: 'No announcements yet',
-                    message:
-                        'Post important mess updates, bazaar notices, or house rules for everyone in your group.',
+                  return RefreshIndicator(
+                    color: context.khata.primaryInk,
+                    onRefresh: () => controller.loadNotices(refresh: true),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 64),
+                        KhataEmptyState(
+                          icon: Icons.campaign_outlined,
+                          title: 'No announcements yet',
+                          message:
+                              'Post important mess updates, bazaar notices, or house rules for everyone in your group.',
+                        ),
+                      ],
+                    ),
                   );
                 }
 
-                return ListView.separated(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    KhataSpace.sm,
-                    gutter,
-                    KhataSpace.xl,
+                return RefreshIndicator(
+                  color: context.khata.primaryInk,
+                  onRefresh: () => controller.loadNotices(refresh: true),
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      gutter,
+                      KhataSpace.sm,
+                      gutter,
+                      KhataSpace.xl,
+                    ),
+                    itemCount: notices.length + (hasMore ? 1 : 0),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: KhataSpace.md),
+                    itemBuilder: (context, index) {
+                      if (index >= notices.length) {
+                        return KhataButton.secondary(
+                          label: 'Load Older Announcements',
+                          icon: Icons.expand_more_rounded,
+                          fullWidth: true,
+                          isLoading: isLoadingMore,
+                          onPressed: isLoadingMore
+                              ? null
+                              : controller.loadMoreNotices,
+                        );
+                      }
+                      final notice = notices[index];
+                      return _NoticeCard(
+                        key: ValueKey(notice.id),
+                        notice: notice,
+                        canPin: controller.isManager,
+                        canManage: controller.canEditOrDelete(notice),
+                        onReply: () =>
+                            _showReplySheet(context, controller, notice),
+                        onTogglePin: () => controller.togglePin(notice),
+                        onEdit: () => _showComposer(
+                          context,
+                          controller,
+                          existing: notice,
+                        ),
+                        onDelete: () =>
+                            _confirmDelete(context, controller, notice),
+                      );
+                    },
                   ),
-                  itemCount: notices.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: KhataSpace.md),
-                  itemBuilder: (context, index) {
-                    final notice = notices[index];
-                    return _NoticeCard(
-                      key: ValueKey(notice.id),
-                      notice: notice,
-                      canPin: controller.isManager,
-                      canManage: controller.canEditOrDelete(notice),
-                      onReply: () =>
-                          _showReplySheet(context, controller, notice),
-                      onTogglePin: () => controller.togglePin(notice),
-                      onEdit: () =>
-                          _showComposer(context, controller, existing: notice),
-                      onDelete: () =>
-                          _confirmDelete(context, controller, notice),
-                    );
-                  },
                 );
               }),
             ),

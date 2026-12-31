@@ -18,7 +18,11 @@ class SummaryScreenController extends GetxController {
   double get totalExpenses => _viewModel.totalExpenses;
   double get mealRate => _viewModel.mealRate;
   String get monthLabel => _viewModel.monthLabel;
+  String get currencySymbol => _viewModel.currencySymbol.value;
   List<Expense> get monthExpenses => _viewModel.monthExpenses;
+
+  void prevMonth() => _viewModel.prevMonth();
+  void nextMonth() => _viewModel.nextMonth();
 
   bool get isSyncLoading => _viewModel.isFinancialSyncLoading;
   String? get syncError => _viewModel.financialSyncError;

@@ -34,6 +34,7 @@ class DashboardScreenController extends GetxController {
   double get totalPaid => _viewModel.totalPaid;
   double get remainingBalance => _viewModel.remainingBalance;
   String get monthLabel => _viewModel.monthLabel;
+  String get currencySymbol => _viewModel.currencySymbol.value;
   String? get activeGroupName => _authViewModel.activeGroup.value?.name;
 
   bool get canManageMeals =>
@@ -52,9 +53,7 @@ class DashboardScreenController extends GetxController {
 
   double get todayMealsTotal {
     final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    return _viewModel.mealEntries
-        .where((e) => e.date == todayKey)
-        .fold(0.0, (sum, e) => sum + e.meals);
+    return _viewModel.dailyMealTotalForDate(todayKey);
   }
 
   List<MapEntry<String, double>> get topExpenseCategories {

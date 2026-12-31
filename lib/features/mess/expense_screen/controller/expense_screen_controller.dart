@@ -11,6 +11,7 @@ import '../../../../core/utils/app_easy_loading.dart';
 import '../../../../core/widgets/khata_widgets.dart';
 import '../../../../data/models/mess_models.dart';
 import '../../../../data/remote/firebase/firebase_auth_error_mapper.dart';
+import '../../../../data/repositories/expense_repository.dart';
 import '../../../../data/repositories/role_repository.dart';
 import '../../../../features/auth/view_models/auth_view_model.dart';
 import '../../../../features/mess/view_models/mess_view_model.dart';
@@ -72,6 +73,9 @@ class ExpenseScreenController extends GetxController {
   double get totalPaid => _viewModel.totalPaid;
   double get remainingBalance => _viewModel.remainingBalance;
   String get monthLabel => _viewModel.monthLabel;
+  String get selectedMonth => _viewModel.selectedMonth.value;
+  String get currencySymbol => _viewModel.currencySymbol.value;
+  bool get isUsingFirestoreExpenses => _viewModel.isUsingFirestoreExpenses;
   List<String> get categories => _viewModel.categories.toList();
   List<Member> get members => _viewModel.members.toList();
 
@@ -100,11 +104,8 @@ class ExpenseScreenController extends GetxController {
   void retrySync() => _viewModel.retryExpensesSync();
 
   String getMemberName(String id) {
-    try {
-      return _viewModel.members.firstWhere((m) => m.id == id).name;
-    } catch (_) {
-      return 'Unknown';
-    }
+    final match = _viewModel.members.firstWhereOrNull((m) => m.id == id);
+    return match?.name ?? 'Former Member';
   }
 
   Future<bool> saveExpense(Expense expense, {required bool isUpdate}) async {
@@ -127,7 +128,14 @@ class ExpenseScreenController extends GetxController {
         unawaited(AppEasyLoading.showSuccess('Expense updated.'));
       } else {
         await _viewModel.addExpenseAsync(expense);
-        unawaited(AppEasyLoading.showSuccess('Expense added.'));
+        final savedMonth = expense.monthKey;
+        if (savedMonth != _viewModel.selectedMonth.value) {
+          unawaited(
+            AppEasyLoading.showSuccess('Expense added to $savedMonth.'),
+          );
+        } else {
+          unawaited(AppEasyLoading.showSuccess('Expense added.'));
+        }
       }
       return true;
     } on RoleAuthorizationException catch (error) {
@@ -211,6 +219,7 @@ class _ExpenseFormSheet extends StatefulWidget {
 class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
+  late final TextEditingController _noteController;
   late String _category;
   late String _memberId;
   late DateTime _selectedDate;
@@ -224,18 +233,37 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     _amountController = TextEditingController(
       text: existing?.amount.toString() ?? '',
     );
+    _noteController = TextEditingController(text: existing?.note ?? '');
     _category =
         existing?.category ?? (categories.isNotEmpty ? categories.first : '');
     _memberId =
         existing?.memberId ?? (members.isNotEmpty ? members.first.id : '');
     _selectedDate = existing != null
-        ? DateFormat('yyyy-MM-dd').parse(existing.date)
-        : DateTime.now();
+        ? (DateTime.tryParse(existing.date) ?? _defaultDateForSelectedMonth())
+        : _defaultDateForSelectedMonth();
+  }
+
+  DateTime _defaultDateForSelectedMonth() {
+    final now = DateTime.now();
+    final currentMonthKey = DateFormat('yyyy-MM').format(now);
+    final selectedMonth = widget.controller.selectedMonth;
+    if (selectedMonth == currentMonthKey || selectedMonth.length != 7) {
+      return now;
+    }
+    final parts = selectedMonth.split('-');
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    if (year == null || month == null || month < 1 || month > 12) {
+      return now;
+    }
+    final lastDayOfMonth = DateTime(year, month + 1, 0);
+    return now.isAfter(lastDayOfMonth) ? lastDayOfMonth : DateTime(year, month, 1);
   }
 
   @override
   void dispose() {
     _amountController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -248,6 +276,7 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
     final textTheme = context.khataText;
     final existing = widget.existing;
     final members = widget.controller.members;
+    final symbol = widget.controller.currencySymbol;
     final today = DateTime.now();
     final yesterday = today.subtract(const Duration(days: 1));
 
@@ -286,8 +315,8 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                     color: khata.expense,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Amount (৳)',
-                    prefixText: '৳ ',
+                    labelText: 'Amount ($symbol)',
+                    prefixText: '$symbol ',
                     prefixStyle: context.khataAmountStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
@@ -296,7 +325,10 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                   ),
                   validator: (val) {
                     final parsed = double.tryParse(val?.trim() ?? '');
-                    if (parsed == null || parsed <= 0) {
+                    if (parsed == null ||
+                        !parsed.isFinite ||
+                        parsed <= 0 ||
+                        parsed > ExpenseRepository.maxAllowedAmount) {
                       return 'Enter a valid amount';
                     }
                     return null;
@@ -365,7 +397,12 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                 ),
                 const SizedBox(height: KhataSpace.sm),
                 Obx(() {
-                  final cats = widget.viewModel.categories;
+                  final cats = <String>[
+                    ...widget.viewModel.categories,
+                    if (_category.isNotEmpty &&
+                        !widget.viewModel.categories.contains(_category))
+                      _category,
+                  ];
                   return Wrap(
                     spacing: KhataSpace.sm,
                     runSpacing: KhataSpace.sm,
@@ -426,72 +463,102 @@ class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
                     ),
                 ],
 
+                const SizedBox(height: KhataSpace.md),
+
+                TextFormField(
+                  controller: _noteController,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (optional)',
+                    hintText: 'e.g. Fish, rice & vegetables',
+                  ),
+                ),
+
                 const SizedBox(height: KhataSpace.xl),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: KhataButton.secondary(
-                        label: 'Cancel',
-                        onPressed: () => Navigator.pop(context),
+                Obx(() {
+                  final saving = widget.controller.isSaving.value;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: KhataButton.secondary(
+                          label: 'Cancel',
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.pop(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: KhataSpace.md),
-                    Expanded(
-                      flex: 2,
-                      child: KhataButton.primary(
-                        label: existing == null
-                            ? 'Save Expense'
-                            : 'Update Expense',
-                        icon: Icons.check_rounded,
-                        fullWidth: false,
-                        onPressed: () async {
-                          if (!(_formKey.currentState?.validate() ?? false)) {
-                            return;
-                          }
-                          final double amount = double.parse(
-                            _amountController.text.trim(),
-                          );
-                          if (_category.isEmpty) {
-                            AppEasyLoading.showError('Select a category.');
-                            return;
-                          }
-                          if (members.isEmpty) {
-                            AppEasyLoading.showError(
-                              'Please add members in Settings first.',
-                            );
-                            return;
-                          }
-                          if (_memberId.isEmpty) {
-                            AppEasyLoading.showError('Select a member.');
-                            return;
-                          }
-                          final expense = Expense(
-                            id:
-                                existing?.id ??
-                                DateTime.now().millisecondsSinceEpoch
-                                    .toString(),
-                            date: DateFormat(
-                              'yyyy-MM-dd',
-                            ).format(_selectedDate),
-                            amount: amount,
-                            category: _category,
-                            memberId: _memberId,
-                            note: existing?.note ?? '',
-                            createdAt: existing?.createdAt,
-                          );
-                          final saved = await widget.controller.saveExpense(
-                            expense,
-                            isUpdate: existing != null,
-                          );
-                          if (saved && context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        },
+                      const SizedBox(width: KhataSpace.md),
+                      Expanded(
+                        flex: 2,
+                        child: KhataButton.primary(
+                          label: existing == null
+                              ? 'Save Expense'
+                              : 'Update Expense',
+                          icon: Icons.check_rounded,
+                          fullWidth: false,
+                          isLoading: saving,
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  if (!(_formKey.currentState?.validate() ??
+                                      false)) {
+                                    return;
+                                  }
+                                  final double amount = double.parse(
+                                    _amountController.text.trim(),
+                                  );
+                                  if (_category.isEmpty) {
+                                    AppEasyLoading.showError(
+                                      'Select a category.',
+                                    );
+                                    return;
+                                  }
+                                  if (members.isEmpty) {
+                                    AppEasyLoading.showError(
+                                      'Please add members in Menu first.',
+                                    );
+                                    return;
+                                  }
+                                  if (_memberId.isEmpty) {
+                                    AppEasyLoading.showError(
+                                      'Select a member.',
+                                    );
+                                    return;
+                                  }
+                                  final expense = Expense(
+                                    id:
+                                        existing?.id ??
+                                        (widget
+                                                .controller
+                                                .isUsingFirestoreExpenses
+                                            ? ''
+                                            : DateTime.now()
+                                                  .microsecondsSinceEpoch
+                                                  .toString()),
+                                    date: DateFormat(
+                                      'yyyy-MM-dd',
+                                    ).format(_selectedDate),
+                                    amount: amount,
+                                    category: _category,
+                                    memberId: _memberId,
+                                    note: _noteController.text.trim(),
+                                    createdAt: existing?.createdAt,
+                                  );
+                                  final saved = await widget.controller
+                                      .saveExpense(
+                                        expense,
+                                        isUpdate: existing != null,
+                                      );
+                                  if (saved && context.mounted) {
+                                    Navigator.pop(context);
+                                  }
+                                },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                }),
               ],
             ),
           ),

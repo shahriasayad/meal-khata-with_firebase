@@ -279,12 +279,6 @@ class GroupModel {
   static String _parseString(dynamic value) =>
       value is String ? value.trim() : '';
 
-  static String? _parseNullableString(dynamic value) {
-    if (value is! String) return null;
-    final trimmed = value.trim();
-    return trimmed.isEmpty ? null : trimmed;
-  }
-
   static int _parseInt(dynamic value, {int fallback = 0}) {
     if (value is int) return value;
     if (value is num) return value.toInt();

@@ -193,16 +193,18 @@ class MembersScreen extends StatelessWidget {
     MembersScreenController controller,
     Member member,
   ) async {
+    final message = controller.isUsingFirestoreMembers
+        ? 'Remove "${member.name}" from the active roster? Past meal, deposit, and expense records will remain preserved for historical accuracy.'
+        : 'Remove "${member.name}"? All meal and payment records for this member will also be removed.';
     final confirmed = await showKhataConfirmDialog(
       context: context,
       title: 'Delete Member?',
-      message:
-          'Remove "${member.name}"? All meal and payment records for this member will also be removed.',
+      message: message,
       confirmLabel: 'Delete',
       isDestructive: true,
     );
     if (confirmed) {
-      controller.deleteMember(member.id);
+      await controller.deleteMemberAsync(member.id);
     }
   }
 }
@@ -334,27 +336,37 @@ class _MemberFormDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+        Obx(
+          () => TextButton(
+            onPressed: controller.isBusy.value
+                ? null
+                : () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
         ),
-        KhataButton(
-          label: isEdit ? 'Save' : 'Add',
-          onPressed: () {
-            final trimmed = controller.nameInputController.text.trim();
-            if (trimmed.isEmpty) {
-              AppEasyLoading.showError('Please enter a member name.');
-              return;
-            }
-            Navigator.pop(context);
-            if (isEdit) {
-              controller.updateMember(existing!.id, trimmed);
-              AppEasyLoading.showSuccess('Member updated.');
-            } else {
-              controller.addMember(trimmed);
-              AppEasyLoading.showSuccess('Member added.');
-            }
-          },
+        Obx(
+          () => KhataButton(
+            label: isEdit ? 'Save' : 'Add',
+            isLoading: controller.isBusy.value,
+            onPressed: controller.isBusy.value
+                ? null
+                : () async {
+                    final trimmed = controller.nameInputController.text.trim();
+                    if (trimmed.isEmpty) {
+                      AppEasyLoading.showError('Please enter a member name.');
+                      return;
+                    }
+                    final ok = isEdit
+                        ? await controller.updateMemberAsync(
+                            existing!.id,
+                            trimmed,
+                          )
+                        : await controller.addMemberAsync(trimmed);
+                    if (ok && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+          ),
         ),
       ],
     );

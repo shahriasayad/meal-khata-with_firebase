@@ -13,9 +13,14 @@ class NotesController extends GetxController {
   NotesController({NotesRepository? repository})
     : _repository = repository ?? NotesRepository();
 
+  static const int pageSize = 20;
+
   final NotesRepository _repository;
   final notes = <Note>[].obs;
   final isLoading = false.obs;
+  final isLoadingMore = false.obs;
+  final hasMore = false.obs;
+  final errorMessage = RxnString();
   final isBusy = false.obs;
 
   final titleController = TextEditingController();
@@ -23,9 +28,10 @@ class NotesController extends GetxController {
   final replyController = TextEditingController();
   final pinOnSave = false.obs;
 
-  StreamSubscription<List<Note>>? _subscription;
   Worker? _groupWorker;
   String? _boundGroupId;
+  Object? _lastCursor;
+  int _loadToken = 0;
 
   static NotesController get instance => Get.isRegistered<NotesController>()
       ? Get.find<NotesController>()
@@ -58,17 +64,34 @@ class NotesController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    reload();
-    _attachGroupStream();
+    _attachGroupWatcher();
   }
 
-  void _attachGroupStream() {
+  void _attachGroupWatcher() {
     final authVm = _authVm;
-    if (authVm == null) return;
+    if (authVm == null || !_repository.isFirestoreAvailable) {
+      reload();
+      return;
+    }
     _bindToGroup(authVm.activeGroup.value?.id);
     _groupWorker = ever(authVm.activeGroup, (group) {
       _bindToGroup(group?.id);
     });
+  }
+
+  void resetSessionState() {
+    _loadToken++;
+    _boundGroupId = null;
+    _lastCursor = null;
+    notes.clear();
+    isLoading.value = false;
+    isLoadingMore.value = false;
+    hasMore.value = false;
+    errorMessage.value = null;
+    titleController.clear();
+    contentController.clear();
+    replyController.clear();
+    pinOnSave.value = false;
   }
 
   void _bindToGroup(String? groupId) {
@@ -77,41 +100,106 @@ class NotesController extends GetxController {
         normalized.isEmpty ||
         !_repository.isFirestoreAvailable) {
       final wasBound = _boundGroupId != null;
-      _subscription?.cancel();
-      _subscription = null;
       _boundGroupId = null;
+      _lastCursor = null;
+      hasMore.value = false;
       isLoading.value = false;
+      isLoadingMore.value = false;
+      errorMessage.value = null;
       if (wasBound) {
+        // Clear cloud notices on sign-out/group-clear without leaking local Hive notes.
+        notes.clear();
+      } else {
         reload();
       }
       return;
     }
 
-    if (_boundGroupId == normalized && _subscription != null) {
+    if (_boundGroupId == normalized && notes.isNotEmpty) {
       return;
     }
 
-    _subscription?.cancel();
     _boundGroupId = normalized;
-    isLoading.value = true;
+    _lastCursor = null;
+    hasMore.value = false;
+    notes.clear();
+    unawaited(loadNotices(refresh: true));
+  }
 
-    _subscription = _repository
-        .watchGroupNotices(normalized)
-        .listen(
-          (items) {
-            if (_boundGroupId != normalized) return;
-            notes.assignAll(_sortNotices(items));
-            isLoading.value = false;
-          },
-          onError: (_) {
-            if (_boundGroupId != normalized) return;
-            isLoading.value = false;
-          },
-        );
+  Future<void> loadNotices({bool refresh = false}) async {
+    final groupId = _boundGroupId;
+    if (groupId == null || !_repository.isFirestoreAvailable) {
+      reload();
+      return;
+    }
+    if (!refresh && isLoading.value) return;
+
+    final token = ++_loadToken;
+    isLoading.value = true;
+    errorMessage.value = null;
+    _lastCursor = null;
+
+    try {
+      final page = await _repository.fetchGroupNoticesPage(
+        groupId: groupId,
+        limit: pageSize,
+      );
+      if (token != _loadToken || _boundGroupId != groupId) return;
+      notes.assignAll(_sortNotices(page.items));
+      _lastCursor = page.lastCursor;
+      hasMore.value = page.hasMore;
+    } on AppAuthException catch (error) {
+      if (token != _loadToken || _boundGroupId != groupId) return;
+      errorMessage.value = error.message;
+    } catch (_) {
+      if (token != _loadToken || _boundGroupId != groupId) return;
+      errorMessage.value = 'Unable to load announcements right now.';
+    } finally {
+      if (token == _loadToken) {
+        isLoading.value = false;
+      }
+    }
+  }
+
+  Future<void> loadMoreNotices() async {
+    final groupId = _boundGroupId;
+    if (groupId == null ||
+        !_repository.isFirestoreAvailable ||
+        !hasMore.value ||
+        isLoadingMore.value ||
+        isLoading.value) {
+      return;
+    }
+
+    final token = _loadToken;
+    isLoadingMore.value = true;
+    try {
+      final page = await _repository.fetchGroupNoticesPage(
+        groupId: groupId,
+        limit: pageSize,
+        startAfterCursor: _lastCursor,
+      );
+      if (token != _loadToken || _boundGroupId != groupId) return;
+      final existingIds = notes.map((n) => n.id).toSet();
+      final combined = <Note>[
+        ...notes,
+        ...page.items.where((n) => !existingIds.contains(n.id)),
+      ];
+      notes.assignAll(_sortNotices(combined));
+      _lastCursor = page.lastCursor;
+      hasMore.value = page.hasMore;
+    } catch (_) {
+      unawaited(AppEasyLoading.showError('Unable to load older announcements.'));
+    } finally {
+      isLoadingMore.value = false;
+    }
   }
 
   void reload() {
-    if (isUsingFirestore) return;
+    if (isUsingFirestore) {
+      unawaited(loadNotices(refresh: true));
+      return;
+    }
     notes.value = _sortNotices(List<Note>.from(_repository.notes));
   }
 
@@ -157,34 +245,43 @@ class NotesController extends GetxController {
     final groupId = _boundGroupId!;
     isBusy.value = true;
     try {
-      final notice = existing == null
-          ? Note(
-              id: _repository.generateNoticeId(groupId),
-              groupId: groupId,
-              title: resolvedTitle,
-              content: content,
-              authorId: currentUserId,
-              authorName: currentUserName,
-              authorRole: currentUserRole,
-              isPinned: isManager ? pinOnSave.value : false,
-              replies: const <NoticeReply>[],
-              createdAt: now,
-              updatedAt: now,
-            )
-          : existing.copyWith(
-              groupId: groupId,
-              title: resolvedTitle,
-              content: content,
-              isPinned: isManager ? pinOnSave.value : existing.isPinned,
-              updatedAt: now,
-            );
-
-      await _repository.saveNotice(groupId: groupId, notice: notice);
-      unawaited(
-        AppEasyLoading.showSuccess(
-          existing == null ? 'Announcement posted.' : 'Announcement updated.',
-        ),
-      );
+      if (existing == null) {
+        final notice = Note(
+          id: _repository.generateNoticeId(groupId),
+          groupId: groupId,
+          title: resolvedTitle,
+          content: content,
+          authorId: currentUserId,
+          authorName: currentUserName,
+          authorRole: currentUserRole,
+          isPinned: isManager ? pinOnSave.value : false,
+          replies: const <NoticeReply>[],
+          createdAt: now,
+          updatedAt: now,
+        );
+        await _repository.saveNotice(groupId: groupId, notice: notice);
+        notes.assignAll(_sortNotices(<Note>[notice, ...notes]));
+        unawaited(AppEasyLoading.showSuccess('Announcement posted.'));
+      } else {
+        final updated = existing.copyWith(
+          groupId: groupId,
+          title: resolvedTitle,
+          content: content,
+          isPinned: isManager ? pinOnSave.value : existing.isPinned,
+          updatedAt: now,
+        );
+        // Partial update preserves concurrent replies from other group members.
+        await _repository.updateNotice(
+          groupId: groupId,
+          notice: updated,
+          previous: existing,
+        );
+        final nextList = notes
+            .map((n) => n.id == existing.id ? updated : n)
+            .toList();
+        notes.assignAll(_sortNotices(nextList));
+        unawaited(AppEasyLoading.showSuccess('Announcement updated.'));
+      }
       return true;
     } on AppAuthException catch (error) {
       unawaited(AppEasyLoading.showError(error.message));
@@ -209,7 +306,7 @@ class NotesController extends GetxController {
 
     final now = DateTime.now();
     final reply = NoticeReply(
-      id: now.microsecondsSinceEpoch.toString(),
+      id: '${now.microsecondsSinceEpoch}_$currentUserId',
       authorId: currentUserId,
       authorName: currentUserName,
       authorRole: currentUserRole,
@@ -239,6 +336,14 @@ class NotesController extends GetxController {
         noticeId: notice.id,
         reply: reply,
       );
+      final nextList = notes.map((n) {
+        if (n.id != notice.id) return n;
+        return n.copyWith(
+          replies: <NoticeReply>[...n.replies, reply],
+          updatedAt: now,
+        );
+      }).toList();
+      notes.assignAll(_sortNotices(nextList));
       replyController.clear();
       unawaited(AppEasyLoading.showSuccess('Reply posted.'));
       return true;
@@ -256,13 +361,14 @@ class NotesController extends GetxController {
   Future<void> togglePin(Note notice) async {
     if (!isManager || isBusy.value) return;
     final nextPinned = !notice.isPinned;
+    final now = DateTime.now();
 
     if (!isUsingFirestore) {
       final index = notes.indexWhere((n) => n.id == notice.id);
       if (index != -1) {
         notes[index] = notes[index].copyWith(
           isPinned: nextPinned,
-          updatedAt: DateTime.now(),
+          updatedAt: now,
         );
         _persistLocal();
       }
@@ -276,6 +382,14 @@ class NotesController extends GetxController {
         noticeId: notice.id,
         isPinned: nextPinned,
       );
+      final nextList = notes
+          .map(
+            (n) => n.id == notice.id
+                ? n.copyWith(isPinned: nextPinned, updatedAt: now)
+                : n,
+          )
+          .toList();
+      notes.assignAll(_sortNotices(nextList));
       unawaited(
         AppEasyLoading.showSuccess(
           nextPinned ? 'Announcement pinned.' : 'Announcement unpinned.',
@@ -305,6 +419,7 @@ class NotesController extends GetxController {
         groupId: _boundGroupId!,
         noticeId: notice.id,
       );
+      notes.removeWhere((n) => n.id == notice.id);
       unawaited(AppEasyLoading.showSuccess('Announcement removed.'));
     } on AppAuthException catch (error) {
       unawaited(AppEasyLoading.showError(error.message));
@@ -378,7 +493,6 @@ class NotesController extends GetxController {
 
   @override
   void onClose() {
-    _subscription?.cancel();
     _groupWorker?.dispose();
     titleController.dispose();
     contentController.dispose();

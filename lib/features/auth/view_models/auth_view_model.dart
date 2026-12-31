@@ -12,7 +12,16 @@ import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/group_repository.dart';
 import '../../../data/repositories/role_repository.dart';
+import '../../mess/contribution_history/controller/contribution_history_controller.dart';
+import '../../mess/dashboard_screen/controller/dashboard_screen_controller.dart';
+import '../../mess/expense_screen/controller/expense_screen_controller.dart';
 import '../../mess/home_screen/controller/home_screen_controller.dart';
+import '../../mess/invitations_screen/controller/invitations_screen_controller.dart';
+import '../../mess/meal_entry_screen/controller/meal_entry_screen_controller.dart';
+import '../../mess/meal_history_report/controller/meal_history_report_controller.dart';
+import '../../mess/payment_screen/controller/payment_screen_controller.dart';
+import '../../mess/view_models/mess_view_model.dart';
+import '../../notes/controller/notes_controller.dart';
 import '../login_screen/controller/login_screen_controller.dart';
 
 class AuthViewModel extends GetxController {
@@ -195,10 +204,13 @@ class AuthViewModel extends GetxController {
   }
 
   Future<void> _bindGroupContextForUser(UserModel resolvedProfile) async {
-    final groups = await _groupRepository.getUserGroups(user: resolvedProfile);
+    final loaded = await _groupRepository.getUserGroupsWithMemberships(
+      user: resolvedProfile,
+    );
     if (currentUser.value?.uid != resolvedProfile.uid) {
       return;
     }
+    final groups = loaded.groups;
     userGroups.assignAll(groups);
 
     if (groups.isEmpty) {
@@ -221,13 +233,18 @@ class AuthViewModel extends GetxController {
 
     activeGroup.value = selectedGroup;
 
-    final membership = await _roleRepository.getGroupMembership(
-      groupId: selectedGroup.id,
-      userId: resolvedProfile.uid,
-    );
+    // Reuse the membership already fetched during getUserGroupsWithMemberships
+    // to avoid redundant Firestore document reads on startup.
+    final membership =
+        loaded.membershipsByGroupId[selectedGroup.id] ??
+        await _roleRepository.getGroupMembership(
+          groupId: selectedGroup.id,
+          userId: resolvedProfile.uid,
+        );
     final settings = await _groupRepository.getGroupSettings(
       groupId: selectedGroup.id,
       requesterUid: resolvedProfile.uid,
+      verifiedMembership: membership,
     );
 
     if (currentUser.value?.uid == resolvedProfile.uid) {
@@ -254,9 +271,23 @@ class AuthViewModel extends GetxController {
           activeMembership.value = updated;
 
           if (updated == null || !updated.isActive) {
+            final wasRemoved = updated == null || !updated.isPending;
+            if (wasRemoved) {
+              userGroups.removeWhere((g) => g.id == groupId);
+            }
             if (activeGroup.value?.id == groupId) {
               activeGroup.value = null;
               activeGroupSettings.value = null;
+            }
+            // If user still has another active group, switch to it; otherwise
+            // pop pushed screens so a removed user returns cleanly to onboarding.
+            if (wasRemoved && userGroups.isNotEmpty) {
+              try {
+                await switchActiveGroup(userGroups.first.id);
+              } catch (_) {}
+            } else if (!canEnterProtectedApp &&
+                (Get.key.currentState?.canPop() ?? false)) {
+              Get.until((route) => route.isFirst);
             }
             return;
           }
@@ -274,6 +305,7 @@ class AuthViewModel extends GetxController {
               final refreshedGroup = await _groupRepository.getGroup(
                 groupId: groupId,
                 requesterUid: userId,
+                verifiedMembership: updated,
               );
               if (refreshedGroup != null && currentUser.value?.uid == userId) {
                 activeGroup.value = refreshedGroup;
@@ -288,6 +320,22 @@ class AuthViewModel extends GetxController {
             } catch (_) {}
           }
         }, onError: (_) {});
+  }
+
+  /// Keeps local group memberCount in sync with the live synced roster without
+  /// issuing extra Firestore reads.
+  void syncActiveGroupMemberCount(int activeCount) {
+    final group = activeGroup.value;
+    if (group == null || activeCount < 0 || group.memberCount == activeCount) {
+      return;
+    }
+    final updated = group.copyWith(memberCount: activeCount);
+    activeGroup.value = updated;
+    final idx = userGroups.indexWhere((g) => g.id == updated.id);
+    if (idx != -1) {
+      userGroups[idx] = updated;
+      userGroups.refresh();
+    }
   }
 
   Future<void> refreshRoleContext() async {
@@ -356,6 +404,8 @@ class AuthViewModel extends GetxController {
       managerUid: uid,
       name: name,
       status: status,
+      verifiedMembership: activeMembership.value,
+      existingGroup: group,
     );
 
     if (currencySymbol != null && currencySymbol.trim().isNotEmpty) {
@@ -363,6 +413,8 @@ class AuthViewModel extends GetxController {
         groupId: group.id,
         managerUid: uid,
         currencySymbol: currencySymbol,
+        verifiedMembership: activeMembership.value,
+        existingSettings: activeGroupSettings.value,
       );
       activeGroupSettings.value = updatedSettings;
     }
@@ -374,6 +426,29 @@ class AuthViewModel extends GetxController {
       userGroups.refresh();
     }
     return updatedGroup;
+  }
+
+  Future<GroupSettingsModel> updateActiveGroupCategories(
+    List<String> expenseCategories,
+  ) async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) {
+      throw const RoleAuthorizationException(
+        code: 'no-active-group',
+        message: 'No active group selected.',
+      );
+    }
+
+    final updatedSettings = await _groupRepository.updateGroupSettings(
+      groupId: group.id,
+      managerUid: uid,
+      expenseCategories: expenseCategories,
+      verifiedMembership: activeMembership.value,
+      existingSettings: activeGroupSettings.value,
+    );
+    activeGroupSettings.value = updatedSettings;
+    return updatedSettings;
   }
 
   Future<void> switchActiveGroup(String groupId) async {
@@ -393,6 +468,7 @@ class AuthViewModel extends GetxController {
     final settings = await _groupRepository.getGroupSettings(
       groupId: groupId,
       requesterUid: uid,
+      verifiedMembership: membership,
     );
 
     userProfile.value = profile.copyWith(activeGroupId: groupId);
@@ -423,12 +499,15 @@ class AuthViewModel extends GetxController {
       validity: validity,
       requiresApproval: requiresApproval,
       inviteeEmail: inviteeEmail,
+      verifiedMembership: activeMembership.value,
     );
     try {
       final updatedSettings = await _groupRepository.updateGroupSettings(
         groupId: group.id,
         managerUid: profile.uid,
         activeInviteCode: result.plainTextCode,
+        verifiedMembership: activeMembership.value,
+        existingSettings: activeGroupSettings.value,
       );
       activeGroupSettings.value = updatedSettings;
     } catch (_) {}
@@ -444,6 +523,25 @@ class AuthViewModel extends GetxController {
     return _roleRepository.getGroupInvitations(
       groupId: group.id,
       managerUid: uid,
+      verifiedMembership: activeMembership.value,
+    );
+  }
+
+  Future<InvitationPage> fetchActiveGroupInvitationsPage({
+    int limit = 25,
+    Object? startAfterCursor,
+  }) async {
+    final group = activeGroup.value;
+    final uid = currentUser.value?.uid;
+    if (group == null || uid == null) {
+      return const InvitationPage(items: <InvitationModel>[], hasMore: false);
+    }
+    return _roleRepository.getGroupInvitationsPage(
+      groupId: group.id,
+      managerUid: uid,
+      limit: limit,
+      startAfterCursor: startAfterCursor,
+      verifiedMembership: activeMembership.value,
     );
   }
 
@@ -454,6 +552,7 @@ class AuthViewModel extends GetxController {
     final revoked = await _roleRepository.revokeInvitation(
       invitationId: invitationId,
       managerUid: uid,
+      verifiedMembership: activeMembership.value,
     );
     if (group != null &&
         activeGroupSettings.value?.activeInviteCode != null &&
@@ -467,6 +566,8 @@ class AuthViewModel extends GetxController {
           groupId: group.id,
           managerUid: uid,
           clearActiveInviteCode: true,
+          verifiedMembership: activeMembership.value,
+          existingSettings: activeGroupSettings.value,
         );
         activeGroupSettings.value = updatedSettings;
       } catch (_) {}
@@ -479,10 +580,31 @@ class AuthViewModel extends GetxController {
     if (group == null || uid == null || !canTransferManager) {
       return <MembershipModel>[];
     }
-    final members = await _roleRepository.getGroupMembers(
-      groupId: group.id,
-      requesterUid: uid,
-    );
+
+    // Reuse already-synced memberships from MessViewModel when available
+    // instead of re-reading the entire members subcollection.
+    final List<MembershipModel> members;
+    if (Get.isRegistered<MessViewModel>()) {
+      final messVm = Get.find<MessViewModel>();
+      if (messVm.isUsingFirestoreMembers &&
+          messVm.boundMembersGroupId == group.id &&
+          messVm.memberships.isNotEmpty) {
+        members = messVm.memberships.toList();
+      } else {
+        members = await _roleRepository.getGroupMembers(
+          groupId: group.id,
+          requesterUid: uid,
+          verifiedMembership: activeMembership.value,
+        );
+      }
+    } else {
+      members = await _roleRepository.getGroupMembers(
+        groupId: group.id,
+        requesterUid: uid,
+        verifiedMembership: activeMembership.value,
+      );
+    }
+
     return members
         .where(
           (m) =>
@@ -536,6 +658,7 @@ class AuthViewModel extends GetxController {
     return _roleRepository.getPendingMembershipRequests(
       groupId: group.id,
       managerUid: uid,
+      verifiedMembership: activeMembership.value,
     );
   }
 
@@ -547,8 +670,15 @@ class AuthViewModel extends GetxController {
       groupId: group.id,
       managerUid: uid,
       targetUserId: targetUserId,
+      verifiedMembership: activeMembership.value,
     );
-    activeGroup.value = group.copyWith(memberCount: group.memberCount + 1);
+    final updated = group.copyWith(memberCount: group.memberCount + 1);
+    activeGroup.value = updated;
+    final index = userGroups.indexWhere((g) => g.id == updated.id);
+    if (index != -1) {
+      userGroups[index] = updated;
+      userGroups.refresh();
+    }
   }
 
   Future<void> rejectMembershipRequest(String targetUserId) async {
@@ -559,6 +689,7 @@ class AuthViewModel extends GetxController {
       groupId: group.id,
       managerUid: uid,
       targetUserId: targetUserId,
+      verifiedMembership: activeMembership.value,
     );
   }
 
@@ -587,6 +718,8 @@ class AuthViewModel extends GetxController {
 
     if (membership.isActive) {
       await _bindGroupContextForUser(updatedProfile);
+    } else {
+      _watchMembership(membership.groupId, updatedProfile.uid);
     }
     return membership;
   }
@@ -789,11 +922,48 @@ class AuthViewModel extends GetxController {
   Future<void> signOut() async {
     await _repository.signOut();
     _clearSessionState();
+    _resetRegisteredFeatureControllers();
+  }
+
+  void _resetRegisteredFeatureControllers() {
     if (Get.isRegistered<LoginScreenController>()) {
       Get.find<LoginScreenController>().resetForm();
     }
     if (Get.isRegistered<HomeScreenController>()) {
       Get.find<HomeScreenController>().setTabIndex(0);
+    }
+    if (Get.isRegistered<DashboardScreenController>()) {
+      Get.find<DashboardScreenController>().setMemberFilter(
+        DashboardMemberFilter.all,
+      );
+    }
+    if (Get.isRegistered<ExpenseScreenController>()) {
+      final exp = Get.find<ExpenseScreenController>();
+      exp.setSegment(0);
+      exp.selectedCategoryFilter.value = null;
+    }
+    if (Get.isRegistered<PaymentScreenController>()) {
+      Get.find<PaymentScreenController>().setMemberFilter(
+        DepositMemberFilter.all,
+      );
+    }
+    if (Get.isRegistered<ContributionHistoryController>()) {
+      Get.find<ContributionHistoryController>().resetSessionState();
+    }
+    if (Get.isRegistered<MealEntryScreenController>()) {
+      Get.find<MealEntryScreenController>().resetSessionState();
+    }
+    if (Get.isRegistered<MealHistoryReportController>()) {
+      Get.find<MealHistoryReportController>().resetSessionState();
+    }
+    if (Get.isRegistered<NotesController>()) {
+      Get.find<NotesController>().resetSessionState();
+    }
+    if (Get.isRegistered<InvitationsScreenController>()) {
+      Get.find<InvitationsScreenController>().resetSessionState();
+    }
+    if (Get.isRegistered<MessViewModel>()) {
+      Get.find<MessViewModel>().clearCaches();
     }
   }
 

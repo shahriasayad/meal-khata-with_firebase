@@ -77,6 +77,7 @@ class MealHistoryReportScreen extends StatelessWidget {
                       )
                     : MealHistorySpreadsheet(
                         reportData: report,
+                        currencySymbol: controller.currencySymbol,
                         horizontalPadding: gutter,
                       ),
               ),

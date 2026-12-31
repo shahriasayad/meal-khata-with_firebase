@@ -513,25 +513,34 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            Navigator.pop(context);
-          },
-          child: const Text('Cancel'),
+        Obx(
+          () => TextButton(
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () {
+                    FocusScope.of(context).unfocus();
+                    Navigator.pop(context);
+                  },
+            child: const Text('Cancel'),
+          ),
         ),
-        KhataButton(
-          label: 'Create',
-          onPressed: () async {
-            FocusScope.of(context).unfocus();
-            final created = await widget.controller.createMessGroup(
-              name: _nameController.text,
-              currencySymbol: _currencyController.text,
-            );
-            if (created && context.mounted) {
-              Navigator.pop(context);
-            }
-          },
+        Obx(
+          () => KhataButton(
+            label: 'Create',
+            isLoading: widget.controller.isBusy.value,
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () async {
+                    FocusScope.of(context).unfocus();
+                    final created = await widget.controller.createMessGroup(
+                      name: _nameController.text,
+                      currencySymbol: _currencyController.text,
+                    );
+                    if (created && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+          ),
         ),
       ],
     );
@@ -611,26 +620,35 @@ class _EditGroupDialogState extends State<_EditGroupDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            Navigator.pop(context);
-          },
-          child: const Text('Cancel'),
+        Obx(
+          () => TextButton(
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () {
+                    FocusScope.of(context).unfocus();
+                    Navigator.pop(context);
+                  },
+            child: const Text('Cancel'),
+          ),
         ),
-        KhataButton(
-          label: 'Save',
-          onPressed: () async {
-            FocusScope.of(context).unfocus();
-            final saved = await widget.controller.updateMessGroup(
-              name: _nameController.text,
-              currencySymbol: _currencyController.text,
-              status: widget.controller.editingGroupStatus.value,
-            );
-            if (saved && context.mounted) {
-              Navigator.pop(context);
-            }
-          },
+        Obx(
+          () => KhataButton(
+            label: 'Save',
+            isLoading: widget.controller.isBusy.value,
+            onPressed: widget.controller.isBusy.value
+                ? null
+                : () async {
+                    FocusScope.of(context).unfocus();
+                    final saved = await widget.controller.updateMessGroup(
+                      name: _nameController.text,
+                      currencySymbol: _currencyController.text,
+                      status: widget.controller.editingGroupStatus.value,
+                    );
+                    if (saved && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+          ),
         ),
       ],
     );

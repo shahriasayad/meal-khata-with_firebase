@@ -15,6 +15,7 @@ import '../../meal_history_report/screen/meal_history_report_screen.dart';
 import '../../members_screen/screen/members_screen.dart';
 import '../../settings_screen/screen/settings_screen.dart';
 import '../../summary_screen/screen/summary_screen.dart';
+import '../../view_models/mess_view_model.dart';
 
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
@@ -34,10 +35,14 @@ class MenuScreen extends StatelessWidget {
                 auth.hasActiveGroup;
             final group = auth.activeGroup.value;
             final groupName = group?.name;
-            final userName =
-                auth.currentUser.value?.displayName.isNotEmpty == true
-                ? auth.currentUser.value!.displayName
-                : 'Mess User';
+            final messVm = Get.isRegistered<MessViewModel>()
+                ? Get.find<MessViewModel>()
+                : null;
+            final int liveMemberCount =
+                (messVm != null && messVm.isUsingFirestoreMembers)
+                ? messVm.members.length
+                : (group?.memberCount ?? 0);
+            final userName = auth.displayName;
             final roleLabel = auth.roleLabel;
             final isManager = auth.isManager;
 
@@ -95,7 +100,7 @@ class MenuScreen extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               groupName != null && groupName.isNotEmpty
-                                  ? '$groupName · ${group!.memberCount} members'
+                                  ? '$groupName · $liveMemberCount ${liveMemberCount == 1 ? 'member' : 'members'}'
                                   : 'Meal Khata Workspace',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

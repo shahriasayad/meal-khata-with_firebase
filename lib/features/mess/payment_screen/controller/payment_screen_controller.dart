@@ -39,6 +39,8 @@ class PaymentScreenController extends GetxController {
   double get totalExpenses => _viewModel.totalExpenses;
   String get monthLabel => _viewModel.monthLabel;
   String get selectedMonth => _viewModel.selectedMonth.value;
+  String get currencySymbol => _viewModel.currencySymbol.value;
+  bool get isUsingFirestoreDeposits => _viewModel.isUsingFirestoreDeposits;
   double netDue() => totalExpenses - totalPaid;
 
   void prevMonth() => _viewModel.prevMonth();
